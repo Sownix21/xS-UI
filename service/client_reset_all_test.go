@@ -4,7 +4,7 @@ import (
 	"encoding/json"
 	"testing"
 
-	"github.com/alireza0/s-ui/database/model"
+	"github.com/Sownix21/xS-UI/database/model"
 )
 
 // The global reset now updates users in place instead of restarting the core,

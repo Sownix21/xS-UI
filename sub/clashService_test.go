@@ -4,9 +4,10 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/alireza0/s-ui/database"
-	"github.com/alireza0/s-ui/database/model"
+	"github.com/Sownix21/xS-UI/database"
+	"github.com/Sownix21/xS-UI/database/model"
 
+	"github.com/Sownix21/xS-UI/internal/testutil"
 	"gopkg.in/yaml.v3"
 )
 
@@ -17,6 +18,7 @@ func TestClashDefaultUdpCoversAnytls(t *testing.T) {
 	if err := database.InitDB(filepath.Join(t.TempDir(), "test.db")); err != nil {
 		t.Fatal(err)
 	}
+	testutil.CloseDB(t, database.GetDB())
 	if err := database.GetDB().Create(&model.Setting{Key: "subClashUdp", Value: "true"}).Error; err != nil {
 		t.Fatal(err)
 	}

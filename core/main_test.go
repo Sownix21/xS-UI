@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/alireza0/s-ui/logger"
+	"github.com/Sownix21/xS-UI/logger"
 
 	"github.com/op/go-logging"
 )

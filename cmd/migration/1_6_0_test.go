@@ -5,7 +5,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/alireza0/s-ui/database/model"
+	"github.com/Sownix21/xS-UI/database/model"
 
 	"gorm.io/driver/sqlite"
 	"gorm.io/gorm"

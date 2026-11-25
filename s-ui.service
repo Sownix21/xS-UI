@@ -1,5 +1,5 @@
 [Unit]
-Description=s-ui Service
+Description=xS-UI proxy panel
 After=network.target
 Wants=network.target
 

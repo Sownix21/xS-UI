@@ -3,14 +3,14 @@ package app
 import (
 	"log"
 
-	"github.com/alireza0/s-ui/config"
-	"github.com/alireza0/s-ui/core"
-	"github.com/alireza0/s-ui/cronjob"
-	"github.com/alireza0/s-ui/database"
-	"github.com/alireza0/s-ui/logger"
-	"github.com/alireza0/s-ui/service"
-	"github.com/alireza0/s-ui/sub"
-	"github.com/alireza0/s-ui/web"
+	"github.com/Sownix21/xS-UI/config"
+	"github.com/Sownix21/xS-UI/core"
+	"github.com/Sownix21/xS-UI/cronjob"
+	"github.com/Sownix21/xS-UI/database"
+	"github.com/Sownix21/xS-UI/logger"
+	"github.com/Sownix21/xS-UI/service"
+	"github.com/Sownix21/xS-UI/sub"
+	"github.com/Sownix21/xS-UI/web"
 
 	"github.com/op/go-logging"
 )

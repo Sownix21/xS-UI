@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/alireza0/s-ui/database/model"
+	"github.com/Sownix21/xS-UI/database/model"
 
 	"github.com/sagernet/sing-box/common/tls"
 )

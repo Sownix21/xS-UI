@@ -10,8 +10,8 @@ import (
 	"os"
 	"time"
 
-	"github.com/alireza0/s-ui/core/quicgrace"
-	"github.com/alireza0/s-ui/core/usersession"
+	"github.com/Sownix21/xS-UI/core/quicgrace"
+	"github.com/Sownix21/xS-UI/core/usersession"
 
 	"github.com/sagernet/sing-box/adapter"
 	"github.com/sagernet/sing-box/adapter/inbound"

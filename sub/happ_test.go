@@ -11,8 +11,8 @@ import (
 
 	"github.com/gin-gonic/gin"
 
-	"github.com/alireza0/s-ui/database"
-	"github.com/alireza0/s-ui/database/model"
+	"github.com/Sownix21/xS-UI/database"
+	"github.com/Sownix21/xS-UI/database/model"
 )
 
 func TestHappSubscriptionWithProxyLinks(t *testing.T) {

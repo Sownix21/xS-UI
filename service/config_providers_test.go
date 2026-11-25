@@ -5,8 +5,9 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/alireza0/s-ui/database"
-	"github.com/alireza0/s-ui/database/model"
+	"github.com/Sownix21/xS-UI/database"
+	"github.com/Sownix21/xS-UI/database/model"
+	"github.com/Sownix21/xS-UI/internal/testutil"
 )
 
 // TestGetConfigEmitsCertificateProviders covers the whole path the TLS page
@@ -17,6 +18,7 @@ func TestGetConfigEmitsCertificateProviders(t *testing.T) {
 	if err := database.InitDB(filepath.Join(t.TempDir(), "test.db")); err != nil {
 		t.Fatal(err)
 	}
+	testutil.CloseDB(t, database.GetDB())
 	db := database.GetDB()
 
 	base := `{

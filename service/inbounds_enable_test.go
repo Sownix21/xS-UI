@@ -6,9 +6,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/alireza0/s-ui/core"
-	"github.com/alireza0/s-ui/database"
-	"github.com/alireza0/s-ui/database/model"
+	"github.com/Sownix21/xS-UI/core"
+	"github.com/Sownix21/xS-UI/database"
+	"github.com/Sownix21/xS-UI/database/model"
+	"github.com/Sownix21/xS-UI/internal/testutil"
 )
 
 func enableTestService(t *testing.T) *InboundService {
@@ -16,6 +17,7 @@ func enableTestService(t *testing.T) *InboundService {
 	if err := database.InitDB(filepath.Join(t.TempDir(), "test.db")); err != nil {
 		t.Fatal(err)
 	}
+	testutil.CloseDB(t, database.GetDB())
 	prev := corePtr
 	corePtr = core.NewCore()
 	t.Cleanup(func() { corePtr = prev })

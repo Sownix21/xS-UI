@@ -6,16 +6,24 @@ import (
 	"strings"
 	"time"
 
-	"github.com/alireza0/s-ui/database"
-	"github.com/alireza0/s-ui/database/model"
-	"github.com/alireza0/s-ui/logger"
-	"github.com/alireza0/s-ui/util"
-	"github.com/alireza0/s-ui/util/common"
+	"github.com/Sownix21/xS-UI/core/manager"
+	"github.com/Sownix21/xS-UI/database"
+	"github.com/Sownix21/xS-UI/database/model"
+	"github.com/Sownix21/xS-UI/logger"
+	"github.com/Sownix21/xS-UI/util"
+	"github.com/Sownix21/xS-UI/util/common"
 
 	"gorm.io/gorm"
 )
 
 type ClientService struct{}
+
+// Older API clients omit these fields on a full edit. Only an explicit zero
+// clears an existing limit.
+type limitFields struct {
+	IPs         *uint32 `json:"ipLimit"`
+	Connections *uint32 `json:"connectionLimit"`
+}
 
 func (s *ClientService) Get(id string) (*[]model.Client, error) {
 	if id == "" {
@@ -39,7 +47,7 @@ func (s *ClientService) GetAll() (*[]model.Client, error) {
 	db := database.GetDB()
 	var clients []model.Client
 	err := db.Model(model.Client{}).
-		Select("`id`, `enable`, `name`, `desc`, `group`, `remark`, `inbounds`, `up`, `down`, `volume`, `expiry`, `created_at`, `online_at`").
+		Select("`id`, `enable`, `name`, `desc`, `group`, `remark`, `inbounds`, `up`, `down`, `volume`, `ip_limit`, `connection_limit`, `expiry`, `created_at`, `online_at`").
 		Scan(&clients).Error
 	if err != nil {
 		return nil, err
@@ -50,6 +58,9 @@ func (s *ClientService) GetAll() (*[]model.Client, error) {
 // validateClientName rejects empty names and globally duplicate names,
 // then stores the trimmed name back on the client.
 func (s *ClientService) validateClientName(tx *gorm.DB, client *model.Client) error {
+	if client == nil {
+		return common.NewError("missing client")
+	}
 	name := strings.TrimSpace(client.Name)
 	if name == "" {
 		return common.NewError("client name must not be empty")
@@ -92,7 +103,11 @@ func (s *ClientService) Save(tx *gorm.DB, act string, data json.RawMessage, host
 		}
 		if act == "edit" {
 			// Find changed inbounds
-			inboundIds, err = s.findInboundsChanges(tx, &client, false)
+			var fields limitFields
+			if err = json.Unmarshal(data, &fields); err != nil {
+				return nil, err
+			}
+			inboundIds, err = s.findInboundsChanges(tx, &client, false, fields)
 			if err != nil {
 				return nil, err
 			}
@@ -151,8 +166,12 @@ func (s *ClientService) Save(tx *gorm.DB, act string, data json.RawMessage, host
 		if err != nil {
 			return nil, err
 		}
+		var fields []limitFields
+		if err = json.Unmarshal(data, &fields); err != nil {
+			return nil, err
+		}
 		seen := make(map[string]bool, len(clients))
-		for _, client := range clients {
+		for i, client := range clients {
 			if err = s.validateClientName(tx, client); err != nil {
 				return nil, err
 			}
@@ -160,7 +179,7 @@ func (s *ClientService) Save(tx *gorm.DB, act string, data json.RawMessage, host
 				return nil, common.NewErrorf("duplicate client name %q in request", client.Name)
 			}
 			seen[client.Name] = true
-			changedInboundIds, err := s.findInboundsChanges(tx, client, true)
+			changedInboundIds, err := s.findInboundsChanges(tx, client, true, fields[i])
 			if err != nil {
 				return nil, err
 			}
@@ -714,13 +733,19 @@ func setConfigIdentity(client *model.Client) error {
 	return nil
 }
 
-func (s *ClientService) findInboundsChanges(tx *gorm.DB, client *model.Client, fillOmitted bool) ([]uint, error) {
+func (s *ClientService) findInboundsChanges(tx *gorm.DB, client *model.Client, fillOmitted bool, fields limitFields) ([]uint, error) {
 	var err error
 	var oldClient model.Client
 	var oldInboundIds, newInboundIds []uint
 	err = tx.Model(model.Client{}).Where("id = ?", client.Id).First(&oldClient).Error
 	if err != nil {
 		return nil, err
+	}
+	if fields.IPs == nil {
+		client.IPLimit = oldClient.IPLimit
+	}
+	if fields.Connections == nil {
+		client.ConnectionLimit = oldClient.ConnectionLimit
 	}
 	if fillOmitted {
 		client.Links = oldClient.Links
@@ -746,4 +771,17 @@ func (s *ClientService) findInboundsChanges(tx *gorm.DB, client *model.Client, f
 	diffInbounds := common.DiffUintArray(oldInboundIds, newInboundIds)
 
 	return diffInbounds, nil
+}
+
+func readClientLimits(tx *gorm.DB) (map[string]manager.ClientLimit, error) {
+	var clients []model.Client
+	if err := tx.Select("name", "ip_limit", "connection_limit").
+		Where("ip_limit > 0 OR connection_limit > 0").Find(&clients).Error; err != nil {
+		return nil, err
+	}
+	limits := make(map[string]manager.ClientLimit, len(clients))
+	for _, client := range clients {
+		limits[client.Name] = manager.ClientLimit{IPs: client.IPLimit, Connections: client.ConnectionLimit}
+	}
+	return limits, nil
 }

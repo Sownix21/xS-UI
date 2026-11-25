@@ -7,8 +7,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/alireza0/s-ui/database/model"
+	"github.com/Sownix21/xS-UI/database/model"
 
+	"github.com/Sownix21/xS-UI/internal/testutil"
 	"gorm.io/driver/sqlite"
 	"gorm.io/gorm"
 	gormlogger "gorm.io/gorm/logger"
@@ -65,6 +66,7 @@ func TestBackupCarriesEveryTable(t *testing.T) {
 	if err := InitDB(filepath.Join(t.TempDir(), "test.db")); err != nil {
 		t.Fatal(err)
 	}
+	testutil.CloseDB(t, db)
 	seedEveryTable(t)
 
 	contents, err := GetDb("")
@@ -96,6 +98,7 @@ func TestBackupExcludesOnlyWhatWasAsked(t *testing.T) {
 	if err := InitDB(filepath.Join(t.TempDir(), "test.db")); err != nil {
 		t.Fatal(err)
 	}
+	testutil.CloseDB(t, db)
 	seedEveryTable(t)
 
 	contents, err := GetDb("stats,changes")
@@ -134,6 +137,7 @@ func TestBackupsDoNotShareATempFile(t *testing.T) {
 	if err := InitDB(filepath.Join(t.TempDir(), "test.db")); err != nil {
 		t.Fatal(err)
 	}
+	testutil.CloseDB(t, db)
 	seedEveryTable(t)
 
 	first, err := GetDb("")
@@ -167,6 +171,7 @@ func TestBackupCleansUpAfterItself(t *testing.T) {
 	if err := InitDB(filepath.Join(t.TempDir(), "test.db")); err != nil {
 		t.Fatal(err)
 	}
+	testutil.CloseDB(t, db)
 	dir, err := filepath.Abs(filepath.Dir(os.Args[0]))
 	if err != nil {
 		t.Fatal(err)

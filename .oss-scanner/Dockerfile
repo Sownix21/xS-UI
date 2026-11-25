@@ -1,4 +1,4 @@
-# Builds s-ui (Go backend + Vue frontend submodule) for the OSS Scanner.
+# Builds s-ui (Go backend + Vue frontend) for the OSS Scanner.
 # Network is available here and removed afterwards, so every Go module and npm
 # package the tests need is fetched in this file.
 FROM golang:1.27
@@ -18,11 +18,6 @@ RUN ln -s ../lib/node_modules/npm/bin/npm-cli.js /usr/local/bin/npm \
 # scanner contract: the checkout lives inside the image, at /src
 COPY . /src
 WORKDIR /src
-
-# The scanner clones without submodules, and .dockerignore keeps .git out of the
-# build context, so the submodule cannot be initialised here: clone the frontend's main.
-RUN rm -rf frontend \
-    && git clone --depth 1 https://github.com/alireza0/s-ui-frontend frontend
 
 # Frontend: install, build, and place the bundle where web/web.go embeds it.
 RUN cd frontend && npm ci && npm run build \

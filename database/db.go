@@ -4,12 +4,12 @@ import (
 	"encoding/json"
 	"log"
 	"os"
-	"path"
+	"path/filepath"
 	"strings"
 	"time"
 
-	"github.com/alireza0/s-ui/config"
-	"github.com/alireza0/s-ui/database/model"
+	"github.com/Sownix21/xS-UI/config"
+	"github.com/Sownix21/xS-UI/database/model"
 
 	"gorm.io/driver/sqlite"
 	"gorm.io/gorm"
@@ -35,7 +35,7 @@ func initUser() error {
 }
 
 func OpenDB(dbPath string) error {
-	dir := path.Dir(dbPath)
+	dir := filepath.Dir(dbPath)
 	// 0700, not the old 01740: that 01000 bit is not Go's sticky bit
 	// (os.ModeSticky is 1<<24) and was dropped, leaving 0740. MkdirAll is a
 	// no-op on an existing directory, hence the explicit Chmod.

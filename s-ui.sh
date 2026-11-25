@@ -85,7 +85,7 @@ before_show_menu() {
 # latest_tag prints the newest published release tag, resolved the same
 # way install.sh resolves it.
 latest_tag() {
-    curl -Ls "https://api.github.com/repos/alireza0/s-ui/releases/latest" | grep '"tag_name":' | sed -E 's/.*"([^"]+)".*/\1/'
+    curl -Ls "https://api.github.com/repos/Sownix21/xS-UI/releases/latest" | grep '"tag_name":' | sed -E 's/.*"([^"]+)".*/\1/'
 }
 
 # run_installer runs install.sh taken from a release tag, never from the
@@ -107,7 +107,7 @@ run_installer() {
         return 1
     fi
     installer=$(mktemp)
-    if ! curl -fLs -o "$installer" "https://raw.githubusercontent.com/alireza0/s-ui/${tag}/install.sh" || [[ ! -s "$installer" ]] || ! bash -n "$installer"; then
+    if ! curl -fLs -o "$installer" "https://raw.githubusercontent.com/Sownix21/xS-UI/${tag}/install.sh" || [[ ! -s "$installer" ]] || ! bash -n "$installer"; then
         rm -f "$installer"
         LOGE "Failed to download the installer for ${tag}, Please check whether the machine can connect Github"
         return 1
@@ -370,7 +370,7 @@ update_shell() {
         return 0
     fi
     tmp=$(mktemp /usr/bin/.s-ui.XXXXXX)
-    if ! wget -q -O "$tmp" "https://github.com/alireza0/s-ui/raw/${tag}/s-ui.sh" || ! bash -n "$tmp"; then
+    if ! wget -q -O "$tmp" "https://github.com/Sownix21/xS-UI/raw/${tag}/s-ui.sh" || ! bash -n "$tmp"; then
         rm -f "$tmp"
         echo ""
         LOGE "Failed to download script, Please check whether the machine can connect Github"
@@ -929,7 +929,7 @@ generate_self_signed_cert() {
 }
 
 show_usage() {
-    echo -e "S-UI Control Menu Usage"
+    echo -e "xS-UI Control Menu Usage"
     echo -e "------------------------------------------"
     echo -e "SUBCOMMANDS:" 
     echo -e "s-ui              - Admin Management Script"
@@ -949,7 +949,7 @@ show_usage() {
 
 show_menu() {
   echo -e "
-  ${green}S-UI Admin Management Script ${plain}
+  ${green}xS-UI Admin Management Script ${plain}
 ————————————————————————————————
   ${green}0.${plain} Exit
 ————————————————————————————————
@@ -966,13 +966,13 @@ show_menu() {
   ${green}9.${plain} Set Panel settings
   ${green}10.${plain} View Panel Settings
 ————————————————————————————————
-  ${green}11.${plain} S-UI Start
-  ${green}12.${plain} S-UI Stop
-  ${green}13.${plain} S-UI Restart
-  ${green}14.${plain} S-UI Check State
-  ${green}15.${plain} S-UI Check Logs
-  ${green}16.${plain} S-UI Enable Autostart
-  ${green}17.${plain} S-UI Disable Autostart
+  ${green}11.${plain} xS-UI Start
+  ${green}12.${plain} xS-UI Stop
+  ${green}13.${plain} xS-UI Restart
+  ${green}14.${plain} xS-UI Check State
+  ${green}15.${plain} xS-UI Check Logs
+  ${green}16.${plain} xS-UI Enable Autostart
+  ${green}17.${plain} xS-UI Disable Autostart
 ————————————————————————————————
   ${green}18.${plain} Enable or Disable BBR
   ${green}19.${plain} SSL Certificate Management

@@ -8,8 +8,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/alireza0/s-ui/database"
-	"github.com/alireza0/s-ui/database/model"
+	"github.com/Sownix21/xS-UI/database"
+	"github.com/Sownix21/xS-UI/database/model"
 )
 
 // The tests in this file pin the panel API side of the anti-probing

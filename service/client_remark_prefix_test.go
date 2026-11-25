@@ -7,14 +7,16 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/alireza0/s-ui/database"
-	"github.com/alireza0/s-ui/database/model"
+	"github.com/Sownix21/xS-UI/database"
+	"github.com/Sownix21/xS-UI/database/model"
+	"github.com/Sownix21/xS-UI/internal/testutil"
 )
 
 func TestSubRemarkPrefixRebuildsLinks(t *testing.T) {
 	if err := database.InitDB(filepath.Join(t.TempDir(), "test.db")); err != nil {
 		t.Fatal(err)
 	}
+	testutil.CloseDB(t, database.GetDB())
 	db := database.GetDB()
 	inbound := model.Inbound{Type: "vless", Tag: "vl", Options: json.RawMessage(`{"listen_port": 443}`), Addrs: json.RawMessage(`[]`), OutJson: json.RawMessage(`{}`)}
 	if err := db.Create(&inbound).Error; err != nil {

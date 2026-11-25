@@ -13,24 +13,23 @@ Security fixes go into the latest release only. Please update to the newest vers
 
 **Please do not report security vulnerabilities in public issues, discussions or pull requests.**
 
-Report them privately by email to **alireza7@gmail.com**, with `[s-ui security]` in the subject.
+Report privately to Sownix21 through the repository’s Security tab when private reporting is enabled.
 
 Please include:
 
-- the s-ui version (and how it is installed: script, Docker, or binary)
+- the xS-UI version (and how it is installed: script, Docker, or binary)
 - the affected component (admin panel, API / API v2, subscription server, or something else)
 - steps to reproduce, or a proof of concept
 - the impact you see, and whether it needs a logged-in admin
 
 ## What to expect
 
-- I aim to reply within 7 days.
 - Once the issue is confirmed, a fix is released as soon as possible and credited in the release notes, unless you prefer to stay anonymous.
 - Please give a reasonable time for a fix to ship before you disclose the issue publicly.
 
 ## Scope
 
-In scope: the s-ui panel, its API, the subscription server, and the installer and scripts in this repository, together with the [s-ui-frontend](https://github.com/alireza0/s-ui-frontend) submodule.
+In scope: the xS-UI panel, its API, the subscription server, and the installer and scripts in this repository, including the Vue application in `frontend/`.
 
 Out of scope:
 

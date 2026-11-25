@@ -63,7 +63,6 @@ d en set_user "Please set up your username: "
 d en set_pass "Please set up your password: "
 d en checksum_ok "Checksum verified."
 d en checksum_fail "Checksum does NOT match. The download may be corrupt or tampered with. Aborting."
-d en no_checksums "No SHA256SUMS published for this release; skipping checksum verification."
 d en checksum_unusable "SHA256SUMS could not be used to verify the download (missing entry, empty file or no sha256sum). Aborting."
 d en sums_fetch_fail "Failed to download SHA256SUMS for this release. Aborting."
 d en creds_empty "Username and password can not be empty."
@@ -104,7 +103,6 @@ d fa set_user "نام کاربری خود را وارد کنید: "
 d fa set_pass "رمز عبور خود را وارد کنید: "
 d fa checksum_ok "صحت فایل تایید شد."
 d fa checksum_fail "مقدار checksum مطابقت ندارد. فایل دانلودشده خراب یا دستکاری شده است. عملیات متوقف شد."
-d fa no_checksums "برای این نسخه فایل SHA256SUMS منتشر نشده؛ بررسی checksum انجام نشد."
 d fa checksum_unusable "امکان بررسی فایل دانلودشده با SHA256SUMS نبود (ورودی ناموجود، فایل خالی یا نبودن sha256sum). عملیات متوقف شد."
 d fa sums_fetch_fail "دانلود فایل SHA256SUMS این نسخه ناموفق بود. عملیات متوقف شد."
 d fa creds_empty "نام کاربری و رمز عبور نمی‌توانند خالی باشند."
@@ -145,7 +143,6 @@ d ru set_user "Задайте имя пользователя: "
 d ru set_pass "Задайте пароль: "
 d ru checksum_ok "Контрольная сумма проверена."
 d ru checksum_fail "Контрольная сумма не совпадает. Файл повреждён или подменён. Прерывание."
-d ru no_checksums "Для этого релиза нет SHA256SUMS; проверка контрольной суммы пропущена."
 d ru checksum_unusable "Не удалось проверить загрузку по SHA256SUMS (нет записи, пустой файл или нет sha256sum). Прерывание."
 d ru sums_fetch_fail "Не удалось загрузить SHA256SUMS для этого релиза. Прерывание."
 d ru creds_empty "Имя пользователя и пароль не могут быть пустыми."
@@ -186,7 +183,6 @@ d vi set_user "Vui lòng đặt tên người dùng: "
 d vi set_pass "Vui lòng đặt mật khẩu: "
 d vi checksum_ok "Đã xác minh checksum."
 d vi checksum_fail "Checksum KHÔNG khớp. Tệp tải về có thể bị hỏng hoặc bị can thiệp. Đang hủy."
-d vi no_checksums "Bản phát hành này không có SHA256SUMS; bỏ qua xác minh checksum."
 d vi checksum_unusable "Không thể dùng SHA256SUMS để xác minh tệp tải về (thiếu mục, tệp rỗng hoặc không có sha256sum). Đang hủy."
 d vi sums_fetch_fail "Không tải được SHA256SUMS của bản phát hành này. Đang hủy."
 d vi creds_empty "Tên đăng nhập và mật khẩu không được để trống."
@@ -227,7 +223,6 @@ d zhcn set_user "请设置您的用户名： "
 d zhcn set_pass "请设置您的密码： "
 d zhcn checksum_ok "校验和已验证。"
 d zhcn checksum_fail "校验和不匹配，下载文件可能已损坏或被篡改。已中止。"
-d zhcn no_checksums "此版本未发布 SHA256SUMS，已跳过校验和验证。"
 d zhcn checksum_unusable "无法使用 SHA256SUMS 验证下载文件（缺少条目、文件为空或缺少 sha256sum）。已中止。"
 d zhcn sums_fetch_fail "下载此版本的 SHA256SUMS 失败。已中止。"
 d zhcn creds_empty "用户名和密码不能为空。"
@@ -268,7 +263,6 @@ d zhtw set_user "請設定您的使用者名稱： "
 d zhtw set_pass "請設定您的密碼： "
 d zhtw checksum_ok "校驗和已驗證。"
 d zhtw checksum_fail "校驗和不相符，下載檔案可能已損毀或被竄改。已中止。"
-d zhtw no_checksums "此版本未發布 SHA256SUMS，已略過校驗和驗證。"
 d zhtw checksum_unusable "無法使用 SHA256SUMS 驗證下載檔案（缺少項目、檔案為空或缺少 sha256sum）。已中止。"
 d zhtw sums_fetch_fail "下載此版本的 SHA256SUMS 失敗。已中止。"
 d zhtw creds_empty "使用者名稱與密碼不能為空。"
@@ -495,21 +489,6 @@ fetch() {
     curl -fL --progress-bar -o "$2" "$1"
 }
 
-# fetch_sums downloads the release's SHA256SUMS to $2. It returns 0 when the
-# file was served, 2 when the release has none (a 404: anything built before
-# the file was published) and 1 for any other failure. Only the 404 may skip
-# verification; a network error or a stripped download must not quietly
-# install an unverified archive.
-fetch_sums() {
-    local code
-    code=$(curl -sL -o "$2" -w '%{http_code}' "$1") || code=""
-    case "$code" in
-    200) return 0 ;;
-    404) return 2 ;;
-    *) return 1 ;;
-    esac
-}
-
 # verify_checksum checks the downloaded archive against the SHA256SUMS file the
 # release publishes. Every way of not being able to check -- an empty file, no
 # entry for the archive, no sha256sum -- aborts like a mismatch does.
@@ -552,7 +531,7 @@ install_s-ui() {
     local sums="$workdir/SHA256SUMS"
 
     if [ $# == 0 ]; then
-        last_version=$(curl -Ls "https://api.github.com/repos/alireza0/s-ui/releases/latest" | grep '"tag_name":' | sed -E 's/.*"([^"]+)".*/\1/')
+        last_version=$(curl -Ls "https://api.github.com/repos/Sownix21/xS-UI/releases/latest" | grep '"tag_name":' | sed -E 's/.*"([^"]+)".*/\1/')
         if [[ ! -n "$last_version" ]]; then
             echo -e "${red}$(t fetch_fail)${plain}"
             exit 1
@@ -566,7 +545,7 @@ install_s-ui() {
     # No --no-check-certificate. It was on every download here, which turns the
     # whole install into an unauthenticated fetch: anyone able to intercept it
     # chooses the binary that then runs as root.
-    local base="https://github.com/alireza0/s-ui/releases/download/${last_version}"
+    local base="https://github.com/Sownix21/xS-UI/releases/download/${last_version}"
     if ! fetch "${base}/s-ui-linux-$(arch).tar.gz" "$archive"; then
         if [ $# == 0 ]; then
             echo -e "${red}$(t download_fail)${plain}"
@@ -575,15 +554,11 @@ install_s-ui() {
         fi
         exit 1
     fi
-    fetch_sums "${base}/SHA256SUMS" "$sums"
-    case $? in
-    0) verify_checksum "$archive" "$sums" || exit 1 ;;
-    2) echo -e "${yellow}$(t no_checksums)${plain}" ;; # older releases have none
-    *)
+    if ! fetch "${base}/SHA256SUMS" "$sums"; then
         echo -e "${red}$(t sums_fetch_fail)${plain}"
         exit 1
-        ;;
-    esac
+    fi
+    verify_checksum "$archive" "$sums" || exit 1
 
     if [[ -e /usr/local/s-ui/ ]]; then
         if [[ "${init_system}" == "systemd" ]]; then
@@ -640,4 +615,4 @@ install_s-ui() {
 
 echo -e "${green}$(t executing)${plain}"
 install_base
-install_s-ui $1
+install_s-ui "$@"

@@ -1,0 +1,120 @@
+package manager
+
+import (
+	"context"
+	"errors"
+	"net"
+	"net/netip"
+	"sync"
+	"sync/atomic"
+	"testing"
+
+	"github.com/sagernet/sing-box/adapter"
+	M "github.com/sagernet/sing/common/metadata"
+	N "github.com/sagernet/sing/common/network"
+)
+
+func TestLimitAdmission(t *testing.T) {
+	l := &ClientLimits{}
+	ip := netip.MustParseAddr("192.0.2.1")
+	other := netip.MustParseAddr("2001:db8::1")
+	first, _ := l.admit("alice", ip, nil)
+	l.Replace(map[string]ClientLimit{"alice": {IPs: 1, Connections: 2}})
+	second, ok := l.admit("alice", netip.MustParseAddr("::ffff:192.0.2.1"), nil)
+	if !ok {
+		t.Fatal("mapped IPv4 address took a second IP slot")
+	}
+	if _, ok = l.admit("alice", ip, nil); ok {
+		t.Fatal("exceeded connection limit")
+	}
+	first(nil)
+	first(nil)
+	if _, ok = l.admit("alice", other, nil); ok {
+		t.Fatal("released a shared IP too early")
+	}
+	bob, ok := l.admit("bob", other, nil)
+	if !ok {
+		t.Fatal("client limits must be independent")
+	}
+	bob(nil)
+	second(nil)
+	if _, ok = l.admit("alice", netip.Addr{}, nil); ok {
+		t.Fatal("unknown source admitted under an IP limit")
+	}
+	newIP, ok := l.admit("alice", other, nil)
+	if !ok {
+		t.Fatal("last close did not release IP slot")
+	}
+	newIP(nil)
+	if len(l.active) != 0 {
+		t.Fatal("inactive users retained")
+	}
+}
+
+func TestLimitConcurrentAdmission(t *testing.T) {
+	l := &ClientLimits{}
+	l.Replace(map[string]ClientLimit{"alice": {Connections: 3}})
+	var accepted atomic.Int32
+	var workers, attempts sync.WaitGroup
+	attempts.Add(64)
+	for range 64 {
+		workers.Go(func() {
+			done, ok := l.admit("alice", netip.IPv6Loopback(), nil)
+			if ok {
+				accepted.Add(1)
+			}
+			attempts.Done()
+			attempts.Wait()
+			if ok {
+				done(nil)
+			}
+		})
+	}
+	workers.Wait()
+	if accepted.Load() != 3 {
+		t.Fatalf("admitted %d streams, want 3", accepted.Load())
+	}
+}
+
+type testRoutes struct {
+	adapter.Router
+	tcp, udp N.CloseHandlerFunc
+}
+
+func (r *testRoutes) RouteConnectionEx(_ context.Context, _ net.Conn, _ adapter.InboundContext, done N.CloseHandlerFunc) {
+	r.tcp = done
+}
+
+func (r *testRoutes) RoutePacketConnectionEx(_ context.Context, _ N.PacketConn, _ adapter.InboundContext, done N.CloseHandlerFunc) {
+	r.udp = done
+}
+
+type testPacket struct {
+	N.PacketConn
+	closed bool
+}
+
+func (p *testPacket) Close() error { p.closed = true; return nil }
+
+func TestLimitsSharedByTCPAndUDP(t *testing.T) {
+	next := &testRoutes{}
+	router := &limitedRouter{Router: next, limits: &ClientLimits{}}
+	router.limits.Replace(map[string]ClientLimit{"alice": {Connections: 1}})
+	m := adapter.InboundContext{User: "alice", Source: M.Socksaddr{Addr: netip.IPv6Loopback()}}
+	conn, peer := net.Pipe()
+	defer conn.Close()
+	defer peer.Close()
+	router.RouteConnectionEx(t.Context(), conn, m, nil)
+	packet := &testPacket{}
+	var rejected error
+	router.RoutePacketConnectionEx(t.Context(), packet, m, func(err error) { rejected = err })
+	if next.udp != nil || !packet.closed || !errors.Is(rejected, errClientLimit) {
+		t.Fatal("over-limit UDP association was not rejected before routing")
+	}
+	next.tcp(nil)
+	router.RoutePacketConnectionEx(t.Context(), &testPacket{}, m, nil)
+	if next.udp == nil {
+		t.Fatal("UDP association refused after TCP close")
+	}
+	next.udp(nil)
+}

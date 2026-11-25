@@ -5,8 +5,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/alireza0/s-ui/core"
-	"github.com/alireza0/s-ui/database"
+	"github.com/Sownix21/xS-UI/core"
+	"github.com/Sownix21/xS-UI/database"
+	"github.com/Sownix21/xS-UI/internal/testutil"
 )
 
 // A database and a real but unstarted Core, so the lifecycle functions can be
@@ -16,6 +17,7 @@ func lifecycleService(t *testing.T) *ConfigService {
 	if err := database.InitDB(filepath.Join(t.TempDir(), "test.db")); err != nil {
 		t.Fatal(err)
 	}
+	testutil.CloseDB(t, database.GetDB())
 	prev := corePtr
 	corePtr = core.NewCore()
 	t.Cleanup(func() { corePtr = prev })

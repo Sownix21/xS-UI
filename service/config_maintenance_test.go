@@ -5,7 +5,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/alireza0/s-ui/database"
+	"github.com/Sownix21/xS-UI/database"
+	"github.com/Sownix21/xS-UI/internal/testutil"
 )
 
 // Maintenance mode has to survive every path that starts the core. These tests
@@ -16,6 +17,7 @@ func maintenanceService(t *testing.T, enabled bool) *ConfigService {
 	if err := database.InitDB(filepath.Join(t.TempDir(), "test.db")); err != nil {
 		t.Fatal(err)
 	}
+	testutil.CloseDB(t, database.GetDB())
 	s := &ConfigService{}
 	if err := s.SettingService.SetMaintenance(enabled); err != nil {
 		t.Fatal(err)
@@ -66,6 +68,7 @@ func TestMaintenanceDefaultsOffWhenUnset(t *testing.T) {
 	if err := database.InitDB(filepath.Join(t.TempDir(), "test.db")); err != nil {
 		t.Fatal(err)
 	}
+	testutil.CloseDB(t, database.GetDB())
 	s := &ConfigService{}
 	if s.inMaintenance() {
 		t.Error("maintenance reads as on before it was ever set")
@@ -79,6 +82,7 @@ func TestSettingsSaveIgnoresMaintenance(t *testing.T) {
 	if err := database.InitDB(filepath.Join(t.TempDir(), "test.db")); err != nil {
 		t.Fatal(err)
 	}
+	testutil.CloseDB(t, database.GetDB())
 	s := &SettingService{}
 	// Save updates existing rows, and the defaults are only written on first
 	// read, which is what the settings page does before it ever saves.

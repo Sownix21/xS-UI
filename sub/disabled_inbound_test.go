@@ -6,8 +6,9 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/alireza0/s-ui/database"
-	"github.com/alireza0/s-ui/database/model"
+	"github.com/Sownix21/xS-UI/database"
+	"github.com/Sownix21/xS-UI/database/model"
+	"github.com/Sownix21/xS-UI/internal/testutil"
 )
 
 // A disabled inbound is not listening, so its links must not be served. #1327
@@ -15,6 +16,7 @@ func TestSubsSkipDisabledInbounds(t *testing.T) {
 	if err := database.InitDB(filepath.Join(t.TempDir(), "test.db")); err != nil {
 		t.Fatal(err)
 	}
+	testutil.CloseDB(t, database.GetDB())
 	db := database.GetDB()
 	inbounds := []model.Inbound{{Type: "mixed", Tag: "on", Enable: true}, {Type: "mixed", Tag: "off", Enable: true}}
 	if err := db.Create(&inbounds).Error; err != nil {

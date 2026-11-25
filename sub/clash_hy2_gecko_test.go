@@ -5,8 +5,9 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/alireza0/s-ui/database"
+	"github.com/Sownix21/xS-UI/database"
 
+	"github.com/Sownix21/xS-UI/internal/testutil"
 	"gopkg.in/yaml.v3"
 )
 
@@ -16,6 +17,7 @@ func TestClashHysteria2GeckoPacketSizes(t *testing.T) {
 	if err := database.InitDB(filepath.Join(t.TempDir(), "test.db")); err != nil {
 		t.Fatal(err)
 	}
+	testutil.CloseDB(t, database.GetDB())
 	var outbound map[string]interface{}
 	err := json.Unmarshal([]byte(`{"type": "hysteria2", "tag": "hy2", "server": "192.0.2.1", "server_port": 443, "password": "p",
 		"obfs": {"type": "gecko", "password": "secret", "min_packet_size": 600, "max_packet_size": 1100},

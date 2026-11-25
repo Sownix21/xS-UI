@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/alireza0/s-ui/util"
+	"github.com/Sownix21/xS-UI/util"
 	"gopkg.in/yaml.v3"
 )
 

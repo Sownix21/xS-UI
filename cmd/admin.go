@@ -6,9 +6,9 @@ import (
 	"os"
 	"strings"
 
-	"github.com/alireza0/s-ui/config"
-	"github.com/alireza0/s-ui/database"
-	"github.com/alireza0/s-ui/service"
+	"github.com/Sownix21/xS-UI/config"
+	"github.com/Sownix21/xS-UI/database"
+	"github.com/Sownix21/xS-UI/service"
 )
 
 // confirm asks before an irreversible change. It returns false when there is no

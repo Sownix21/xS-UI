@@ -4,9 +4,9 @@ import (
 	"regexp"
 	"strings"
 
-	"github.com/alireza0/s-ui/logger"
-	"github.com/alireza0/s-ui/service"
-	"github.com/alireza0/s-ui/util"
+	"github.com/Sownix21/xS-UI/logger"
+	"github.com/Sownix21/xS-UI/service"
+	"github.com/Sownix21/xS-UI/util"
 
 	"gopkg.in/yaml.v3"
 )

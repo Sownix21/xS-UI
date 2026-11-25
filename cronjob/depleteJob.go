@@ -1,9 +1,9 @@
 package cronjob
 
 import (
-	"github.com/alireza0/s-ui/database"
-	"github.com/alireza0/s-ui/logger"
-	"github.com/alireza0/s-ui/service"
+	"github.com/Sownix21/xS-UI/database"
+	"github.com/Sownix21/xS-UI/logger"
+	"github.com/Sownix21/xS-UI/service"
 )
 
 type DepleteJob struct {

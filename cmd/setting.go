@@ -8,9 +8,9 @@ import (
 	"sync"
 	"time"
 
-	"github.com/alireza0/s-ui/config"
-	"github.com/alireza0/s-ui/database"
-	"github.com/alireza0/s-ui/service"
+	"github.com/Sownix21/xS-UI/config"
+	"github.com/Sownix21/xS-UI/database"
+	"github.com/Sownix21/xS-UI/service"
 
 	"github.com/shirou/gopsutil/v4/net"
 )

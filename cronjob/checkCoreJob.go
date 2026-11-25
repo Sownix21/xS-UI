@@ -1,7 +1,7 @@
 package cronjob
 
 import (
-	"github.com/alireza0/s-ui/service"
+	"github.com/Sownix21/xS-UI/service"
 )
 
 type CheckCoreJob struct {

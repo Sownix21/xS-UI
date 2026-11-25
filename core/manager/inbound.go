@@ -14,6 +14,7 @@ import (
 var _ adapter.InboundManager = (*InboundManager)(nil)
 
 type InboundManager struct {
+	ClientLimits ClientLimits
 	registry     adapter.InboundRegistry
 	endpoint     adapter.EndpointManager
 	scopes       componentScopes
@@ -81,7 +82,7 @@ func (m *InboundManager) Remove(tag string) error {
 }
 
 func (m *InboundManager) Create(ctx context.Context, router adapter.Router, logger log.ContextLogger, tag string, inboundType string, options any) error {
-	inbound, err := m.registry.Create(ctx, router, logger, tag, inboundType, options)
+	inbound, err := m.registry.Create(ctx, &limitedRouter{Router: router, limits: &m.ClientLimits}, logger, tag, inboundType, options)
 	if err != nil {
 		return err
 	}

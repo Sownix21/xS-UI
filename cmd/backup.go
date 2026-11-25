@@ -4,8 +4,8 @@ import (
 	"fmt"
 	"os"
 
-	"github.com/alireza0/s-ui/config"
-	"github.com/alireza0/s-ui/database"
+	"github.com/Sownix21/xS-UI/config"
+	"github.com/Sownix21/xS-UI/database"
 )
 
 func backupDb(output string, exclude string) {

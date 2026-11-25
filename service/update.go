@@ -8,13 +8,13 @@ import (
 	"sync"
 	"time"
 
-	"github.com/alireza0/s-ui/config"
-	"github.com/alireza0/s-ui/logger"
-	"github.com/alireza0/s-ui/util/common"
+	"github.com/Sownix21/xS-UI/config"
+	"github.com/Sownix21/xS-UI/logger"
+	"github.com/Sownix21/xS-UI/util/common"
 )
 
 const (
-	latestReleaseURL = "https://api.github.com/repos/alireza0/s-ui/releases/latest"
+	latestReleaseURL = "https://api.github.com/repos/Sownix21/xS-UI/releases/latest"
 	// GitHub allows 60 unauthenticated calls an hour per IP, shared with
 	// whatever else runs on the host; a release check needs nowhere near that.
 	updateCheckTTL = 6 * time.Hour

@@ -11,7 +11,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/alireza0/s-ui/util/common"
+	"github.com/Sownix21/xS-UI/util/common"
 	utls "github.com/refraction-networking/utls"
 )
 

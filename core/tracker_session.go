@@ -9,7 +9,7 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/alireza0/s-ui/database/model"
+	"github.com/Sownix21/xS-UI/database/model"
 
 	"github.com/sagernet/sing-box/adapter"
 	"github.com/sagernet/sing-tun"
@@ -99,7 +99,7 @@ func (t *SessionTracker) loadOrCreateCounter(obj map[string]Counter, name string
 // newSession registers the session and returns the counter slices to hand to
 // the counting conn: index 0 is the session's own counter, the rest are the
 // aggregates GetStats drains.
-func (t *SessionTracker) newSession(metadata adapter.InboundContext, matchedRule adapter.Rule, matchOutbound adapter.Outbound, network string) (*Session, []*atomic.Int64, []*atomic.Int64) {
+func (t *SessionTracker) newSession(metadata adapter.InboundContext, matchedRule adapter.Rule, matchOutbound adapter.Outbound, network string, closer io.Closer) (*Session, []*atomic.Int64, []*atomic.Int64) {
 	// The router fills RouteRule and RouteOutbound in just before it calls the
 	// trackers, so both are reused rather than formatted a second time: a rule's
 	// String() is not free and this runs per connection.
@@ -108,6 +108,7 @@ func (t *SessionTracker) newSession(metadata adapter.InboundContext, matchedRule
 		outbound = matchOutbound.Tag()
 	}
 	session := &Session{
+		closer:      closer,
 		Inbound:     metadata.Inbound,
 		User:        metadata.User,
 		Outbound:    outbound,
@@ -163,24 +164,22 @@ func (t *SessionTracker) leave(session *Session) {
 }
 
 func (t *SessionTracker) RoutedConnection(ctx context.Context, conn net.Conn, metadata adapter.InboundContext, matchedRule adapter.Rule, matchOutbound adapter.Outbound) net.Conn {
-	session, readCounter, writeCounter := t.newSession(metadata, matchedRule, matchOutbound, N.NetworkTCP)
+	session, readCounter, writeCounter := t.newSession(metadata, matchedRule, matchOutbound, N.NetworkTCP, conn)
 	tracked := &sessionConn{
 		ExtendedConn: bufio.NewInt64CounterConn(conn, readCounter, writeCounter),
 		tracker:      t,
 		session:      session,
 	}
-	session.closer = tracked
 	return tracked
 }
 
 func (t *SessionTracker) RoutedPacketConnection(ctx context.Context, conn N.PacketConn, metadata adapter.InboundContext, matchedRule adapter.Rule, matchOutbound adapter.Outbound) N.PacketConn {
-	session, readCounter, writeCounter := t.newSession(metadata, matchedRule, matchOutbound, N.NetworkUDP)
+	session, readCounter, writeCounter := t.newSession(metadata, matchedRule, matchOutbound, N.NetworkUDP, conn)
 	tracked := &sessionPacketConn{
 		PacketConn: bufio.NewInt64CounterPacketConn(conn, readCounter, nil, writeCounter, nil),
 		tracker:    t,
 		session:    session,
 	}
-	session.closer = tracked
 	return tracked
 }
 

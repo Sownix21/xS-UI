@@ -4,7 +4,8 @@ import (
 	"context"
 	"sync"
 
-	"github.com/alireza0/s-ui/util/common"
+	"github.com/Sownix21/xS-UI/core/manager"
+	"github.com/Sownix21/xS-UI/util/common"
 
 	sb "github.com/sagernet/sing-box"
 	_ "github.com/sagernet/sing-box/experimental/clashapi"
@@ -68,6 +69,10 @@ func (c *Core) running() (*Box, error) {
 // run outside the lock -- they bind listeners and take seconds -- and only the
 // publish is locked, so a half-built box is never visible.
 func (c *Core) Start(sbConfig []byte) error {
+	return c.StartWithLimits(sbConfig, nil)
+}
+
+func (c *Core) StartWithLimits(sbConfig []byte, limits map[string]manager.ClientLimit) error {
 	var opt option.Options
 	// Returned, not just logged: an empty option set starts a box with zero
 	// inbounds that reports itself healthy, so the watchdog never retries.
@@ -83,6 +88,7 @@ func (c *Core) Start(sbConfig []byte) error {
 		return err
 	}
 
+	instance.SetClientLimits(limits)
 	if err = instance.Start(); err != nil {
 		_ = instance.Close()
 		return err

@@ -5,8 +5,9 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/alireza0/s-ui/database"
+	"github.com/Sownix21/xS-UI/database"
 
+	"github.com/Sownix21/xS-UI/internal/testutil"
 	"gorm.io/gorm"
 )
 
@@ -15,6 +16,7 @@ func settingTestDB(t *testing.T) *gorm.DB {
 	if err := database.InitDB(filepath.Join(t.TempDir(), "test.db")); err != nil {
 		t.Fatal(err)
 	}
+	testutil.CloseDB(t, database.GetDB())
 	return database.GetDB()
 }
 

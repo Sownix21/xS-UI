@@ -10,12 +10,12 @@ import (
 	"strings"
 	"time"
 
-	"github.com/alireza0/s-ui/config"
-	"github.com/alireza0/s-ui/logger"
-	"github.com/alireza0/s-ui/middleware"
-	"github.com/alireza0/s-ui/network"
-	"github.com/alireza0/s-ui/service"
-	"github.com/alireza0/s-ui/util/common"
+	"github.com/Sownix21/xS-UI/config"
+	"github.com/Sownix21/xS-UI/logger"
+	"github.com/Sownix21/xS-UI/middleware"
+	"github.com/Sownix21/xS-UI/network"
+	"github.com/Sownix21/xS-UI/service"
+	"github.com/Sownix21/xS-UI/util/common"
 
 	"github.com/gin-contrib/gzip"
 	"github.com/gin-gonic/gin"

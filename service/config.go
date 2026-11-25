@@ -6,11 +6,12 @@ import (
 	"sync"
 	"time"
 
-	"github.com/alireza0/s-ui/core"
-	"github.com/alireza0/s-ui/database"
-	"github.com/alireza0/s-ui/database/model"
-	"github.com/alireza0/s-ui/logger"
-	"github.com/alireza0/s-ui/util/common"
+	"github.com/Sownix21/xS-UI/core"
+	"github.com/Sownix21/xS-UI/core/manager"
+	"github.com/Sownix21/xS-UI/database"
+	"github.com/Sownix21/xS-UI/database/model"
+	"github.com/Sownix21/xS-UI/logger"
+	"github.com/Sownix21/xS-UI/util/common"
 )
 
 var (
@@ -254,7 +255,7 @@ func (s *ConfigService) startCoreLocked(bypassCooldown bool) error {
 	if err != nil {
 		return err
 	}
-	if err = corePtr.Start(*rawConfig); err != nil {
+	if err = startWithClientLimits(*rawConfig); err != nil {
 		failMu.Lock()
 		lastStartFailTime = time.Now()
 		failMu.Unlock()
@@ -275,6 +276,14 @@ func coolingDown() bool {
 	failMu.Lock()
 	defer failMu.Unlock()
 	return time.Since(lastStartFailTime) < startCooldown
+}
+
+func startWithClientLimits(config []byte) error {
+	limits, err := readClientLimits(database.GetDB())
+	if err != nil {
+		return err
+	}
+	return corePtr.StartWithLimits(config, limits)
 }
 
 // RestartCore stops and starts the core as one sequence. It blocks rather than
@@ -316,7 +325,7 @@ func (s *ConfigService) restartCoreWithConfig(config json.RawMessage) error {
 		logger.Error("restart sing-box err (get config):", err.Error())
 		return err
 	}
-	if err := corePtr.Start(*rawConfig); err != nil {
+	if err := startWithClientLimits(*rawConfig); err != nil {
 		logger.Error("restart sing-box err (start):", err.Error())
 		return err
 	}
@@ -371,12 +380,23 @@ func (s *ConfigService) CheckOutbound(tag string, link string) core.CheckOutboun
 	return corePtr.CheckOutbound(tag, link)
 }
 
-func (s *ConfigService) Save(obj string, act string, data json.RawMessage, initUsers string, loginUser string, hostname string) ([]string, error) {
-	var err error
+func (s *ConfigService) Save(obj string, act string, data json.RawMessage, initUsers string, loginUser string, hostname string) (result []string, err error) {
 	var objs []string = []string{obj}
 	// Set when the config object changed. The restart waits for the commit, or
 	// a later rollback leaves the core running a config that was never saved.
 	var restartWith json.RawMessage
+
+	var limits map[string]manager.ClientLimit
+	var inboundIds []uint
+	if obj == "clients" {
+		lifecycleMu.Lock()
+		defer func() {
+			lifecycleMu.Unlock()
+			if err == nil && !corePtr.IsRunning() {
+				s.StartCore()
+			}
+		}()
+	}
 
 	db := database.GetDB()
 	tx := db.Begin()
@@ -392,7 +412,29 @@ func (s *ConfigService) Save(obj string, act string, data json.RawMessage, initU
 			return
 		}
 		if cErr := tx.Commit().Error; cErr != nil {
+			err = cErr
+			result = nil
 			logger.Error("failed to commit config save: ", cErr)
+			return
+		}
+		if obj == "clients" {
+			if box := corePtr.GetInstance(); box != nil {
+				box.SetClientLimits(limits)
+				if len(inboundIds) > 0 {
+					err = s.InboundService.UpdateInboundsUsers(db, inboundIds)
+					if err != nil {
+						// Rebuild from the committed database if an inbound refused a hot update.
+						logger.Warning("client saved, rebuilding core after inbound update: ", err)
+						err = s.stopCoreLocked()
+						if err == nil {
+							err = s.startCoreLocked(true)
+						}
+						if err != nil {
+							result = nil
+						}
+					}
+				}
+			}
 			return
 		}
 		if restartWith != nil {
@@ -416,14 +458,12 @@ func (s *ConfigService) Save(obj string, act string, data json.RawMessage, initU
 
 	switch obj {
 	case "clients":
-		var inboundIds []uint
 		inboundIds, err = s.ClientService.Save(tx, act, data, hostname)
-		if err == nil && len(inboundIds) > 0 {
+		if err == nil {
+			limits, err = readClientLimits(tx)
+		}
+		if len(inboundIds) > 0 {
 			objs = append(objs, "inbounds")
-			err = s.InboundService.UpdateInboundsUsers(tx, inboundIds)
-			if err != nil {
-				return nil, common.NewErrorf("failed to update users for inbounds: %v", err)
-			}
 		}
 	case "tls":
 		err = s.TlsService.Save(tx, act, data, hostname)

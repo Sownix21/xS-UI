@@ -12,10 +12,10 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/alireza0/s-ui/cmd/migration"
-	"github.com/alireza0/s-ui/config"
-	"github.com/alireza0/s-ui/logger"
-	"github.com/alireza0/s-ui/util/common"
+	"github.com/Sownix21/xS-UI/cmd/migration"
+	"github.com/Sownix21/xS-UI/config"
+	"github.com/Sownix21/xS-UI/logger"
+	"github.com/Sownix21/xS-UI/util/common"
 
 	"gorm.io/driver/sqlite"
 	"gorm.io/gorm"

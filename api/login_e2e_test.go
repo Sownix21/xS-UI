@@ -9,8 +9,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/alireza0/s-ui/database"
-	"github.com/alireza0/s-ui/middleware"
+	"github.com/Sownix21/xS-UI/database"
+	"github.com/Sownix21/xS-UI/middleware"
 
 	"net/http/httptest"
 

@@ -5,7 +5,7 @@ import (
 	"io"
 	"time"
 
-	"github.com/alireza0/s-ui/core/manager"
+	"github.com/Sownix21/xS-UI/core/manager"
 
 	"github.com/sagernet/sing-box/adapter"
 	boxCertificate "github.com/sagernet/sing-box/adapter/certificate"
@@ -697,4 +697,8 @@ func (s *Box) Uptime() uint32 {
 
 func (s *Box) SessionTracker() *SessionTracker {
 	return s.sessionTracker
+}
+
+func (b *Box) SetClientLimits(limits map[string]manager.ClientLimit) {
+	b.inbound.ClientLimits.Replace(limits)
 }

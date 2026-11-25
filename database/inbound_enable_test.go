@@ -4,7 +4,8 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/alireza0/s-ui/database/model"
+	"github.com/Sownix21/xS-UI/database/model"
+	"github.com/Sownix21/xS-UI/internal/testutil"
 )
 
 // Inbounds stored before the enable column existed must come out enabled, or
@@ -14,6 +15,7 @@ func TestEnableColumnDefaultsExistingInboundsOn(t *testing.T) {
 	if err := InitDB(path); err != nil {
 		t.Fatal(err)
 	}
+	testutil.CloseDB(t, db)
 	if err := db.Exec("ALTER TABLE inbounds DROP COLUMN enable").Error; err != nil {
 		t.Fatal(err)
 	}
@@ -23,6 +25,7 @@ func TestEnableColumnDefaultsExistingInboundsOn(t *testing.T) {
 	if err := InitDB(path); err != nil {
 		t.Fatal(err)
 	}
+	testutil.CloseDB(t, db)
 	var inbound model.Inbound
 	if err := db.Where("tag = ?", "old").First(&inbound).Error; err != nil {
 		t.Fatal(err)

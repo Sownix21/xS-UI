@@ -1,17 +1,17 @@
 package core
 
 import (
-	suiAnytls "github.com/alireza0/s-ui/core/protocol/anytls"
-	suiHysteria "github.com/alireza0/s-ui/core/protocol/hysteria"
-	suiHysteria2 "github.com/alireza0/s-ui/core/protocol/hysteria2"
-	suiShadowsocks "github.com/alireza0/s-ui/core/protocol/shadowsocks"
-	suiSnell "github.com/alireza0/s-ui/core/protocol/snell"
-	suiTrojan "github.com/alireza0/s-ui/core/protocol/trojan"
-	suiTuic "github.com/alireza0/s-ui/core/protocol/tuic"
-	suiVless "github.com/alireza0/s-ui/core/protocol/vless"
-	suiVmess "github.com/alireza0/s-ui/core/protocol/vmess"
+	suiAnytls "github.com/Sownix21/xS-UI/core/protocol/anytls"
+	suiHysteria "github.com/Sownix21/xS-UI/core/protocol/hysteria"
+	suiHysteria2 "github.com/Sownix21/xS-UI/core/protocol/hysteria2"
+	suiShadowsocks "github.com/Sownix21/xS-UI/core/protocol/shadowsocks"
+	suiSnell "github.com/Sownix21/xS-UI/core/protocol/snell"
+	suiTrojan "github.com/Sownix21/xS-UI/core/protocol/trojan"
+	suiTuic "github.com/Sownix21/xS-UI/core/protocol/tuic"
+	suiVless "github.com/Sownix21/xS-UI/core/protocol/vless"
+	suiVmess "github.com/Sownix21/xS-UI/core/protocol/vmess"
 
-	"github.com/alireza0/s-ui/core/usersession"
+	"github.com/Sownix21/xS-UI/core/usersession"
 
 	"github.com/sagernet/sing-box/option"
 	sbCommon "github.com/sagernet/sing/common"

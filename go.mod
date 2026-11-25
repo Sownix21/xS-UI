@@ -1,6 +1,8 @@
-module github.com/alireza0/s-ui
+module github.com/Sownix21/xS-UI
 
 go 1.27.3
+
+ignore ./frontend
 
 require (
 	github.com/anytls/sing-anytls v0.0.13

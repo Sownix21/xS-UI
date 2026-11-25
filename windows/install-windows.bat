@@ -2,7 +2,7 @@
 setlocal enabledelayedexpansion
 
 echo ========================================
-echo S-UI Windows Installer
+echo xS-UI Windows Installer
 echo ========================================
 
 REM Check if running as Administrator
@@ -19,7 +19,7 @@ REM Set installation directory
 set "INSTALL_DIR=C:\Program Files\s-ui"
 set "SERVICE_NAME=s-ui"
 
-echo Installing S-UI to: %INSTALL_DIR%
+echo Installing xS-UI to: %INSTALL_DIR%
 
 REM Create installation directory
 if not exist "%INSTALL_DIR%" mkdir "%INSTALL_DIR%"
@@ -125,7 +125,7 @@ echo Setting admin credentials...
 sui.exe admin -username "%admin_username%" -password "%admin_password%"
 
 REM Start service
-echo Starting S-UI service...
+echo Starting xS-UI service...
 net start %SERVICE_NAME%
 if %errorLevel% equ 0 (
     echo Service started successfully
@@ -137,7 +137,7 @@ REM Create desktop shortcut
 echo Creating desktop shortcut...
 set "DESKTOP=%USERPROFILE%\Desktop"
 if exist "%DESKTOP%" (
-    powershell -Command "& {$WshShell = New-Object -comObject WScript.Shell; $Shortcut = $WshShell.CreateShortcut('%DESKTOP%\S-UI.lnk'); $Shortcut.TargetPath = '%INSTALL_DIR%\s-ui-windows.bat'; $Shortcut.WorkingDirectory = '%INSTALL_DIR%'; $Shortcut.Description = 'S-UI Control Panel'; $Shortcut.Save()}"
+    powershell -Command "& {$WshShell = New-Object -comObject WScript.Shell; $Shortcut = $WshShell.CreateShortcut('%DESKTOP%\xS-UI.lnk'); $Shortcut.TargetPath = '%INSTALL_DIR%\s-ui-windows.bat'; $Shortcut.WorkingDirectory = '%INSTALL_DIR%'; $Shortcut.Description = 'xS-UI Control Panel'; $Shortcut.Save()}"
     echo Desktop shortcut created
 )
 
@@ -145,8 +145,8 @@ REM Create Start Menu shortcut
 echo Creating Start Menu shortcut...
 set "START_MENU=%APPDATA%\Microsoft\Windows\Start Menu\Programs"
 if exist "%START_MENU%" (
-    if not exist "%START_MENU%\S-UI" mkdir "%START_MENU%\S-UI"
-    powershell -Command "& {$WshShell = New-Object -comObject WScript.Shell; $Shortcut = $WshShell.CreateShortcut('%START_MENU%\S-UI\S-UI Control Panel.lnk'); $Shortcut.TargetPath = '%INSTALL_DIR%\s-ui-windows.bat'; $Shortcut.WorkingDirectory = '%INSTALL_DIR%'; $Shortcut.Description = 'S-UI Control Panel'; $Shortcut.Save()}"
+    if not exist "%START_MENU%\xS-UI" mkdir "%START_MENU%\xS-UI"
+    powershell -Command "& {$WshShell = New-Object -comObject WScript.Shell; $Shortcut = $WshShell.CreateShortcut('%START_MENU%\xS-UI\xS-UI Control Panel.lnk'); $Shortcut.TargetPath = '%INSTALL_DIR%\s-ui-windows.bat'; $Shortcut.WorkingDirectory = '%INSTALL_DIR%'; $Shortcut.Description = 'xS-UI Control Panel'; $Shortcut.Save()}"
     echo Start Menu shortcut created
 )
 
@@ -166,7 +166,7 @@ echo ========================================
 echo Installation completed successfully!
 echo ========================================
 echo.
-echo S-UI has been installed to: %INSTALL_DIR%
+echo xS-UI has been installed to: %INSTALL_DIR%
 echo.
 echo Configuration:
 echo   Panel Port: %panel_port%

@@ -7,8 +7,8 @@ import (
 	"syscall"
 	_ "time/tzdata"
 
-	"github.com/alireza0/s-ui/app"
-	"github.com/alireza0/s-ui/cmd"
+	"github.com/Sownix21/xS-UI/app"
+	"github.com/Sownix21/xS-UI/cmd"
 )
 
 func runApp() {

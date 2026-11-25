@@ -3,7 +3,7 @@
 ## What this project does and where untrusted input enters
 s-ui is a self-hosted web panel that manages an embedded sing-box proxy core (inbounds, outbounds, endpoints, TLS, clients, traffic limits). One Go binary (`sui`) serves three things:
 
-- **Admin panel** (`web/`, `api/apiHandler.go`): a Vue SPA (`frontend/`, a submodule) plus a session-cookie JSON API under `<base>/api`. Login, password change, config save, DB import/export, token management, self-update. Reachable from the Internet in most deployments; anyone can reach the login form.
+- **Admin panel** (`web/`, `api/apiHandler.go`): a Vue SPA (`frontend/`) plus a session-cookie JSON API under `<base>/api`. Login, password change, config save, DB import/export, token management, self-update. Reachable from the Internet in most deployments; anyone can reach the login form.
 - **Token API** (`api/apiV2Handler.go`, `<base>/apiv2`): the same actions, authenticated by an API token header instead of a session.
 - **Subscription server** (`sub/`): a separate listener that serves `/<subPath>/<subid>` (plain links, `?format=json`, `?format=clash`) to every end user. It is unauthenticated apart from knowing the `subid`, and it faces all clients of the panel, not just the operator.
 

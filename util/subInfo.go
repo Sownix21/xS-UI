@@ -5,7 +5,7 @@ import (
 	"strings"
 	"unicode"
 
-	"github.com/alireza0/s-ui/database/model"
+	"github.com/Sownix21/xS-UI/database/model"
 )
 
 func GetHeaders(client *model.Client, updateInterval int) []string {

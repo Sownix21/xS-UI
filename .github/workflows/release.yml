@@ -1,4 +1,4 @@
-name: Release S-UI
+name: Release xS-UI
 
 on:
   workflow_dispatch:
@@ -17,7 +17,6 @@ env:
   NODE_VERSION: "26"
   CRONET_GO_REPO: https://github.com/sagernet/cronet-go.git
   BOOTLIN_BASE_URL: https://toolchains.bootlin.com/downloads/releases/toolchains
-  LIBCRONET_BASE_URL: "https://github.com/SagerNet/cronet-go/releases/latest/download"
 
 jobs:
   test:
@@ -35,7 +34,6 @@ jobs:
       - name: Checkout repository (frontend only)
         uses: actions/checkout@v7
         with:
-          submodules: recursive
           fetch-depth: 1
 
       - name: Setup Node.js
@@ -97,6 +95,16 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7
+
+      - name: Set release version
+        if: github.event_name == 'release' || startsWith(github.ref, 'refs/tags/')
+        shell: bash
+        env:
+          RELEASE_TAG: ${{ github.event.release.tag_name || github.ref_name }}
+        run: |
+          version="${RELEASE_TAG#v}"
+          [[ "$version" =~ ^[0-9]+(\.[0-9]+)*$ ]] || exit 1
+          printf '%s\n' "$version" > config/version
 
       - name: Download frontend dist
         uses: actions/download-artifact@v8
@@ -298,13 +306,21 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - { arch: amd64, runner: windows-2022, cgo: "1" }
-          - { arch: arm64, runner: ubuntu-26.04, cgo: "0" }
-    runs-on: ${{ matrix.runner }}
+        arch: [amd64, arm64]
+    runs-on: windows-2022
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7
+
+      - name: Set release version
+        if: github.event_name == 'release' || startsWith(github.ref, 'refs/tags/')
+        shell: bash
+        env:
+          RELEASE_TAG: ${{ github.event.release.tag_name || github.ref_name }}
+        run: |
+          version="${RELEASE_TAG#v}"
+          [[ "$version" =~ ^[0-9]+(\.[0-9]+)*$ ]] || exit 1
+          printf '%s\n' "$version" > config/version
 
       - name: Download frontend artifact
         uses: actions/download-artifact@v8
@@ -340,23 +356,23 @@ jobs:
           key: go-build-${{ runner.os }}-windows-${{ matrix.arch }}-${{ hashFiles('go.sum', 'build-tags.sh') }}
           restore-keys: go-build-${{ runner.os }}-windows-${{ matrix.arch }}-
 
-      - name: Install zip for Windows
-        if: matrix.arch == 'amd64'
-        shell: powershell
+      - name: Set up ARM64 C compiler for SQLite
+        if: matrix.arch == 'arm64'
+        shell: pwsh
         run: |
-          # Install Chocolatey if not available
-          if (!(Get-Command choco -ErrorAction SilentlyContinue)) {
-            Set-ExecutionPolicy Bypass -Scope Process -Force
-            [System.Net.ServicePointManager]::SecurityProtocol = [System.Net.ServicePointManager]::SecurityProtocol -bor 3072
-            iex ((New-Object System.Net.WebClient).DownloadString('https://community.chocolatey.org/install.ps1'))
-          }
-          # Install zip
-          choco install zip -y
+          $archive = Join-Path $env:RUNNER_TEMP 'llvm-mingw.zip'
+          $name = 'llvm-mingw-20261117-ucrt-x86_64'
+          curl.exe -fLsS --retry 3 -o $archive "https://github.com/mstorsjo/llvm-mingw/releases/download/20261117/$name.zip"
+          if ($LASTEXITCODE -ne 0 -or (Get-FileHash $archive).Hash -ne '4d002e330a0f703625aa5ccbc37e96f8f824413e163bfc7336774aabd2c3a412') { throw 'Invalid toolchain archive' }
+          tar.exe -xf $archive -C $env:RUNNER_TEMP
+          if ($LASTEXITCODE -ne 0) { throw 'Cannot extract toolchain' }
+          Add-Content $env:GITHUB_PATH (Join-Path $env:RUNNER_TEMP "$name/bin")
+          Add-Content $env:GITHUB_ENV 'CC=aarch64-w64-mingw32-clang'
 
       - name: Build s-ui
         shell: bash
         run: |
-          export CGO_ENABLED=${{ matrix.cgo }}
+          export CGO_ENABLED=1
           export GOOS=windows
           export GOARCH=${{ matrix.arch }}
           
@@ -388,15 +404,14 @@ jobs:
           path: ${{ steps.go-env.outputs.gocache }}
           key: ${{ steps.go-build-cache.outputs.cache-primary-key }}
 
-      - name: Download libcronet-go
-        shell: bash
+      - name: Package with the checksum-pinned runtime
+        shell: pwsh
         run: |
-          curl -qsL -o s-ui-windows/libcronet.dll ${{ env.LIBCRONET_BASE_URL }}/libcronet-windows-${{ matrix.arch }}.dll
-
-      - name: Package
-        shell: bash
-        run: |
-          zip -r "s-ui-windows-${{ matrix.arch }}.zip" s-ui-windows
+          $module = 'github.com/sagernet/cronet-go/lib/windows_${{ matrix.arch }}'
+          $library = go mod download -json $module | ConvertFrom-Json
+          if ($LASTEXITCODE -ne 0 -or !$library.Dir) { throw 'Cannot locate pinned cronet module' }
+          Copy-Item (Join-Path $library.Dir 'libcronet.dll') s-ui-windows/
+          Compress-Archive -LiteralPath s-ui-windows -DestinationPath 's-ui-windows-${{ matrix.arch }}.zip'
 
       - name: Upload files to Artifacts
         uses: actions/upload-artifact@v7
@@ -428,8 +443,7 @@ jobs:
           merge-multiple: true
           path: dist
 
-      # install.sh verifies this before extracting, so a release without it
-      # silently falls back to an unauthenticated install.
+      # Installers require these checksums before extracting an archive.
       - name: Generate SHA256SUMS
         run: |
           set -e
@@ -444,5 +458,5 @@ jobs:
           tag: ${{ github.event_name == 'release' && github.event.release.tag_name || github.ref_name }}
           file: dist/*
           file_glob: true
-          prerelease: true
+          prerelease: false
           overwrite: true

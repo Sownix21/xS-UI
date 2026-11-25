@@ -47,7 +47,7 @@ RUN if [ "$TARGETARCH" = "arm" ]; then export GOARM=7; [ "$TARGETVARIANT" = "v6"
     go build -ldflags="$LDFLAGS" -tags "$TAGS" -o sui main.go
 
 FROM alpine:3
-LABEL org.opencontainers.image.authors="alireza7@gmail.com"
+LABEL org.opencontainers.image.authors="Sownix21"
 ENV TZ=Asia/Tehran
 WORKDIR /app
 RUN set -ex && apk upgrade --no-cache --scripts=no apk-tools && \
