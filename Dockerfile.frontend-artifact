@@ -43,10 +43,14 @@ RUN if [ "$TARGETARCH" = "arm" ]; then export GOARM=7; [ "$TARGETVARIANT" = "v6"
 
 FROM alpine:3
 LABEL org.opencontainers.image.authors="Sownix21"
-ENV TZ=Asia/Tehran
+ENV TZ=Asia/Tehran XSUI_BOT_PYTHON=/opt/telegram/bin/python
+COPY telegram/requirements.txt /tmp/telegram-requirements.txt
 WORKDIR /app
 RUN set -ex && apk upgrade --no-cache --scripts=no apk-tools && \
-    apk add --no-cache --upgrade bash ca-certificates nftables su-exec && \
+    apk add --no-cache --upgrade bash ca-certificates nftables su-exec python3 py3-pip && \
+    apk add --no-cache --virtual .bot-build build-base python3-dev linux-headers && \
+    python3 -m venv /opt/telegram && /opt/telegram/bin/python -m pip install --no-cache-dir -r /tmp/telegram-requirements.txt && \
+    apk del .bot-build && rm /tmp/telegram-requirements.txt && \
     addgroup -S -g 10001 xsui && \
     adduser -S -u 10001 -G xsui -h /app -s /sbin/nologin xsui
 COPY --from=backend-builder /app/xS-SUI /app/libcronet.so /app/

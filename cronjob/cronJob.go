@@ -61,6 +61,6 @@ func (c *CronJob) Start(loc *time.Location, trafficAge int, statsBucketSeconds i
 
 func (c *CronJob) Stop() {
 	if c.cron != nil {
-		c.cron.Stop()
+		<-c.cron.Stop().Done()
 	}
 }

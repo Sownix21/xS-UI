@@ -1,7 +1,10 @@
 package service
 
 import (
+	"crypto/x509"
 	"encoding/json"
+	"encoding/pem"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
@@ -22,8 +25,18 @@ func TestSaveRejectsHalfTlsPair(t *testing.T) {
 	dir := t.TempDir()
 	certFile := filepath.Join(dir, "cert.pem")
 	keyFile := filepath.Join(dir, "key.pem")
-	for _, f := range []string{certFile, keyFile} {
-		if err := os.WriteFile(f, []byte("test"), 0o600); err != nil {
+	server := httptest.NewTLSServer(nil)
+	tlsPair := server.TLS.Certificates[0]
+	server.Close()
+	keyDER, err := x509.MarshalPKCS8PrivateKey(tlsPair.PrivateKey)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for path, block := range map[string]*pem.Block{
+		certFile: {Type: "CERTIFICATE", Bytes: tlsPair.Certificate[0]},
+		keyFile:  {Type: "PRIVATE KEY", Bytes: keyDER},
+	} {
+		if err := os.WriteFile(path, pem.EncodeToMemory(block), 0600); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -61,6 +74,10 @@ func TestSaveRejectsHalfTlsPair(t *testing.T) {
 					}
 				}
 			})
+		}
+
+		if err := save(map[string]string{pair[0]: certFile, pair[1]: certFile}); err == nil {
+			t.Fatal("accepted a certificate in the private key field")
 		}
 
 		// Both halves together are the legitimate save, and clearing both

@@ -1,4 +1,26 @@
 export default {
+  telegram: {
+    "title": "Telegram",
+    "enable": "Enable Telegram bot",
+    "admin": "Administrator Telegram ID",
+    "token": "BotFather token",
+    "stored": "A token is saved. Leave blank to keep it.",
+    "webPage": "Subscriber web page (optional)",
+    "states": {
+      "loading": "Loading…",
+      "disabled": "Disabled",
+      "starting": "Preparing bot…",
+      "connecting": "Connecting to Telegram…",
+      "running": "Running",
+      "retrying": "Reconnecting…",
+      "python": "Install Python 3.10 or later.",
+      "venv": "Install the Python venv module.",
+      "dependencies": "Could not install bot dependencies. Check access to PyPI and save to retry.",
+      "storage": "Check the panel data directory permissions.",
+      "failed": "Could not start the local panel connection.",
+      "invalid": "Telegram rejected the token. Check it and save again."
+    }
+  },
   success: "success",
   failed: "failed",
   enable: "Enable",

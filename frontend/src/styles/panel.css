@@ -31,17 +31,17 @@
 .v-navigation-drawer .nav-break { margin-block-start: 18px; }
 .v-navigation-drawer__append { padding: 10px; border-top: 1px solid var(--edge); }
 .page-content { width: min(100%, 1600px); margin-inline: auto; padding: clamp(14px, 2.4vw, 38px); }
-.page-content .v-card:not(.v-card--variant-text), .v-dialog .v-card, .v-menu .v-list, .login-card.v-card {
+.dashboard .metric-card, .v-dialog > .v-overlay__content > .v-card, .v-menu .v-list, .login-card.v-card {
   background: var(--glass); border: 1px solid var(--edge); box-shadow: var(--glass-shadow) !important;
   border-radius: 20px !important;
 }
-.v-dialog .v-card, .v-menu .v-list { background: rgba(var(--v-theme-surface), .96); backdrop-filter: blur(20px); }
+.v-dialog > .v-overlay__content > .v-card, .v-menu .v-list { background: rgba(var(--v-theme-surface), .96); backdrop-filter: blur(20px); }
 .v-menu .v-list { border-radius: 15px !important; }
 .v-card .v-card { box-shadow: none !important; }
 .v-application .v-btn, .v-overlay .v-btn { text-transform: none; letter-spacing: 0; font-weight: 600; }
 .v-application .v-btn:not(.v-btn--icon), .v-overlay .v-btn:not(.v-btn--icon) { border-radius: 100px; }
 .v-btn:focus-visible, .v-list-item:focus-visible { outline: 2px solid rgb(var(--v-theme-primary)); outline-offset: -2px; }
-.v-field { border-radius: 12px !important; background: rgba(var(--v-theme-on-surface), .025); }
+.v-field { border-radius: 17px !important; background: rgba(var(--v-theme-on-surface), .045); }
 .v-tabs { border-bottom: 1px solid var(--edge); background: rgba(var(--v-theme-primary), .035); }
 .page-content .v-table { border-radius: 16px; background: var(--glass); }
 .v-table th { font-weight: 650; color: var(--quiet); }
@@ -135,3 +135,51 @@
 .client-form-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr)); gap: 12px; align-items: center; }
 .client-form-row + .client-form-row { margin-top: 14px; }
 .client-form-row > * { min-width: 0; }
+
+/* Form sections belong to the page or dialog that contains them. */
+.page-content .v-card:not(.metric-card), .v-dialog .v-card .v-card,
+.page-content .v-expansion-panel, .page-content .v-expansion-panel::before {
+  background: transparent !important; border: 0; box-shadow: none !important;
+  backdrop-filter: none; overflow: visible;
+}
+.page-content .v-table, .page-content .v-tabs, .v-dialog .v-tabs {
+  background: transparent; box-shadow: none !important;
+}
+.v-dialog > .v-overlay__content { max-height: calc(100dvh - 24px); max-width: calc(100vw - 24px); }
+.v-dialog > .v-overlay__content > .v-card { display: flex; flex-direction: column; min-height: 0; }
+.v-dialog > .v-overlay__content > .v-card > .v-card-text {
+  min-height: 0; overflow: auto; overscroll-behavior: contain; padding: 16px clamp(12px, 2vw, 24px);
+}
+.v-dialog .v-card-title, .v-dialog .v-card-actions { flex-shrink: 0; }
+.v-dialog .v-card-actions, .page-content .v-card-actions { flex-wrap: wrap; gap: 6px; }
+:is(.v-dialog,.page-content) .v-row:not(.resource-grid,.metric-details,.record-grid) { margin: 0; }
+:is(.v-dialog,.page-content) .v-row > [class*="v-col"] { min-width: 0; }
+:is(.v-dialog,.page-content) .v-row > [class*="v-col"]:has(> :is(.v-input,.v-field)) {
+  min-width: min(100%, 15rem); max-width: 100%; padding: 8px 6px;
+}
+:is(.v-dialog,.page-content) .v-row:not(:has(> *)) { display: none; }
+:is(.v-dialog,.page-content) .v-window-item { padding-block: 8px; }
+:is(.v-dialog,.page-content) .v-card-subtitle, .v-menu .v-list-item-title,
+:is(.v-dialog,.page-content) .v-selection-control .v-label {
+  white-space: normal; overflow-wrap: anywhere; opacity: 1;
+}
+:is(.v-dialog,.page-content) .v-card .v-card-item { padding: 12px 6px 4px; }
+:is(.page-content,.v-dialog) .v-card-title { white-space: normal; overflow-wrap: anywhere; }
+.record-grid.v-row { display: grid; grid-template-columns: repeat(auto-fill,minmax(min(100%, 16rem),1fr)); gap: 14px; margin: 12px 0; }
+.record-grid.v-row > * { width: auto; max-width: none; padding: 0; }
+.record-grid > .v-card-subtitle { grid-column: 1 / -1; }
+.record-grid .v-card { border-block-start: 1px solid var(--edge); }
+.v-field, .v-btn, .v-menu .v-list-item { transition: background-color .18s ease, box-shadow .18s ease, transform .18s ease; }
+.v-field--focused { box-shadow: 0 0 0 3px rgba(var(--v-theme-primary), .14); }
+.v-menu .v-list-item { border-radius: 12px; margin-inline: 4px; }
+@media (prefers-reduced-motion: no-preference) {
+  .v-btn:not(:disabled):active { transform: scale(.97); }
+}
+@media (max-width: 600px) {
+  .v-dialog .v-card-title { font-size: 1.1rem; }
+  .page-content .v-card-text { padding-inline: 4px; }
+}
+
+.telegram-settings { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,18rem),1fr)); align-items: start; gap: 20px; padding-block: 12px; }
+.telegram-settings > .v-switch, .telegram-actions { grid-column: 1 / -1; }
+.telegram-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; }

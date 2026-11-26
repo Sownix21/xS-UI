@@ -18,9 +18,13 @@
       <v-tab value="t4">
         {{ $t('setting.clashSub') }}
       </v-tab>
+      <v-tab value="telegram">
+        {{ $t('telegram.title') }}
+      </v-tab>
     </v-tabs>
     <v-card-text>
       <v-row
+        v-if="tab !== 'telegram'"
         align="center"
         justify="center"
         style="margin-bottom: 10px;"
@@ -29,7 +33,7 @@
           <v-btn
             color="primary"
             :loading="loading"
-            :disabled="!stateChange"
+            :disabled="loading || !originalListener || !stateChange"
             @click="save"
           >
             {{ $t('actions.save') }}
@@ -40,7 +44,7 @@
             variant="outlined"
             color="warning"
             :loading="loading"
-            :disabled="stateChange"
+            :disabled="loading || !originalListener || stateChange"
             @click="restartApp"
           >
             {{ $t('actions.restartApp') }}
@@ -53,7 +57,7 @@
             variant="outlined"
             :color="maintenance ? 'success' : 'error'"
             :loading="loading"
-            :disabled="stateChange"
+            :disabled="loading || !originalListener || stateChange"
             @click="toggleMaintenance"
           >
             {{ maintenance ? $t('actions.startCore') : $t('actions.stopCore') }}
@@ -384,14 +388,19 @@
         <v-window-item value="t4">
           <SubClashExtVue :settings="settings" />
         </v-window-item>
+        <v-window-item value="telegram">
+          <TelegramSettings v-if="tab === 'telegram'" />
+        </v-window-item>
       </v-window>
     </v-card-text>
   </v-card>
 </template>
 
 <script lang="ts" setup>
+import TelegramSettings from '@/components/TelegramSettings.vue'
 import { i18n } from '@/locales'
-import { Ref, computed, inject, onMounted, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
+import { restartURL } from '@/plugins/restartUrl'
 import HttpUtils from '@/plugins/httputil'
 import { FindDiff } from '@/plugins/utils'
 import SubJsonExtVue from '@/components/SubJsonExt.vue'
@@ -399,7 +408,8 @@ import SubClashExtVue from '@/components/SubClashExt.vue'
 import { push } from 'notivue'
 import Data from '@/store/modules/data'
 const tab = ref("t1")
-const loading:Ref = inject('loading')?? ref(false)
+const loading = ref(false)
+let originalListener: PanelSettings
 const oldSettings = ref<Record<string, string>>({})
 
 const settings = ref({
@@ -439,18 +449,14 @@ type PanelSettings = typeof settings.value
 
 onMounted(async () => {
   loading.value = true
-  await loadData()
-  loading.value = false
+  try {
+    const msg = await HttpUtils.get<PanelSettings>('api/settings', {}, { timeout: 15000 })
+    if (msg.success && msg.obj) {
+      originalListener = { ...msg.obj }
+      setData(msg.obj)
+    }
+  } finally { loading.value = false }
 })
-
-const loadData = async () => {
-  loading.value = true
-  const msg = await HttpUtils.get<PanelSettings>('api/settings')
-  loading.value = false
-  if (msg.success) {
-    setData(msg.obj)
-  }
-}
 
 const setData = (data: PanelSettings) => {
   settings.value = data
@@ -459,16 +465,17 @@ const setData = (data: PanelSettings) => {
 
 const save = async () => {
   loading.value = true
-  const msg = await HttpUtils.post<{ settings: PanelSettings }>('api/save', { object: 'settings', action: 'set', data: JSON.stringify(settings.value) })
-  if (msg.success) {
-    push.success({
-      title: i18n.global.t('success'),
-      duration: 5000,
-      message: i18n.global.t('actions.set') + " " + i18n.global.t('pages.settings')
-    })
-    setData(msg.obj.settings)
-  }
-  loading.value = false
+  try {
+    const msg = await HttpUtils.post<{ settings: PanelSettings }>('api/save', { object: 'settings', action: 'set', data: JSON.stringify(settings.value) }, { timeout: 45000 })
+    if (msg.success) {
+      push.success({
+        title: i18n.global.t('success'),
+        duration: 5000,
+        message: i18n.global.t('actions.set') + " " + i18n.global.t('pages.settings')
+      })
+      setData(msg.obj.settings)
+    }
+  } finally { loading.value = false }
 }
 
 const maintenance = computed((): boolean => Data().maintenance)
@@ -480,48 +487,33 @@ const toggleMaintenance = async () => {
   if (turningOn && !confirm(i18n.global.t('setting.maintenanceConfirm'))) return
 
   loading.value = true
-  const msg = await HttpUtils.post('api/maintenance', { enable: turningOn })
-  if (msg.success) {
-    Data().maintenance = turningOn
-    push.success({
-      title: i18n.global.t('success'),
-      duration: 5000,
-      message: i18n.global.t(turningOn ? 'setting.maintenanceOn' : 'setting.maintenanceOff')
-    })
-  }
-  loading.value = false
+  try {
+    const msg = await HttpUtils.post('api/maintenance', { enable: turningOn }, { timeout: 45000 })
+    if (msg.success) {
+      Data().maintenance = turningOn
+      push.success({
+        title: i18n.global.t('success'),
+        duration: 5000,
+        message: i18n.global.t(turningOn ? 'setting.maintenanceOn' : 'setting.maintenanceOff')
+      })
+    }
+  } finally { loading.value = false }
 }
 
 const sleep = (ms: number) => new Promise(resolve => setTimeout(resolve, ms))
 
 const restartApp = async () => {
   loading.value = true
-  const msg = await HttpUtils.post('api/restartApp',{})
-  if (msg.success) {
-    let url = settings.value.webURI
-    if (url !== "") {
-      const isTLS = settings.value.webCertFile !== "" || settings.value.webKeyFile !== ""
-      url = buildURL(settings.value.webDomain,settings.value.webPort.toString(),isTLS, settings.value.webPath)
+  try {
+    const url = restartURL(settings.value, originalListener, window.location.href)
+    const msg = await HttpUtils.post('api/restartApp', {}, { timeout: 15000 })
+    if (msg.success) {
+      await sleep(3500)
+      window.location.replace(url)
     }
-    await sleep(3000)
-    window.location.replace(url)
-  }
-  loading.value = false
-}
-
-const buildURL = (host: string, port: string, isTLS: boolean, path: string) => {
-  if (!host || host.length == 0) host = window.location.hostname
-  if (!port || port.length == 0) port = window.location.port
-
-  const protocol = isTLS ? "https:" : "http:"
-
-  if (port === "" || (isTLS && port === "443") || (!isTLS && port === "80")) {
-      port = ""
-  } else {
-      port = `:${port}`
-  }
-
-  return `${protocol}//${host}${port}${path}settings`
+  } catch (error) {
+    push.error({ message: String(error) })
+  } finally { loading.value = false }
 }
 
 const subEncode = computed({

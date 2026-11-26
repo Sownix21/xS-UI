@@ -9,6 +9,7 @@ import (
 	"io/fs"
 	"net"
 	"net/http"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"time"
@@ -19,6 +20,7 @@ import (
 	"github.com/Sownix21/xS-UI/middleware"
 	"github.com/Sownix21/xS-UI/network"
 	"github.com/Sownix21/xS-UI/service"
+	"github.com/Sownix21/xS-UI/telegram"
 	"github.com/Sownix21/xS-UI/util/common"
 
 	"github.com/gin-contrib/gzip"
@@ -39,6 +41,7 @@ var trustedProxies = []string{
 }
 
 type Server struct {
+	bot            *telegram.Manager
 	httpServer     *http.Server
 	listener       net.Listener
 	ctx            context.Context
@@ -49,6 +52,7 @@ type Server struct {
 func NewServer() *Server {
 	ctx, cancel := context.WithCancel(context.Background())
 	return &Server{
+		bot:    telegram.New(filepath.Join(config.GetDBFolderPath(), "telegram"), api.TelegramAPI),
 		ctx:    ctx,
 		cancel: cancel,
 	}
@@ -156,6 +160,7 @@ func (s *Server) initRouter() (*gin.Engine, error) {
 	// CORS preflight it never answers.
 	group_api := engine.Group(base_url+"api", middleware.SameOrigin())
 	api.NewAPIHandler(group_api, apiv2)
+	api.RegisterTelegram(group_api, s.bot)
 
 	// Serve index.html as the entry point
 	// Handle all other routes by serving index.html
@@ -259,6 +264,9 @@ func (s *Server) Start() (err error) {
 		IdleTimeout:       2 * time.Minute,
 	}
 
+	if err := s.bot.Start(); err != nil {
+		logger.Warning("Telegram configuration could not be loaded: ", err)
+	}
 	go func() {
 		s.httpServer.Serve(listener)
 	}()
@@ -267,6 +275,7 @@ func (s *Server) Start() (err error) {
 }
 
 func (s *Server) Stop() error {
+	defer s.bot.Stop()
 	var err error
 	if s.httpServer != nil {
 		shutdownCtx, cancelShutdown := context.WithTimeout(context.Background(), 30*time.Second)

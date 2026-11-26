@@ -1,4 +1,26 @@
 export default {
+  telegram: {
+    "title": "Telegram",
+    "enable": "啟用 Telegram 機器人",
+    "admin": "管理員 Telegram ID",
+    "token": "BotFather 權杖",
+    "stored": "已儲存權杖。留空即可保留。",
+    "webPage": "訂閱者網頁（選填）",
+    "states": {
+      "loading": "載入中…",
+      "disabled": "已停用",
+      "starting": "準備中…",
+      "connecting": "正在連線 Telegram…",
+      "running": "執行中",
+      "retrying": "重新連線中…",
+      "python": "請安裝 Python 3.10 或更新版本。",
+      "venv": "請安裝 Python venv 模組。",
+      "dependencies": "套件安裝失敗。請檢查 PyPI 連線後再次儲存。",
+      "storage": "請檢查資料目錄權限。",
+      "failed": "無法連線本機面板。",
+      "invalid": "Telegram 拒絕了權杖。請檢查並重新儲存。"
+    }
+  },
   success: "成功",
   failed: "失敗",
   enable: "啟用",

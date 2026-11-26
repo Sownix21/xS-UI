@@ -51,10 +51,9 @@
       <v-card
         rounded="xl"
         elevation="5"
-        min-width="200"
         :title="item.username"
       >
-        <v-card-subtitle style="margin-top: -15px;">
+        <v-card-subtitle>
           {{ $t('admin.lastLogin') }}
         </v-card-subtitle>
         <v-card-text>

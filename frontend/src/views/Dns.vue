@@ -138,7 +138,7 @@
       </v-row>
     </v-col>
   </v-row>
-  <v-row>
+  <v-row class="record-grid">
     <v-col
       class="v-card-subtitle"
       cols="12"
@@ -156,10 +156,9 @@
       <v-card
         rounded="xl"
         elevation="5"
-        min-width="200"
         :title="item.tag"
       >
-        <v-card-subtitle style="margin-top: -15px;">
+        <v-card-subtitle>
           <v-row>
             <v-col>{{ item.type }}</v-col>
           </v-row>
@@ -245,7 +244,7 @@
       </v-card>
     </v-col>
   </v-row>
-  <v-row>
+  <v-row class="record-grid">
     <v-col
       class="v-card-subtitle"
       cols="12"
@@ -267,10 +266,9 @@
       <v-card
         rounded="xl"
         elevation="5"
-        min-width="200"
         :title="index+1"
       >
-        <v-card-subtitle style="margin-top: -15px;">
+        <v-card-subtitle>
           <v-row>
             <v-col>{{ item.type != undefined ? $t('rule.logical') + ' (' + item.mode + ')' : $t('rule.simple') }}</v-col>
           </v-row>

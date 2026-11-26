@@ -9,6 +9,8 @@ import (
 
 	"github.com/Sownix21/xS-UI/app"
 	"github.com/Sownix21/xS-UI/cmd"
+	"github.com/Sownix21/xS-UI/logger"
+	"github.com/Sownix21/xS-UI/service"
 )
 
 func runApp() {
@@ -26,16 +28,19 @@ func runApp() {
 
 	sigCh := make(chan os.Signal, 1)
 	// Trap shutdown signals
-	signal.Notify(sigCh, syscall.SIGHUP, syscall.SIGTERM)
+	signal.Notify(sigCh, syscall.SIGHUP, syscall.SIGTERM, os.Interrupt)
+	defer signal.Stop(sigCh)
 	for {
-		sig := <-sigCh
-
-		switch sig {
-		case syscall.SIGHUP:
-			app.RestartApp()
-		default:
-			app.Stop()
-			return
+		select {
+		case sig := <-sigCh:
+			if sig != syscall.SIGHUP {
+				app.Stop()
+				return
+			}
+		case <-service.PanelRestarts():
+		}
+		if err := app.RestartApp(); err != nil {
+			logger.Error("panel restart failed: ", err)
 		}
 	}
 }

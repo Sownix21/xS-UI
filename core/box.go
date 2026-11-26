@@ -57,6 +57,7 @@ type Box struct {
 	internalService     []adapter.LifecycleService
 	sessionTracker      *SessionTracker
 	ntpService          *ntp.Service
+	cancel              context.CancelFunc
 	scope               *adapter.Scope
 }
 
@@ -106,13 +107,18 @@ func Context(
 	return ctx
 }
 
-func NewBox(options Options) (*Box, error) {
+func NewBox(options Options) (_ *Box, err error) {
 	createdAt := time.Now()
 	ctx := options.Context
 	if ctx == nil {
 		ctx = context.Background()
 	}
-	ctx = service.ContextWithDefaultRegistry(ctx)
+	ctx, cancel := context.WithCancel(service.ExtendContext(ctx))
+	defer func() {
+		if err != nil {
+			cancel()
+		}
+	}()
 
 	endpointRegistry := service.FromContext[adapter.EndpointRegistry](ctx)
 	inboundRegistry := service.FromContext[adapter.InboundRegistry](ctx)
@@ -143,7 +149,7 @@ func NewBox(options Options) (*Box, error) {
 	ctx = pause.WithDefaultManager(ctx)
 	experimentalOptions := common.PtrValueOrDefault(options.Experimental)
 	debugOptions := common.PtrValueOrDefault(experimentalOptions.Debug)
-	err := checkDebugOptions(debugOptions)
+	err = checkDebugOptions(debugOptions)
 	if err != nil {
 		return nil, err
 	}
@@ -486,6 +492,7 @@ func NewBox(options Options) (*Box, error) {
 		internalService:     internalServices,
 		sessionTracker:      sessionTracker,
 		ntpService:          ntpService,
+		cancel:              cancel,
 		scope:               adapter.NewScope(ctx, logFactory.Logger()),
 	}, nil
 }
@@ -656,6 +663,7 @@ func (s *Box) start() error {
 }
 
 func (s *Box) Close() error {
+	s.cancel()
 	return s.scope.Close()
 }
 

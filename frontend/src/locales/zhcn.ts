@@ -1,4 +1,26 @@
 export default {
+  telegram: {
+    "title": "Telegram",
+    "enable": "启用 Telegram 机器人",
+    "admin": "管理员 Telegram ID",
+    "token": "BotFather 令牌",
+    "stored": "已保存令牌。留空以保留。",
+    "webPage": "订阅用户网页（可选）",
+    "states": {
+      "loading": "正在加载…",
+      "disabled": "已禁用",
+      "starting": "正在准备…",
+      "connecting": "正在连接 Telegram…",
+      "running": "运行中",
+      "retrying": "正在重连…",
+      "python": "请安装 Python 3.10 或更高版本。",
+      "venv": "请安装 Python venv 模块。",
+      "dependencies": "依赖安装失败。请检查 PyPI 连接并重新保存。",
+      "storage": "请检查数据目录权限。",
+      "failed": "无法连接本地面板。",
+      "invalid": "Telegram 拒绝了令牌。请检查并重新保存。"
+    }
+  },
   success: "成功",
   failed: "失败",
   enable: "启用",

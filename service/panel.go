@@ -1,32 +1,19 @@
 package service
 
-import (
-	"os"
-	"runtime"
-	"syscall"
-	"time"
+import "time"
 
-	"github.com/Sownix21/xS-UI/logger"
-)
+type PanelService struct{}
 
-type PanelService struct {
-}
+var panelRestarts = make(chan struct{}, 1)
+
+func PanelRestarts() <-chan struct{} { return panelRestarts }
 
 func (s *PanelService) RestartPanel(delay time.Duration) error {
-	p, err := os.FindProcess(syscall.Getpid())
-	if err != nil {
-		return err
-	}
-	go func() {
-		time.Sleep(delay)
-		if runtime.GOOS == "windows" {
-			err = p.Kill()
-		} else {
-			err = p.Signal(syscall.SIGHUP)
+	time.AfterFunc(delay, func() {
+		select {
+		case panelRestarts <- struct{}{}:
+		default:
 		}
-		if err != nil {
-			logger.Error("send signal SIGHUP failed:", err)
-		}
-	}()
+	})
 	return nil
 }

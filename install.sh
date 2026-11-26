@@ -342,23 +342,23 @@ install_base() {
     echo -e "${yellow}$(t installing_base)${plain}"
     case "${release}" in
     centos | almalinux | rocky | oracle)
-        yum -y update && yum install -y -q wget curl tar
+        yum -y update && yum install -y -q wget curl tar python3 python3-pip
         ;;
     fedora | rhel)
-        dnf -y update && dnf install -y -q wget curl tar
+        dnf -y update && dnf install -y -q wget curl tar python3 python3-pip
         ;;
     arch | manjaro | parch)
-        pacman -Syu && pacman -Syu --noconfirm wget curl tar
+        pacman -Syu && pacman -Syu --noconfirm wget curl tar python python-pip
         ;;
     opensuse-tumbleweed)
-        zypper refresh && zypper -q install -y wget curl tar
+        zypper refresh && zypper -q install -y wget curl tar python3 python3-pip
         ;;
     alpine)
         # Alpine uses apk and OpenRC; bash is needed for the xS-SUI menu script.
-        apk update && apk add --no-cache wget curl tar bash openrc
+        apk update && apk add --no-cache wget curl tar bash openrc python3 py3-pip
         ;;
     *)
-        apt-get update && apt-get install -y -q wget curl tar
+        apt-get update && apt-get install -y -q wget curl tar python3 python3-venv
         ;;
     esac
 }

@@ -6,11 +6,41 @@ xS-UI is a sing-box administration panel forked from [alireza0’s original pane
 
 [Client editor and mobile screenshots](frontend/screenshots.md)
 
-## Client limits
+## Original panel features
 
-Open **Clients**, edit a client and set **Active IP limit** or **Connection limit**. Zero means unlimited. The API fields are `ipLimit` and `connectionLimit`. Existing clients default to zero.
+| Features                               |      Enable?       |
+| -------------------------------------- | :----------------: |
+| Multi-Protocol                         | :heavy_check_mark: |
+| Multi-Language                         | :heavy_check_mark: |
+| Multi-Client/Inbound                   | :heavy_check_mark: |
+| Advanced Traffic Routing Interface     | :heavy_check_mark: |
+| Client & Traffic & System Status       | :heavy_check_mark: |
+| Subscription Link (link/json/clash + info)| :heavy_check_mark: |
+| Dark/Light Theme                       | :heavy_check_mark: |
+| API Interface                          | :heavy_check_mark: |
 
-One IP slot covers all active streams from the same source address across that client’s inbounds. Devices sharing a NAT address share a slot. A reverse proxy or CDN may make several clients appear under its address. The connection cap counts authenticated TCP streams and UDP associations routed by this panel. An IP slot becomes available when its last stream closes. Limits apply to new admissions immediately after saving. Existing streams can finish, or an admin can disconnect the client from the sessions view. Each panel instance maintains its own counts.
+- Supported protocols:
+  - General:  Mixed, SOCKS, HTTP, HTTPS, Direct, Redirect, TProxy
+  - V2Ray based: VLESS, VMess, Trojan, Shadowsocks
+  - Other protocols: ShadowTLS, Hysteria, Hysteria2, Naive, TUIC
+- Supports XTLS protocols
+- An advanced interface for routing traffic, incorporating PROXY Protocol, External, and Transparent Proxy, SSL Certificate, and Port
+- An advanced interface for inbound and outbound configuration
+- Clients’ traffic cap and expiration date
+- Displays online clients, inbounds and outbounds with traffic statistics, and system status monitoring
+- Subscription service with ability to add external links and subscription
+- HTTPS for secure access to the web panel and subscription service (self-provided domain + SSL certificate)
+- Dark/Light theme
+
+## Added in xS-UI
+
+| Feature | Supported |
+| --- | :---: |
+| Responsive glass interface and live traffic charts | :heavy_check_mark: |
+| Per-client active IP and simultaneous connection limits | :heavy_check_mark: |
+| Integrated Telegram subscription, sales and administration bot | :heavy_check_mark: |
+
+Configure the bot in **Settings → Telegram** with a BotFather token and your numeric Telegram user ID. Manual installations need Python 3.10 or later with venv support.
 
 ## Supported Platforms
 | Platform | Architecture | Status |
@@ -41,7 +71,7 @@ Upstream documentation for shared features is available in the [upstream wiki](h
 
 ## Install or upgrade
 
-The installer downloads the latest published xS-UI release and verifies its archive against SHA256SUMS. Maintainers can [publish the first release](#publishing-a-release) to make the installer available.
+The installer downloads the latest published xS-UI release and verifies its archive against SHA256SUMS.
 
 ### Linux
 ```sh
@@ -193,21 +223,6 @@ The [frontend](frontend/) and Go backend build from the same commit. Submit inte
 - Chinese (Traditional)
 - Russian
 
-## Features
-
-- Supported protocols:
-  - General:  Mixed, SOCKS, HTTP, HTTPS, Direct, Redirect, TProxy
-  - V2Ray based: VLESS, VMess, Trojan, Shadowsocks
-  - Other protocols: ShadowTLS, Hysteria, Hysteria2, Naive, TUIC
-- Supports XTLS protocols
-- An advanced interface for routing traffic, incorporating PROXY Protocol, External, and Transparent Proxy, SSL Certificate, and Port
-- An advanced interface for inbound and outbound configuration
-- Clients’ traffic cap and expiration date
-- Displays online clients, inbounds and outbounds with traffic statistics, and system status monitoring
-- Subscription service with ability to add external links and subscription
-- HTTPS for secure access to the web panel and subscription service (self-provided domain + SSL certificate)
-- Dark/Light theme
-
 ## Environment Variables
 
 <details>
@@ -245,15 +260,3 @@ certbot certonly --standalone --register-unsafely-without-email --non-interactiv
 ## License
 
 Distributed under the [GNU GPL v3](LICENSE). Upstream copyright and license notices are retained.
-
-## Publishing a release
-
-Pushes to `main` build the platform packages. To publish them, choose a tested commit and push a new version tag. For example, to release version `1.6.8` from the current remote main branch:
-
-```sh
-git fetch origin main
-git tag v1.6.8 origin/main
-git push origin v1.6.8
-```
-
-Alternatively, use **Draft a new release** on GitHub, create a tag at that commit, and select **Publish release**. The release workflow attaches the Linux archives, Windows ZIP files, and `SHA256SUMS` after every platform build succeeds. The one-line installer uses the latest published release with those assets.

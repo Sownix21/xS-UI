@@ -1,7 +1,11 @@
 package service
 
 import (
+	"crypto/tls"
 	"encoding/json"
+	"golang.org/x/net/idna"
+	"net"
+	"net/url"
 	"os"
 	"runtime"
 	"strconv"
@@ -479,6 +483,41 @@ func (s *SettingService) Save(tx *gorm.DB, data json.RawMessage) error {
 		// inside values such as certificate paths and URLs.
 		obj = normalizeSettingValue(obj)
 
+		switch key {
+		case "webDomain", "subDomain":
+			if obj != "" {
+				if ip := net.ParseIP(strings.TrimSuffix(strings.TrimPrefix(obj, "["), "]")); ip != nil {
+					obj = ip.String()
+				} else {
+					host, e := idna.Lookup.ToASCII(obj)
+					if e != nil || strings.ContainsAny(host, "/:#?@[]") || strings.Contains(host, "..") || strings.HasPrefix(host, ".") {
+						return common.NewError(key, " requires a hostname or IP address without a scheme, path, or port")
+					}
+					obj = strings.TrimSuffix(strings.ToLower(host), ".")
+				}
+			}
+		case "webPort", "subPort":
+			port, e := strconv.Atoi(obj)
+			if e != nil || port < 1 || port > 65535 {
+				return common.NewError(key, " must be between 1 and 65535")
+			}
+		case "webPath", "subPath":
+			if strings.ContainsAny(obj, ":*?#%\\") || strings.Contains(obj, "//") || strings.ContainsAny(obj, "\r\n\t ") {
+				return common.NewError(key, " must be a literal URL path")
+			}
+			for _, part := range strings.Split(obj, "/") {
+				if part == "." || part == ".." {
+					return common.NewError(key, " cannot include relative path segments")
+				}
+			}
+		case "webURI":
+			if obj != "" {
+				u, e := url.Parse(obj)
+				if e != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Hostname() == "" || u.User != nil {
+					return common.NewError("webURI must be an absolute HTTP or HTTPS URL")
+				}
+			}
+		}
 		// Secure file existence check
 		if obj != "" && (key == "webCertFile" ||
 			key == "webKeyFile" ||
@@ -571,6 +610,11 @@ func (s *SettingService) Save(tx *gorm.DB, data json.RawMessage) error {
 			}
 			return common.NewError("TLS needs both a certificate and a key: ", set,
 				" is set but ", missing, " is empty. Set both to serve HTTPS, or clear both to serve HTTP.")
+		}
+		if values[0] != "" {
+			if _, err := tls.LoadX509KeyPair(values[0], values[1]); err != nil {
+				return common.NewError(pair[0], " and ", pair[1], ": ", err)
+			}
 		}
 	}
 	return nil

@@ -608,7 +608,8 @@ const usageStatsModal = ref({ visible: false })
 
 const restartSingbox = async () => {
   loading.value = true
-  await HttpUtils.post('api/restartSb',{})
-  loading.value = false
+  try {
+    await HttpUtils.post('api/restartSb', {}, { timeout: 45000 })
+  } finally { loading.value = false }
 }
 </script>

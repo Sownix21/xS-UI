@@ -1,4 +1,26 @@
 export default {
+  telegram: {
+    "title": "Telegram",
+    "enable": "Bật bot Telegram",
+    "admin": "ID Telegram của quản trị viên",
+    "token": "Token BotFather",
+    "stored": "Đã lưu token. Để trống để giữ lại.",
+    "webPage": "Trang web người đăng ký (tuỳ chọn)",
+    "states": {
+      "loading": "Đang tải…",
+      "disabled": "Đã tắt",
+      "starting": "Đang chuẩn bị…",
+      "connecting": "Đang kết nối Telegram…",
+      "running": "Đang chạy",
+      "retrying": "Đang kết nối lại…",
+      "python": "Cài Python 3.10 trở lên.",
+      "venv": "Cài mô-đun venv.",
+      "dependencies": "Kiểm tra kết nối PyPI rồi lưu lại để cài các gói.",
+      "storage": "Kiểm tra quyền thư mục dữ liệu.",
+      "failed": "Không kết nối được với bảng điều khiển.",
+      "invalid": "Telegram từ chối token. Kiểm tra rồi lưu lại."
+    }
+  },
   success: "Thành công",
   failed: "Thất bại",
   enable: "Kích hoạt",

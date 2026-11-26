@@ -19,6 +19,18 @@ permissions:
 # pull request's cache is scoped to that pull request, reaches nobody else and
 # would push main's out of the repository's 10 GB.
 jobs:
+  telegram:
+    name: Telegram worker
+    runs-on: ubuntu-26.04
+    steps:
+      - uses: actions/checkout@v7
+      - name: Run bot tests
+        run: |
+          python3 -m venv "$RUNNER_TEMP/bot-tests"
+          source "$RUNNER_TEMP/bot-tests/bin/activate"
+          pip install -r telegram/requirements.txt pytest pytest-asyncio
+          PYTHONPATH=telegram/worker python -m pytest -q telegram/tests
+
   lint:
     name: lint
     runs-on: ubuntu-26.04
@@ -142,6 +154,8 @@ jobs:
           set -e
           . ./build-tags.sh
           TAGS=$(tags_for test)
+          mkdir -p web/html/assets
+          cp frontend/index.html web/html/index.html
           go test -ldflags "$(ldflags_for test)" -tags "$TAGS" ./...
 
       - name: Save Go build cache
@@ -189,6 +203,8 @@ jobs:
           set -e
           . ./build-tags.sh
           TAGS=$(tags_for test)
+          mkdir -p web/html/assets
+          cp frontend/index.html web/html/index.html
           go test -race -short -ldflags "$(ldflags_for test)" -tags "$TAGS" ./...
 
       - name: Save Go build cache

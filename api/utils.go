@@ -3,6 +3,7 @@ package api
 import (
 	"net"
 	"net/http"
+	"path"
 	"strings"
 
 	"github.com/Sownix21/xS-UI/logger"
@@ -84,7 +85,7 @@ func checkLogin(c *gin.Context) {
 		// English prose to find out its session expired.
 		c.JSON(http.StatusUnauthorized, Msg{Success: false, Msg: "Invalid login"})
 	} else {
-		c.Redirect(http.StatusTemporaryRedirect, "/login")
+		c.Redirect(http.StatusTemporaryRedirect, path.Join(path.Dir(path.Dir(c.Request.URL.Path)), "login"))
 	}
 	c.Abort()
 }

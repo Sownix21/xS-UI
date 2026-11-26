@@ -1,6 +1,9 @@
 package app
 
 import (
+	"fmt"
+	"github.com/Sownix21/xS-UI/database/model"
+	"gorm.io/gorm"
 	"log"
 
 	"github.com/Sownix21/xS-UI/config"
@@ -17,12 +20,13 @@ import (
 
 type APP struct {
 	service.SettingService
-	configService *service.ConfigService
-	webServer     *web.Server
-	subServer     *sub.Server
-	cronJob       *cronjob.CronJob
-	logger        *logging.Logger
-	core          *core.Core
+	activeSettings map[string]string
+	configService  *service.ConfigService
+	webServer      *web.Server
+	subServer      *sub.Server
+	cronJob        *cronjob.CronJob
+	logger         *logging.Logger
+	core           *core.Core
 }
 
 func NewApp() *APP {
@@ -54,6 +58,11 @@ func (a *APP) Init() error {
 }
 
 func (a *APP) Start() error {
+	settings, err := a.GetAllSetting()
+	if err != nil {
+		return err
+	}
+
 	loc, err := a.SettingService.GetTimeLocation()
 	if err != nil {
 		return err
@@ -95,6 +104,7 @@ func (a *APP) Start() error {
 		}
 	}
 
+	a.activeSettings = *settings
 	return nil
 }
 
@@ -129,9 +139,38 @@ func (a *APP) initLog() {
 	}
 }
 
-func (a *APP) RestartApp() {
+func (a *APP) RestartApp() error {
+	previous := a.activeSettings
 	a.Stop()
-	a.Start()
+	start := func() error {
+		a.webServer = web.NewServer()
+		a.subServer = sub.NewServer()
+		return a.Start()
+	}
+	if err := start(); err != nil {
+		a.Stop()
+		// A bind failure can only be detected after the previous listeners close.
+		// Restore the last working startup settings and leave client data intact.
+		if previous == nil {
+			return err
+		}
+		restoreErr := database.GetDB().Transaction(func(tx *gorm.DB) error {
+			for _, key := range []string{"webListen", "webPort", "webPath", "webDomain", "webCertFile", "webKeyFile", "webURI", "subListen", "subPort", "subPath", "subDomain", "subCertFile", "subKeyFile", "subURI", "timeLocation", "sessionMaxAge", "trafficAge", "statsBucketSeconds"} {
+				if e := tx.Model(&model.Setting{}).Where("key = ?", key).Update("value", previous[key]).Error; e != nil {
+					return e
+				}
+			}
+			return nil
+		})
+		if restoreErr == nil {
+			restoreErr = start()
+		}
+		if restoreErr != nil {
+			return fmt.Errorf("restart: %v; recovery: %w", err, restoreErr)
+		}
+		return fmt.Errorf("previous listener configuration restored: %w", err)
+	}
+	return nil
 }
 
 func (a *APP) GetCore() *core.Core {
