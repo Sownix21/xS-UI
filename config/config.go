@@ -31,11 +31,19 @@ func GetName() string {
 	return strings.TrimSpace(name)
 }
 
+// Env keeps existing deployments working while preferring the current variable name.
+func Env(key string) string {
+	if value, ok := os.LookupEnv("XSUI_" + key); ok {
+		return value
+	}
+	return os.Getenv("SUI_" + key)
+}
+
 func GetLogLevel() LogLevel {
 	if IsDebug() {
 		return Debug
 	}
-	logLevel := os.Getenv("SUI_LOG_LEVEL")
+	logLevel := Env("LOG_LEVEL")
 	if logLevel == "" {
 		return Info
 	}
@@ -43,19 +51,19 @@ func GetLogLevel() LogLevel {
 }
 
 func IsDebug() bool {
-	return os.Getenv("SUI_DEBUG") == "true"
+	return Env("DEBUG") == "true"
 }
 
 func GetDBFolderPath() string {
-	dbFolderPath := os.Getenv("SUI_DB_FOLDER")
+	dbFolderPath := Env("DB_FOLDER")
 	if dbFolderPath == "" {
 		dir, err := filepath.Abs(filepath.Dir(os.Args[0]))
 		if err != nil {
 			// Cross-platform fallback path
 			if runtime.GOOS == "windows" {
-				return "C:\\Program Files\\s-ui\\db"
+				return "C:\\Program Files\\xS-SUI\\db"
 			}
-			return "/usr/local/s-ui/db"
+			return "/usr/local/xS-SUI/db"
 		}
 		dbFolderPath = filepath.Join(dir, "db")
 	}
@@ -63,5 +71,14 @@ func GetDBFolderPath() string {
 }
 
 func GetDBPath() string {
-	return filepath.Join(GetDBFolderPath(), "s-ui.db")
+	dir := GetDBFolderPath()
+	current := filepath.Join(dir, "xS-SUI.db")
+	if _, err := os.Stat(current); os.IsNotExist(err) {
+		// Open an existing database in place so SQLite can recover its journal.
+		previous := filepath.Join(dir, "s-ui.db")
+		if _, err := os.Stat(previous); !os.IsNotExist(err) {
+			return previous
+		}
+	}
+	return current
 }

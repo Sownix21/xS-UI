@@ -1,15 +1,15 @@
 package core
 
 import (
-	suiAnytls "github.com/Sownix21/xS-UI/core/protocol/anytls"
-	suiHysteria "github.com/Sownix21/xS-UI/core/protocol/hysteria"
-	suiHysteria2 "github.com/Sownix21/xS-UI/core/protocol/hysteria2"
-	suiShadowsocks "github.com/Sownix21/xS-UI/core/protocol/shadowsocks"
-	suiSnell "github.com/Sownix21/xS-UI/core/protocol/snell"
-	suiTrojan "github.com/Sownix21/xS-UI/core/protocol/trojan"
-	suiTuic "github.com/Sownix21/xS-UI/core/protocol/tuic"
-	suiVless "github.com/Sownix21/xS-UI/core/protocol/vless"
-	suiVmess "github.com/Sownix21/xS-UI/core/protocol/vmess"
+	panelAnytls "github.com/Sownix21/xS-UI/core/protocol/anytls"
+	panelHysteria "github.com/Sownix21/xS-UI/core/protocol/hysteria"
+	panelHysteria2 "github.com/Sownix21/xS-UI/core/protocol/hysteria2"
+	panelShadowsocks "github.com/Sownix21/xS-UI/core/protocol/shadowsocks"
+	panelSnell "github.com/Sownix21/xS-UI/core/protocol/snell"
+	panelTrojan "github.com/Sownix21/xS-UI/core/protocol/trojan"
+	panelTuic "github.com/Sownix21/xS-UI/core/protocol/tuic"
+	panelVless "github.com/Sownix21/xS-UI/core/protocol/vless"
+	panelVmess "github.com/Sownix21/xS-UI/core/protocol/vmess"
 
 	"github.com/Sownix21/xS-UI/core/usersession"
 
@@ -32,45 +32,45 @@ func (c *Core) UpdateInboundUsers(config []byte) (bool, error) {
 	}
 	switch options := inboundConfig.Options.(type) {
 	case *option.VLESSInboundOptions:
-		if in, ok := inb.(*suiVless.Inbound); ok {
+		if in, ok := inb.(*panelVless.Inbound); ok {
 			return true, in.UpdateUsers(options.Users)
 		}
 	case *option.VMessInboundOptions:
-		if in, ok := inb.(*suiVmess.Inbound); ok {
+		if in, ok := inb.(*panelVmess.Inbound); ok {
 			return true, in.UpdateUsers(options.Users)
 		}
 	case *option.TrojanInboundOptions:
-		if in, ok := inb.(*suiTrojan.Inbound); ok {
+		if in, ok := inb.(*panelTrojan.Inbound); ok {
 			return true, in.UpdateUsers(options.Users)
 		}
 	case *option.TUICInboundOptions:
-		if in, ok := inb.(*suiTuic.Inbound); ok {
+		if in, ok := inb.(*panelTuic.Inbound); ok {
 			return true, in.UpdateUsers(options.Users)
 		}
 	case *option.HysteriaInboundOptions:
-		if in, ok := inb.(*suiHysteria.Inbound); ok {
+		if in, ok := inb.(*panelHysteria.Inbound); ok {
 			return true, in.UpdateUsers(options.Users)
 		}
 	case *option.Hysteria2InboundOptions:
-		if in, ok := inb.(*suiHysteria2.Inbound); ok {
+		if in, ok := inb.(*panelHysteria2.Inbound); ok {
 			return true, in.UpdateUsers(options.Users)
 		}
 	case *option.AnyTLSInboundOptions:
-		if in, ok := inb.(*suiAnytls.Inbound); ok {
+		if in, ok := inb.(*panelAnytls.Inbound); ok {
 			return true, in.UpdateUsers(options.Users)
 		}
 	case *option.SnellInboundOptions:
 		if len(options.Users) == 0 {
 			return false, nil
 		}
-		if in, ok := inb.(*suiSnell.Inbound); ok {
+		if in, ok := inb.(*panelSnell.Inbound); ok {
 			return true, in.UpdateUsers(options.Users)
 		}
 	case *option.ShadowsocksInboundOptions:
 		if options.Managed || len(options.Users) == 0 {
 			return false, nil
 		}
-		if in, ok := inb.(*suiShadowsocks.MultiInbound); ok {
+		if in, ok := inb.(*panelShadowsocks.MultiInbound); ok {
 			return true, in.UpdateUsers(sbCommon.Map(options.Users, func(it option.ShadowsocksUser) string {
 				return it.Name
 			}), sbCommon.Map(options.Users, func(it option.ShadowsocksUser) string {

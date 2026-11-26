@@ -17,7 +17,7 @@
         width="95%"
         type="card, text, divider, list-item-two-line"
       />
-      <v-card-text style="padding: 0 16px; overflow-y: scroll;">
+      <v-card-text class="client-editor-body">
         <v-container
           style="padding: 0;"
           :hidden="loading"
@@ -36,75 +36,54 @@
               {{ $t('client.links') }}
             </v-tab>
           </v-tabs>
-          <v-window v-model="tab">
+          <v-window
+            v-model="tab"
+            class="client-editor-tabs"
+          >
             <v-window-item value="t1">
-              <v-row>
-                <v-col
-                  cols="12"
-                  sm="6"
-                  md="4"
-                >
+              <div class="client-form-row">
+                <div>
                   <v-switch
                     v-model="client.enable"
                     color="primary"
                     :label="$t('enable')"
                     hide-details
                   />
-                </v-col>
-                <v-col
-                  cols="12"
-                  sm="6"
-                  md="4"
-                >
+                </div>
+                <div>
                   <v-combobox
                     v-model="client.group"
                     :items="groups"
                     :label="$t('client.group')"
                     hide-details
                   />
-                </v-col>
-              </v-row>
-              <v-row>
-                <v-col
-                  cols="12"
-                  sm="6"
-                  md="4"
-                >
+                </div>
+              </div>
+              <div class="client-form-row">
+                <div>
                   <v-text-field
                     v-model="client.name"
                     :label="$t('client.name')"
                     hide-details
                   />
-                </v-col>
-                <v-col
-                  cols="12"
-                  sm="6"
-                  md="4"
-                >
+                </div>
+                <div>
                   <v-text-field
                     v-model="client.desc"
                     :label="$t('client.desc')"
                     hide-details
                   />
-                </v-col>
-                <v-col
-                  cols="12"
-                  sm="6"
-                  md="4"
-                >
+                </div>
+                <div>
                   <v-text-field
                     v-model="client.remark"
                     :label="$t('client.remark')"
                     hide-details
                   />
-                </v-col>
-              </v-row>
-              <v-row>
-                <v-col
-                  cols="12"
-                  sm="6"
-                  md="4"
-                >
+                </div>
+              </div>
+              <div class="client-form-row">
+                <div>
                   <v-text-field
                     v-model.number="Volume"
                     type="number"
@@ -113,23 +92,17 @@
                     suffix="GiB"
                     hide-details
                   />
-                </v-col>
-                <v-col
+                </div>
+                <div
                   v-if="!(client.delayStart && !client.autoReset)"
-                  cols="12"
-                  sm="6"
-                  md="4"
                 >
                   <DatePick
                     :expiry="expDate"
                     @submit="setDate"
                   />
-                </v-col>
-                <v-col
+                </div>
+                <div
                   v-if="client.autoReset || client.delayStart"
-                  cols="12"
-                  sm="6"
-                  md="4"
                 >
                   <v-text-field
                     v-model.number="resetDays"
@@ -138,13 +111,10 @@
                     :label="$t('client.resetDays')"
                     hide-details
                   />
-                </v-col>
-              </v-row>
-              <v-row>
-                <v-col
-                  cols="12"
-                  sm="6"
-                >
+                </div>
+              </div>
+              <div class="client-form-row">
+                <div>
                   <v-text-field
                     v-model.number="client.ipLimit"
                     :label="$t('client.ipLimit')"
@@ -155,11 +125,8 @@
                     min="0"
                     step="1"
                   />
-                </v-col>
-                <v-col
-                  cols="12"
-                  sm="6"
-                >
+                </div>
+                <div>
                   <v-text-field
                     v-model.number="client.connectionLimit"
                     :label="$t('client.connectionLimit')"
@@ -170,14 +137,10 @@
                     min="0"
                     step="1"
                   />
-                </v-col>
-              </v-row>
-              <v-row>
-                <v-col
-                  cols="12"
-                  sm="6"
-                  md="4"
-                >
+                </div>
+              </div>
+              <div class="client-form-row">
+                <div>
                   <v-switch
                     v-model="delayStart"
                     color="primary"
@@ -185,25 +148,21 @@
                     :label="$t('client.delayStart')"
                     hide-details
                   />
-                </v-col>
-                <v-col
-                  cols="12"
-                  sm="6"
-                  md="4"
-                >
+                </div>
+                <div>
                   <v-switch
                     v-model="autoReset"
                     color="primary"
                     :label="$t('client.autoReset')"
                     hide-details
                   />
-                </v-col>
-              </v-row>
-              <v-row v-if="id > 0">
-                <v-col
-                  cols="12"
-                  sm="6"
-                  md="4"
+                </div>
+              </div>
+              <div
+                v-if="id > 0"
+                class="client-form-row"
+              >
+                <div
                   class="d-flex flex-column"
                 >
                   <div class="d-flex justify-space-between align-center">
@@ -235,12 +194,8 @@
                     :color="percentColor"
                     bottom
                   />
-                </v-col>
-                <v-col
-                  cols="12"
-                  sm="6"
-                  md="4"
-                >
+                </div>
+                <div>
                   <v-icon
                     icon="mdi-upload"
                     color="warning"
@@ -250,26 +205,21 @@
                     icon="mdi-download"
                     color="success"
                   /><span class="text-success">{{ down }}</span>
-                </v-col>
-              </v-row>
-              <v-row v-if="id >0 && client.autoReset">
-                <v-col
-                  cols="12"
-                  sm="6"
-                  md="4"
-                >
+                </div>
+              </div>
+              <div
+                v-if="id >0 && client.autoReset"
+                class="client-form-row"
+              >
+                <div>
                   <div class="text-medium-emphasis">
                     {{ $t('client.nextReset') }}
                   </div>
                   <div dir="ltr">
                     {{ nextResetFormatted }}
                   </div>
-                </v-col>
-                <v-col
-                  cols="12"
-                  sm="6"
-                  md="4"
-                >
+                </div>
+                <div>
                   <div class="text-medium-emphasis">
                     {{ $t('main.stats.totalUsage') }}
                   </div>
@@ -284,10 +234,10 @@
                       color="success"
                     /><span class="text-success">{{ totalDown }}</span>
                   </div>
-                </v-col>
-              </v-row>
-              <v-row>
-                <v-col>
+                </div>
+              </div>
+              <div class="client-form-row">
+                <div>
                   <v-select
                     v-model="clientInbounds"
                     :items="inboundTags"
@@ -306,8 +256,8 @@
                       />
                     </template>
                   </v-select>
-                </v-col>
-              </v-row>
+                </div>
+              </div>
             </v-window-item>
             <v-window-item value="t2">
               <v-row>

@@ -1,6 +1,6 @@
 # xS-UI
 
-xS-UI is a sing-box administration panel forked from [alireza0’s S-UI](https://github.com/alireza0/s-ui). It ships a Vue interface, live traffic charts, client subscriptions and per-client concurrency limits in one binary.
+xS-UI is a sing-box administration panel forked from [alireza0’s original panel](https://github.com/alireza0/s-ui). It ships a Vue interface, live traffic charts, client subscriptions and per-client concurrency limits in one binary.
 
 ![xS-UI overview with sample telemetry](frontend/media/overview.png)
 
@@ -21,7 +21,7 @@ One IP slot covers all active streams from the same source address across that c
 
 ## Documentation
 
-Upstream documentation for shared features is available in the [S-UI wiki](https://github.com/alireza0/s-ui/wiki):
+Upstream documentation for shared features is available in the [upstream wiki](https://github.com/alireza0/s-ui/wiki):
 
 | Page | Contents |
 |------|----------|
@@ -41,7 +41,7 @@ Upstream documentation for shared features is available in the [S-UI wiki](https
 
 ## Install or upgrade
 
-The installer downloads the latest published xS-UI release and verifies its archive against SHA256SUMS. Publish a release with platform assets before distributing these commands.
+The installer downloads the latest published xS-UI release and verifies its archive against SHA256SUMS. Maintainers can [publish the first release](#publishing-a-release) to make the installer available.
 
 ### Linux
 ```sh
@@ -50,10 +50,10 @@ bash <(curl -fsSL https://raw.githubusercontent.com/Sownix21/xS-UI/main/install.
 
 #### Installer language
 
-The installer is available in the same six languages as the panel: `en` (default), `fa`, `ru`, `vi`, `zhcn`, `zhtw`. Choose one with the `SUI_LANG` environment variable (when unset, your system `$LANG` is used as a hint):
+The installer is available in the same six languages as the panel: `en` (default), `fa`, `ru`, `vi`, `zhcn`, `zhtw`. Choose one with the `XSUI_LANG` environment variable (when unset, your system `$LANG` is used as a hint):
 
 ```sh
-SUI_LANG=fa bash <(curl -fsSL https://raw.githubusercontent.com/Sownix21/xS-UI/main/install.sh)
+XSUI_LANG=fa bash <(curl -fsSL https://raw.githubusercontent.com/Sownix21/xS-UI/main/install.sh)
 ```
 
 ### Alpine Linux
@@ -64,7 +64,7 @@ apk add bash curl
 bash -c 'bash <(curl -fsSL https://raw.githubusercontent.com/Sownix21/xS-UI/main/install.sh)'
 ```
 
-Manage the service with OpenRC: `rc-service s-ui start|stop|restart` and `rc-update add s-ui default`.
+Manage the service with OpenRC: `rc-service xS-SUI start|stop|restart` and `rc-update add xS-SUI default`.
 
 ### Windows
 1. Download the latest Windows release from [GitHub Releases](https://github.com/Sownix21/xS-UI/releases/latest)
@@ -84,18 +84,18 @@ bash <(curl -fsSL "https://raw.githubusercontent.com/Sownix21/xS-UI/$VERSION/ins
 
 ### Linux
 
-Download the archive for your architecture and its `SHA256SUMS` file from the same [release](https://github.com/Sownix21/xS-UI/releases/latest). Verify the archive, extract its `s-ui/` directory into `/usr/local/`, then install the bundled service and command as root.
+Download the archive for your architecture and its `SHA256SUMS` file from the same [release](https://github.com/Sownix21/xS-UI/releases/latest). Verify the archive, extract its `xS-SUI/` directory into `/usr/local/`, then install the bundled service and command as root.
 
 ```sh
-install -m 0755 /usr/local/s-ui/s-ui.sh /usr/bin/s-ui
-install -m 0644 /usr/local/s-ui/s-ui.service /etc/systemd/system/s-ui.service
+install -m 0755 /usr/local/xS-SUI/xS-SUI.sh /usr/bin/xS-SUI
+install -m 0644 /usr/local/xS-SUI/xS-SUI.service /etc/systemd/system/xS-SUI.service
 systemctl daemon-reload
-systemctl enable --now s-ui
+systemctl enable --now xS-SUI
 ```
 
 ### Windows
 1. Get the latest Windows version from GitHub: [https://github.com/Sownix21/xS-UI/releases/latest](https://github.com/Sownix21/xS-UI/releases/latest)
-2. Download the appropriate Windows package (e.g., `s-ui-windows-amd64.zip`)
+2. Download the appropriate Windows package (e.g., `xS-SUI-windows-amd64.zip`)
 3. Extract the ZIP file to a directory of your choice
 4. Run `install-windows.bat` as Administrator
 5. Follow the installation wizard
@@ -107,23 +107,23 @@ systemctl enable --now s-ui
 ```sh
 sudo -i
 
-systemctl disable s-ui  --now
+systemctl disable xS-SUI  --now
 
-rm -f /etc/systemd/system/s-ui.service
+rm -f /etc/systemd/system/xS-SUI.service
 systemctl daemon-reload
 
-rm -fr /usr/local/s-ui
-rm /usr/bin/s-ui
+rm -fr /usr/local/xS-SUI
+rm /usr/bin/xS-SUI
 ```
 
 ### Alpine (OpenRC)
 ```sh
-rc-service s-ui stop
-rc-update del s-ui default
-rm -f /etc/init.d/s-ui
+rc-service xS-SUI stop
+rc-update del xS-SUI default
+rm -f /etc/init.d/xS-SUI
 
-rm -fr /usr/local/s-ui
-rm /usr/bin/s-ui
+rm -fr /usr/local/xS-SUI
+rm /usr/bin/xS-SUI
 ```
 
 ## Install using Docker
@@ -144,7 +144,7 @@ curl -fsSL https://get.docker.com | sh
 > Docker compose method
 
 ```shell
-mkdir s-ui && cd s-ui
+mkdir xS-SUI && cd xS-SUI
 wget -q https://raw.githubusercontent.com/Sownix21/xS-UI/main/docker-compose.yml
 docker compose up -d
 ```
@@ -152,12 +152,12 @@ docker compose up -d
 > Use docker
 
 ```shell
-mkdir s-ui && cd s-ui
+mkdir xS-SUI && cd xS-SUI
 docker run -itd \
     -p 2095:2095 -p 2096:2096 -p 443:443 -p 80:80 \
     -v $PWD/db/:/app/db/ \
     -v $PWD/cert/:/app/cert/ \
-    --name s-ui --restart=unless-stopped \
+    --name xS-SUI --restart=unless-stopped \
     ghcr.io/sownix21/xs-ui:latest
 ```
 
@@ -166,7 +166,7 @@ docker run -itd \
 ```shell
 git clone https://github.com/Sownix21/xS-UI
 cd xS-UI
-docker build -t s-ui .
+docker build -t xs-ui .
 ```
 
 </details>
@@ -179,10 +179,10 @@ Clone the repository and run the following from its root with Node 26, npm, the 
 git clone https://github.com/Sownix21/xS-UI.git
 cd xS-UI
 bash build.sh
-./sui
+./xS-SUI
 ```
 
-The [frontend](frontend/) and Go backend build from the same commit. Submit interface and API changes together. Existing installations retain the `s-ui` service, command, database filename and release archive names.
+The [frontend](frontend/) and Go backend build from the same commit. Submit interface and API changes together. The installed management command and service are both named `xS-SUI`. See [migration from an earlier installation](MIGRATION.md) before upgrading.
 
 ## Languages
 
@@ -217,10 +217,10 @@ The [frontend](frontend/) and Go backend build from the same commit. Submit inte
 
 | Variable       |                      Type                      | Default       |
 | -------------- | :--------------------------------------------: | :------------ |
-| SUI_LOG_LEVEL  | `"debug"` \| `"info"` \| `"warn"` \| `"error"` | `"info"`      |
-| SUI_DEBUG      |                   `boolean`                    | `false`       |
-| SUI_BIN_FOLDER |                    `string`                    | `"bin"`       |
-| SUI_DB_FOLDER  |                    `string`                    | `"db"`        |
+| XSUI_LOG_LEVEL  | `"debug"` \| `"info"` \| `"warn"` \| `"error"` | `"info"`      |
+| XSUI_DEBUG      |                   `boolean`                    | `false`       |
+| XSUI_BIN_FOLDER |                    `string`                    | `"bin"`       |
+| XSUI_DB_FOLDER  |                    `string`                    | `"db"`        |
 | SINGBOX_API    |                    `string`                    | -             |
 
 </details>
@@ -245,3 +245,15 @@ certbot certonly --standalone --register-unsafely-without-email --non-interactiv
 ## License
 
 Distributed under the [GNU GPL v3](LICENSE). Upstream copyright and license notices are retained.
+
+## Publishing a release
+
+Pushes to `main` build the platform packages. To publish them, choose a tested commit and push a new version tag. For example, to release version `1.6.8` from the current remote main branch:
+
+```sh
+git fetch origin main
+git tag v1.6.8 origin/main
+git push origin v1.6.8
+```
+
+Alternatively, use **Draft a new release** on GitHub, create a tag at that commit, and select **Publish release**. The release workflow attaches the Linux archives, Windows ZIP files, and `SHA256SUMS` after every platform build succeeds. The one-line installer uses the latest published release with those assets.

@@ -2,7 +2,7 @@
 setlocal enabledelayedexpansion
 
 echo ========================================
-echo xS-UI Windows Installer
+echo xS-SUI Windows Installer
 echo ========================================
 
 REM Check if running as Administrator
@@ -16,10 +16,10 @@ if %errorLevel% neq 0 (
 
 cd /d "%~dp0"
 REM Set installation directory
-set "INSTALL_DIR=C:\Program Files\s-ui"
-set "SERVICE_NAME=s-ui"
+set "INSTALL_DIR=C:\Program Files\xS-SUI"
+set "SERVICE_NAME=xS-SUI"
 
-echo Installing xS-UI to: %INSTALL_DIR%
+echo Installing xS-SUI to: %INSTALL_DIR%
 
 REM Create installation directory
 if not exist "%INSTALL_DIR%" mkdir "%INSTALL_DIR%"
@@ -29,9 +29,10 @@ if not exist "%INSTALL_DIR%\cert" mkdir "%INSTALL_DIR%\cert"
 
 REM Copy files
 echo Copying files...
-copy "sui.exe" "%INSTALL_DIR%\" >nul
-copy "s-ui-windows.xml" "%INSTALL_DIR%\" >nul
-copy "s-ui-windows.bat" "%INSTALL_DIR%\" >nul
+if exist "libcronet.dll" copy /Y "libcronet.dll" "%INSTALL_DIR%\" >nul
+copy "xS-SUI.exe" "%INSTALL_DIR%\" >nul
+copy "xS-SUI-windows.xml" "%INSTALL_DIR%\" >nul
+copy "xS-SUI.bat" "%INSTALL_DIR%\" >nul
 
 REM Check if WinSW is available
 set "WINSW_PATH=%INSTALL_DIR%\winsw.exe"
@@ -50,11 +51,11 @@ REM Install Windows Service
 if exist "%WINSW_PATH%" (
     echo Installing Windows Service...
     cd /d "%INSTALL_DIR%"
-    copy "winsw.exe" "s-ui-service.exe" >nul
-    copy "s-ui-windows.xml" "s-ui-service.xml" >nul
+    copy "winsw.exe" "xS-SUI-service.exe" >nul
+    copy "xS-SUI-windows.xml" "xS-SUI-service.xml" >nul
         
     REM Install service
-    s-ui-service.exe install
+    xS-SUI-service.exe install
     if %errorLevel% equ 0 (
         echo Service installed successfully
     ) else (
@@ -62,15 +63,25 @@ if exist "%WINSW_PATH%" (
     )
 )
 
+REM Preserve settings and credentials when upgrading an existing database.
+set "DB_DIR=%XSUI_DB_FOLDER%"
+if not defined XSUI_DB_FOLDER set "DB_DIR=%SUI_DB_FOLDER%"
+if not defined DB_DIR set "DB_DIR=%INSTALL_DIR%\db"
+set "EXISTING_DB="
+if exist "%DB_DIR%\xS-SUI.db" set "EXISTING_DB=1"
+if exist "%DB_DIR%\s-ui.db" set "EXISTING_DB=1"
+
 REM Run migration
 echo Running database migration...
 cd /d "%INSTALL_DIR%"
-sui.exe migrate
+xS-SUI.exe migrate
 if %errorLevel% equ 0 (
     echo Migration completed successfully
 ) else (
     echo Warning: Migration failed or database is new
 )
+
+if defined EXISTING_DB goto start_service
 
 REM Get network configuration
 echo.
@@ -102,7 +113,7 @@ REM Apply settings
 echo.
 echo Applying settings...
 cd /d "%INSTALL_DIR%"
-sui.exe setting -port %panel_port% -path "%panel_path%" -subPort %sub_port% -subPath "%sub_path%"
+xS-SUI.exe setting -port %panel_port% -path "%panel_path%" -subPort %sub_port% -subPath "%sub_path%"
 
 REM Get admin credentials
 echo.
@@ -122,10 +133,11 @@ if "%admin_password%"=="" (
 
 REM Set admin credentials
 echo Setting admin credentials...
-sui.exe admin -username "%admin_username%" -password "%admin_password%"
+xS-SUI.exe admin -username "%admin_username%" -password "%admin_password%"
 
+:start_service
 REM Start service
-echo Starting xS-UI service...
+echo Starting xS-SUI service...
 net start %SERVICE_NAME%
 if %errorLevel% equ 0 (
     echo Service started successfully
@@ -137,7 +149,7 @@ REM Create desktop shortcut
 echo Creating desktop shortcut...
 set "DESKTOP=%USERPROFILE%\Desktop"
 if exist "%DESKTOP%" (
-    powershell -Command "& {$WshShell = New-Object -comObject WScript.Shell; $Shortcut = $WshShell.CreateShortcut('%DESKTOP%\xS-UI.lnk'); $Shortcut.TargetPath = '%INSTALL_DIR%\s-ui-windows.bat'; $Shortcut.WorkingDirectory = '%INSTALL_DIR%'; $Shortcut.Description = 'xS-UI Control Panel'; $Shortcut.Save()}"
+    powershell -Command "& {$WshShell = New-Object -comObject WScript.Shell; $Shortcut = $WshShell.CreateShortcut('%DESKTOP%\xS-SUI.lnk'); $Shortcut.TargetPath = '%INSTALL_DIR%\xS-SUI.bat'; $Shortcut.WorkingDirectory = '%INSTALL_DIR%'; $Shortcut.Description = 'xS-SUI Control Panel'; $Shortcut.Save()}"
     echo Desktop shortcut created
 )
 
@@ -145,8 +157,8 @@ REM Create Start Menu shortcut
 echo Creating Start Menu shortcut...
 set "START_MENU=%APPDATA%\Microsoft\Windows\Start Menu\Programs"
 if exist "%START_MENU%" (
-    if not exist "%START_MENU%\xS-UI" mkdir "%START_MENU%\xS-UI"
-    powershell -Command "& {$WshShell = New-Object -comObject WScript.Shell; $Shortcut = $WshShell.CreateShortcut('%START_MENU%\xS-UI\xS-UI Control Panel.lnk'); $Shortcut.TargetPath = '%INSTALL_DIR%\s-ui-windows.bat'; $Shortcut.WorkingDirectory = '%INSTALL_DIR%'; $Shortcut.Description = 'xS-UI Control Panel'; $Shortcut.Save()}"
+    if not exist "%START_MENU%\xS-SUI" mkdir "%START_MENU%\xS-SUI"
+    powershell -Command "& {$WshShell = New-Object -comObject WScript.Shell; $Shortcut = $WshShell.CreateShortcut('%START_MENU%\xS-SUI\xS-SUI Control Panel.lnk'); $Shortcut.TargetPath = '%INSTALL_DIR%\xS-SUI.bat'; $Shortcut.WorkingDirectory = '%INSTALL_DIR%'; $Shortcut.Description = 'xS-SUI Control Panel'; $Shortcut.Save()}"
     echo Start Menu shortcut created
 )
 
@@ -158,7 +170,7 @@ icacls "%INSTALL_DIR%\logs" /grant "Users:(OI)(CI)F" /T >nul
 
 REM Create environment variable
 echo Setting environment variable...
-setx SUI_HOME "%INSTALL_DIR%" /M >nul
+setx XSUI_HOME "%INSTALL_DIR%" /M >nul
 
 REM Show final configuration
 echo.
@@ -166,7 +178,7 @@ echo ========================================
 echo Installation completed successfully!
 echo ========================================
 echo.
-echo xS-UI has been installed to: %INSTALL_DIR%
+echo xS-SUI has been installed to: %INSTALL_DIR%
 echo.
 echo Configuration:
 echo   Panel Port: %panel_port%

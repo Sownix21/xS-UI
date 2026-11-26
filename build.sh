@@ -16,4 +16,4 @@ cp -R frontend/dist/* web/html/
 TAGS=$(tags_for test)
 LDFLAGS=$(ldflags_for test)
 
-go build -ldflags "$LDFLAGS" -tags "$TAGS" -o sui main.go
+go build -ldflags "$LDFLAGS" -tags "$TAGS" -o xS-SUI main.go

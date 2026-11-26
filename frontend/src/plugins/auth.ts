@@ -8,7 +8,7 @@
 // flag that outlives its session simply means the first API call comes back
 // "Invalid login" and clears it. The server-side guard also redirects an
 // unauthenticated page load, so a stale flag cannot expose anything.
-const KEY = 's-ui-auth'
+const KEY = 'xs-ui-auth'
 
 export function setAuthenticated(): void {
   try {

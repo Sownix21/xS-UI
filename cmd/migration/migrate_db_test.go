@@ -16,7 +16,7 @@ import (
 // own, and reopenDB picks the same file up again afterwards.
 func openLegacyDB(t *testing.T) *gorm.DB {
 	t.Helper()
-	t.Setenv("SUI_DB_FOLDER", t.TempDir())
+	t.Setenv("XSUI_DB_FOLDER", t.TempDir())
 
 	db := reopenDB(t)
 	if err := db.AutoMigrate(&model.Setting{}, &model.Tls{}, &model.Inbound{},

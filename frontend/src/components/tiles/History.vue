@@ -100,7 +100,7 @@ const options = computed<ChartOptions<'line'>>(() => {
     animation: { duration: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 220 },
     interaction: { intersect: false, mode: 'index' },
     plugins: {
-      legend: { display: !percent.value, position: 'bottom', labels: { color: text, usePointStyle: true, boxWidth: 6 } },
+      legend: { display: !percent.value, position: 'bottom', labels: { color: text, usePointStyle: true, pointStyle: 'rectRounded', pointStyleWidth: 10, boxHeight: 6, padding: 14 } },
       tooltip: { callbacks: { label: item => item.dataset.label + '  ' + format(Number(item.raw)) } },
     },
     scales: {

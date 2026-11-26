@@ -159,8 +159,6 @@
         </v-card-title>
         <v-card-text
           style="padding: 0 16px;"
-          align="center"
-          justify="center"
         >
           <Gauge
             v-if="i.charAt(0) == 'g'"
@@ -173,7 +171,7 @@
             :type="i"
           />
           <template v-if="i == 'i-sys'">
-            <v-row>
+            <v-row class="metric-details">
               <v-col cols="3">
                 {{ $t('main.info.host') }}
               </v-col>
@@ -273,7 +271,7 @@
             </v-row>
           </template>
           <template v-if="i == 'i-sbd'">
-            <v-row>
+            <v-row class="metric-details">
               <v-col cols="4">
                 {{ $t('main.info.running') }}
               </v-col>

@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 
+	"github.com/Sownix21/xS-UI/config"
 	"github.com/Sownix21/xS-UI/database/model"
 
 	"gorm.io/gorm"
@@ -19,7 +20,7 @@ type InboundData struct {
 }
 
 func moveJsonToDb(db *gorm.DB) error {
-	binFolderPath := os.Getenv("SUI_BIN_FOLDER")
+	binFolderPath := config.Env("BIN_FOLDER")
 	if binFolderPath == "" {
 		binFolderPath = "bin"
 	}

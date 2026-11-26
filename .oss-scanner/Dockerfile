@@ -1,4 +1,4 @@
-# Builds s-ui (Go backend + Vue frontend) for the OSS Scanner.
+# Builds xS-SUI (Go backend + Vue frontend) for the OSS Scanner.
 # Network is available here and removed afterwards, so every Go module and npm
 # package the tests need is fetched in this file.
 FROM golang:1.27
@@ -27,7 +27,7 @@ RUN cd frontend && npm ci && npm run build \
 # cronet ones, which need the Chromium toolchain. Keep debug info (no -w -s).
 RUN go mod download
 RUN . ./build-tags.sh \
-    && go build -tags "$(tags_for test)" -ldflags "-checklinkname=0" -o sui main.go
+    && go build -tags "$(tags_for test)" -ldflags "-checklinkname=0" -o xS-SUI main.go
 
 # Run the tests so the build cache is warm offline, without failing the build on a red test.
 RUN . ./build-tags.sh \

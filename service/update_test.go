@@ -32,14 +32,14 @@ func TestIsNewerVersion(t *testing.T) {
 }
 
 func TestChecksumFor(t *testing.T) {
-	sums := "aaa  s-ui-linux-amd64.tar.gz\nBBB *s-ui-linux-arm64.tar.gz\nccc  s-ui-windows-amd64.zip\n"
-	if got := checksumFor(sums, "s-ui-linux-amd64.tar.gz"); got != "aaa" {
+	sums := "aaa  xS-SUI-linux-amd64.tar.gz\nBBB *xS-SUI-linux-arm64.tar.gz\nccc  xS-SUI-windows-amd64.zip\n"
+	if got := checksumFor(sums, "xS-SUI-linux-amd64.tar.gz"); got != "aaa" {
 		t.Errorf("plain entry = %q", got)
 	}
-	if got := checksumFor(sums, "s-ui-linux-arm64.tar.gz"); got != "bbb" {
+	if got := checksumFor(sums, "xS-SUI-linux-arm64.tar.gz"); got != "bbb" {
 		t.Errorf("binary entry = %q", got)
 	}
-	if got := checksumFor(sums, "s-ui-linux-386.tar.gz"); got != "" {
+	if got := checksumFor(sums, "xS-SUI-linux-386.tar.gz"); got != "" {
 		t.Errorf("missing entry = %q", got)
 	}
 }
@@ -54,12 +54,12 @@ func TestExtractReleaseIgnoresOtherPaths(t *testing.T) {
 	gz := gzip.NewWriter(f)
 	tw := tar.NewWriter(gz)
 	for name, body := range map[string]string{
-		"s-ui/sui":          "bin",
-		"s-ui/s-ui.sh":      "sh",
-		"../sui":            "evil",
-		"s-ui/../../x":      "evil",
-		"other/s-ui.sh":     "evil",
-		"s-ui/s-ui.service": "unit",
+		"xS-SUI/xS-SUI":         "bin",
+		"xS-SUI/xS-SUI.sh":      "sh",
+		"../xS-SUI":             "evil",
+		"xS-SUI/../../x":        "evil",
+		"other/xS-SUI.sh":       "evil",
+		"xS-SUI/xS-SUI.service": "unit",
 	} {
 		tw.WriteHeader(&tar.Header{Name: name, Mode: 0644, Size: int64(len(body)), Typeflag: tar.TypeReg})
 		tw.Write([]byte(body))
@@ -77,11 +77,11 @@ func TestExtractReleaseIgnoresOtherPaths(t *testing.T) {
 	if len(entries) != 3 {
 		t.Fatalf("extracted %d files, want 3", len(entries))
 	}
-	if b, _ := os.ReadFile(filepath.Join(out, "sui")); string(b) != "bin" {
-		t.Errorf("sui = %q", b)
+	if b, _ := os.ReadFile(filepath.Join(out, "xS-SUI")); string(b) != "bin" {
+		t.Errorf("xS-SUI = %q", b)
 	}
-	if b, _ := os.ReadFile(filepath.Join(out, "s-ui.sh")); string(b) != "sh" {
-		t.Errorf("s-ui.sh = %q", b)
+	if b, _ := os.ReadFile(filepath.Join(out, "xS-SUI.sh")); string(b) != "sh" {
+		t.Errorf("xS-SUI.sh = %q", b)
 	}
 	if _, err := os.Stat(filepath.Join(dir, "x")); err == nil {
 		t.Error("an entry escaped the destination")

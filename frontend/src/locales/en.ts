@@ -42,7 +42,7 @@ export default {
     confirm: "Download and install the new version, then restart the panel? Clients are disconnected for a few seconds.",
     systemdHint: "The new version is downloaded from GitHub, checked against its published checksum and installed. The panel then restarts on it.",
     restarting: "Installing and restarting the panel. This page reloads when it is back.",
-    timeout: "The panel did not come back. Check it on the server with: systemctl status s-ui",
+    timeout: "The panel did not come back. Check it on the server with: systemctl status xS-SUI",
     dockerHint: "This panel runs in Docker and cannot replace its own image. Pull the new image and recreate the container from the host:",
     manualHint: "This installation cannot be updated from the panel. Run this on the server:",
   },

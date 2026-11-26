@@ -1,0 +1,123 @@
+"""Capture the production bundle with synthetic API responses and no external requests."""
+import argparse
+import math
+from datetime import datetime, timezone
+from pathlib import Path
+from urllib.parse import urlsplit
+
+from playwright.sync_api import sync_playwright
+
+
+FRONTEND = Path(__file__).resolve().parent
+DIST = FRONTEND / "dist"
+MEDIA = FRONTEND / "media"
+HOST = "panel.example"
+CLIENTS = [
+    dict(id=i, name=name, enable=True, inbounds=[], config={}, links=[], volume=0,
+         expiry=0, up=0, down=0, desc="", group="Team", ipLimit=2, connectionLimit=8)
+    for i, name in enumerate(["Laptop", "Phone"], start=1)
+]
+
+
+def capture(browser, width, height, mobile=False):
+    context = browser.new_context(viewport={"width": width, "height": height},
+                                  device_scale_factor=2 if mobile else 1,
+                                  reduced_motion="reduce", service_workers="block")
+    locale, theme = ("fa", "dark") if mobile else ("en", "light")
+    context.add_init_script(f"""
+        localStorage.setItem('xs-ui-auth', '1');
+        localStorage.setItem('locale', '{locale}');
+        localStorage.setItem('theme', '{theme}');
+    """)
+    page = context.new_page()
+    errors = []
+    page.on("pageerror", lambda error: errors.append(str(error)))
+    page.clock.install(time=datetime(2026, 1, 1, 12, tzinfo=timezone.utc))
+    tick = sent = recv = 0
+
+    def respond(route):
+        nonlocal tick, sent, recv
+        url = urlsplit(route.request.url)
+        if url.hostname != HOST:
+            return route.abort()
+        resource = url.path.removeprefix("/app/")
+        if resource.startswith("assets/"):
+            asset = DIST / resource
+            if asset.is_file() and DIST in asset.resolve().parents:
+                return route.fulfill(path=asset)
+        elif resource == "api/status":
+            tick += 1
+            sent += int(1.1e6 + 4e5 * math.sin(tick * .62))
+            recv += int(2.5e6 + 8e5 * math.cos(tick * .43))
+            payload = dict(sys={"hostName": HOST}, cpu=18,
+                           mem={"current": 3 * 2**30, "total": 8 * 2**30},
+                           dsk={"current": 32 * 2**30, "total": 128 * 2**30},
+                           swp={"current": 0, "total": 2**30},
+                           net={"sent": sent, "recv": recv},
+                           sbd={"running": True, "stats": {"Alloc": 46 * 2**20,
+                                "NumGoroutine": 38, "Uptime": 93600}})
+        elif resource == "api/load":
+            payload = dict(config={}, clients=CLIENTS, onlines={"user": ["Laptop", "Phone"]})
+        elif resource == "api/checkUpdate":
+            payload = {"hasUpdate": False}
+        elif resource == "api/clients":
+            payload = {"clients": [CLIENTS[0]]}
+        elif resource in ("", "clients"):
+            return route.fulfill(path=DIST / "index.html", content_type="text/html")
+        else:
+            return route.abort()
+        route.fulfill(json={"success": True, "msg": "", "obj": payload})
+
+    page.route("**/*", respond)
+    page.goto(f"https://{HOST}/app/")
+    page.get_by_role("heading", name=HOST).wait_for()
+    for _ in range(20):
+        with page.expect_response(lambda r: "/api/status?" in r.url):
+            page.clock.fast_forward(2200)
+    page.locator("canvas").wait_for()
+    page.evaluate("document.fonts.ready")
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    cards = page.locator(".metric-card").all()
+    assert len(cards) == 6
+    boxes = [c.bounding_box() for c in cards]
+    for i, a in enumerate(boxes):
+        for b in boxes[i+1:]:
+            assert (a["x"] + a["width"] <= b["x"] + 1 or b["x"] + b["width"] <= a["x"] + 1
+                    or a["y"] + a["height"] <= b["y"] + 1 or b["y"] + b["height"] <= a["y"] + 1)
+    if mobile:
+        # Chromium resizes during a full-page screenshot. Let the responsive
+        # canvas finish that resize before taking the image.
+        height = page.evaluate("document.documentElement.scrollHeight")
+        page.set_viewport_size({"width": width, "height": height})
+    page.clock.run_for(500)
+    page.wait_for_function("""() => {
+        const canvas = document.querySelector('canvas');
+        const pixels = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height).data;
+        return pixels.some((value, index) => index % 4 === 3 && value > 0);
+    }""")
+    page.screenshot(path=MEDIA / ("mobile.png" if mobile else "overview.png"))
+    if not mobile:
+        page.get_by_role("link", name="Clients", exact=True).click()
+        page.get_by_role("button", name="Laptop", exact=True).click()
+        dialog = page.get_by_role("dialog")
+        assert dialog.get_by_label("Active IP limit").input_value() == "2"
+        assert dialog.get_by_label("Connection limit").input_value() == "8"
+        tabs = dialog.locator(".v-tabs").bounding_box()
+        first_row = dialog.locator(".client-form-row").first.bounding_box()
+        assert tabs["y"] + tabs["height"] < first_row["y"]
+        assert dialog.get_by_role("button", name="Save", exact=True).is_visible()
+        page.mouse.move(0, 0)
+        page.screenshot(path=MEDIA / "client-limits.png")
+    assert not errors, errors
+    context.close()
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--channel", help="Installed Chromium channel, for example chrome")
+    args = parser.parse_args()
+    with sync_playwright() as runner:
+        browser = runner.chromium.launch(channel=args.channel)
+        capture(browser, 1440, 960)
+        capture(browser, 390, 844, mobile=True)
+        browser.close()

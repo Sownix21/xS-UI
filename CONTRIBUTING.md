@@ -44,16 +44,16 @@ The **frontend** lives in `frontend/`. If you only work on the backend, you can 
 1. Build and run with the provided script (builds backend and runs with debug + local DB):
 
    ```bash
-   ./runSUI.sh
+   ./run-xS-SUI.sh
    ```
 
-   This runs `./build.sh` then `SUI_DB_FOLDER="db" SUI_DEBUG=true ./sui`.
+   This runs `./build.sh` then `XSUI_DB_FOLDER="db" XSUI_DEBUG=true ./xS-SUI`.
 
 2. Or build manually:
 
    ```bash
    ./build.sh
-   SUI_DB_FOLDER=db SUI_DEBUG=true ./sui
+   XSUI_DB_FOLDER=db XSUI_DEBUG=true ./xS-SUI
    ```
 
    Default panel: **http://localhost:2095/app/** (user: `admin`, password: `admin` — change in production).
@@ -76,13 +76,13 @@ The **frontend** lives in `frontend/`. If you only work on the backend, you can 
    rm -rf web/html/*
    cp -R frontend/dist/* web/html/
    . ./build-tags.sh
-   go build -ldflags "$(ldflags_for test)" -tags "$(tags_for test)" -o sui main.go
+   go build -ldflags "$(ldflags_for test)" -tags "$(tags_for test)" -o xS-SUI main.go
    ```
 
 3. Run:
 
    ```bash
-   SUI_DB_FOLDER=db SUI_DEBUG=true ./sui
+   XSUI_DB_FOLDER=db XSUI_DEBUG=true ./xS-SUI
    ```
 
 ### Build Tags
@@ -107,17 +107,17 @@ documents the per-platform deltas (Windows and Docker swap `with_musl` for `with
 
 | Variable       | Description                    | Example   |
 |----------------|--------------------------------|-----------|
-| `SUI_DB_FOLDER`| Directory for SQLite DB files  | `db`      |
-| `SUI_DEBUG`    | Enable debug mode              | `true`    |
-| `SUI_LOG_LEVEL`| Log level                      | `debug`   |
-| `SUI_BIN_FOLDER` | Directory for binaries       | `bin`     |
+| `XSUI_DB_FOLDER`| Directory for SQLite DB files  | `db`      |
+| `XSUI_DEBUG`    | Enable debug mode              | `true`    |
+| `XSUI_LOG_LEVEL`| Log level                      | `debug`   |
+| `XSUI_BIN_FOLDER` | Directory for binaries       | `bin`     |
 
 ### Docker (optional)
 
 ```bash
 git clone https://github.com/Sownix21/xS-UI
 cd xS-UI
-docker build -t s-ui .
+docker build -t xS-SUI .
 # or: docker compose up -d
 ```
 
@@ -207,7 +207,7 @@ anywhere outside `build-tags.sh`.
 
 ### Manual Testing
 
-Run with `./runSUI.sh` and exercise the changed area. Note the panel must keep working
+Run with `./run-xS-SUI.sh` and exercise the changed area. Note the panel must keep working
 over **both plain HTTP and HTTPS** -- check login, session persistence across a refresh,
 and logout in both modes when touching anything in `api/session.go`, `web/` or `network/`.
 

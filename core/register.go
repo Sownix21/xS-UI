@@ -1,15 +1,15 @@
 package core
 
 import (
-	suiAnytls "github.com/Sownix21/xS-UI/core/protocol/anytls"
-	suiHysteria "github.com/Sownix21/xS-UI/core/protocol/hysteria"
-	suiHysteria2 "github.com/Sownix21/xS-UI/core/protocol/hysteria2"
-	suiShadowsocks "github.com/Sownix21/xS-UI/core/protocol/shadowsocks"
-	suiSnell "github.com/Sownix21/xS-UI/core/protocol/snell"
-	suiTrojan "github.com/Sownix21/xS-UI/core/protocol/trojan"
-	suiTuic "github.com/Sownix21/xS-UI/core/protocol/tuic"
-	suiVless "github.com/Sownix21/xS-UI/core/protocol/vless"
-	suiVmess "github.com/Sownix21/xS-UI/core/protocol/vmess"
+	panelAnytls "github.com/Sownix21/xS-UI/core/protocol/anytls"
+	panelHysteria "github.com/Sownix21/xS-UI/core/protocol/hysteria"
+	panelHysteria2 "github.com/Sownix21/xS-UI/core/protocol/hysteria2"
+	panelShadowsocks "github.com/Sownix21/xS-UI/core/protocol/shadowsocks"
+	panelSnell "github.com/Sownix21/xS-UI/core/protocol/snell"
+	panelTrojan "github.com/Sownix21/xS-UI/core/protocol/trojan"
+	panelTuic "github.com/Sownix21/xS-UI/core/protocol/tuic"
+	panelVless "github.com/Sownix21/xS-UI/core/protocol/vless"
+	panelVmess "github.com/Sownix21/xS-UI/core/protocol/vmess"
 
 	sbCertificate "github.com/sagernet/sing-box/adapter/certificate"
 	"github.com/sagernet/sing-box/adapter/endpoint"
@@ -69,18 +69,18 @@ func InboundRegistry() *inbound.Registry {
 	http.RegisterInbound(registry)
 	mixed.RegisterInbound(registry)
 
-	suiShadowsocks.RegisterInbound(registry)
-	suiSnell.RegisterInbound(registry)
-	suiVmess.RegisterInbound(registry)
-	suiTrojan.RegisterInbound(registry)
+	panelShadowsocks.RegisterInbound(registry)
+	panelSnell.RegisterInbound(registry)
+	panelVmess.RegisterInbound(registry)
+	panelTrojan.RegisterInbound(registry)
 	naive.RegisterInbound(registry)
 	shadowtls.RegisterInbound(registry)
-	suiVless.RegisterInbound(registry)
-	suiAnytls.RegisterInbound(registry)
+	panelVless.RegisterInbound(registry)
+	panelAnytls.RegisterInbound(registry)
 
-	suiHysteria.RegisterInbound(registry)
-	suiTuic.RegisterInbound(registry)
-	suiHysteria2.RegisterInbound(registry)
+	panelHysteria.RegisterInbound(registry)
+	panelTuic.RegisterInbound(registry)
+	panelHysteria2.RegisterInbound(registry)
 
 	registerCloudflaredInbound(registry)
 

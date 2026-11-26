@@ -57,7 +57,7 @@
 .server-banner {
   border: 1px solid rgba(122, 193, 158, .25); border-radius: 25px;
   min-height: 166px; padding: clamp(22px, 3vw, 44px);
-  display: flex; align-items: flex-end; justify-content: space-between; gap: 18px;
+  display: flex; align-items: center; justify-content: space-between; gap: 18px;
 }
 .orbital {
   position: absolute; z-index: -1; inset: -95% -6% -110% 22%; pointer-events: none;
@@ -70,7 +70,7 @@
 .server-label { display: flex; align-items: center; gap: 7px; }
 .server-banner h1 { margin-top: 7px; font-weight: 550; letter-spacing: -.055em; font-size: clamp(1.75rem, 3.6vw, 3.7rem); line-height: 1.1; overflow-wrap: anywhere; }
 .server-online { flex-shrink: 0; display: grid; gap: 2px; text-align: end; }
-.server-online strong { font-size: 2rem; font-variant-numeric: tabular-nums; font-weight: 500; }
+.server-online strong { line-height: 1.1; font-size: 2rem; font-variant-numeric: tabular-nums; font-weight: 500; }
 .dashboard-tools { display: flex; gap: 8px; flex-wrap: wrap; margin-block: 18px; }
 .dashboard-tools .v-btn { box-shadow: none !important; }
 .dashboard-tools .v-icon { margin-inline-start: 7px; }
@@ -102,6 +102,7 @@
   .server-banner { min-height: 144px; padding: 18px; }
   .metric-grid { gap: 8px; }
   .metric-card .metric-heading { font-size: .82rem; }
+  .dashboard-tools { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .dashboard-tools .v-btn { font-size: .75rem; padding-inline: 12px; }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -122,3 +123,15 @@
 .clients-table.v-table { border: 1px solid var(--edge); box-shadow: var(--glass-shadow); }
 .client-name { font: inherit; font-weight: 650; text-align: start; color: rgb(var(--v-theme-primary)); }
 .client-limits { display: grid; color: var(--quiet); white-space: nowrap; }
+
+.metric-details.v-row {
+  display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  align-items: center; gap: 8px 12px; margin: 6px 0 0;
+}
+.metric-details.v-row > * { width: auto; max-width: none; padding: 0; overflow-wrap: anywhere; }
+.metric-details > :nth-child(even) { text-align: end; }
+.v-dialog .client-editor-body { padding: 0 20px; overflow-y: auto; }
+.client-editor-tabs .v-window-item { padding: 14px 2px 6px; }
+.client-form-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr)); gap: 12px; align-items: center; }
+.client-form-row + .client-form-row { margin-top: 14px; }
+.client-form-row > * { min-width: 0; }

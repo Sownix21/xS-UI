@@ -92,7 +92,7 @@
             variant="tonal"
             :text="$t('update.manualHint')"
           />
-          <pre class="command">s-ui update</pre>
+          <pre class="command">xS-SUI update</pre>
         </template>
       </v-card-text>
       <v-card-actions v-if="update?.method == 'systemd' && state == 'idle'">

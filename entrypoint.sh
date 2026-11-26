@@ -1,11 +1,14 @@
 #!/bin/sh
 set -e
 
-DB_FOLDER="${SUI_DB_FOLDER:-/app/db}"
-DB_PATH="${DB_FOLDER}/s-ui.db"
+XSUI_UID="${XSUI_UID-${SUI_UID:-}}"
+XSUI_GID="${XSUI_GID-${SUI_GID:-}}"
+DB_FOLDER="${XSUI_DB_FOLDER-${SUI_DB_FOLDER:-/app/db}}"
+DB_FOLDER="${DB_FOLDER:-/app/db}"
+DB_PATH="${DB_FOLDER}/xS-SUI.db"
 
-if [ -f "$DB_PATH" ]; then
-	./sui migrate
+if [ -f "$DB_PATH" ] || [ -f "$DB_FOLDER/s-ui.db" ]; then
+	./xS-SUI migrate
 fi
 
 # Run unprivileged when the operator asks for it.
@@ -15,19 +18,19 @@ fi
 # CAP_NET_BIND_SERVICE; neither survives dropping to an ordinary user, so
 # making this the default would break those deployments with no warning.
 #
-# With SUI_UID set, the data directory is handed over first -- it is normally a
+# With XSUI_UID set, the data directory is handed over first -- it is normally a
 # volume owned by root, and a panel that cannot write its own database is worse
 # than one running with more privilege than it needs.
-if [ -n "$SUI_UID" ]; then
-	SUI_GID="${SUI_GID:-$SUI_UID}"
+if [ -n "$XSUI_UID" ]; then
+	XSUI_GID="${XSUI_GID:-$XSUI_UID}"
 	if [ "$(id -u)" != "0" ]; then
-		echo "entrypoint: SUI_UID is set but this container is not running as root; ignoring" >&2
+		echo "entrypoint: XSUI_UID is set but this container is not running as root; ignoring" >&2
 	else
 		mkdir -p "$DB_FOLDER"
-		chown -R "${SUI_UID}:${SUI_GID}" "$DB_FOLDER" /app/sui /app/libcronet.so 2>/dev/null || true
-		echo "entrypoint: dropping to uid ${SUI_UID}:${SUI_GID}"
-		exec su-exec "${SUI_UID}:${SUI_GID}" ./sui
+		chown -R "${XSUI_UID}:${XSUI_GID}" "$DB_FOLDER" /app/xS-SUI /app/libcronet.so 2>/dev/null || true
+		echo "entrypoint: dropping to uid ${XSUI_UID}:${XSUI_GID}"
+		exec su-exec "${XSUI_UID}:${XSUI_GID}" ./xS-SUI
 	fi
 fi
 
-exec ./sui
+exec ./xS-SUI

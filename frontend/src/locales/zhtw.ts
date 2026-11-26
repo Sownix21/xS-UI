@@ -42,7 +42,7 @@ export default {
     confirm: "下載並安裝新版本，然後重新啟動面板？用戶端將中斷連線數秒。",
     systemdHint: "新版本將從 GitHub 下載，經發布的校驗和驗證後安裝，隨後面板以新版本重新啟動。",
     restarting: "正在安裝並重新啟動面板，恢復後本頁面將自動重新整理。",
-    timeout: "面板未能恢復。請在伺服器上檢查：systemctl status s-ui",
+    timeout: "面板未能恢復。請在伺服器上檢查：systemctl status xS-SUI",
     dockerHint: "此面板執行於 Docker 中，無法替換自身映像。請在主機上拉取新映像並重建容器：",
     manualHint: "此安裝方式無法在面板中更新。請在伺服器上執行：",
   },

@@ -1,6 +1,8 @@
 # xS-UI screenshots
 
-These views use synthetic traffic and client data.
+These are Chromium captures of the production frontend. The sample server hostname is `panel.example`. Traffic readings and client records come from local fixtures. Your dashboard displays your server’s hostname.
+
+To reproduce the images, build the frontend with `npm ci` and `npm run build` in this directory. With Python Playwright and its Chromium browser installed, run `python capture_screenshots.py`.
 
 ## Desktop overview
 

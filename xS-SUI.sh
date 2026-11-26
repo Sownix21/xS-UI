@@ -50,7 +50,7 @@ svc_restart() { if [[ "${init_system}" == "openrc" ]]; then rc-service "$1" rest
 svc_status()  { if [[ "${init_system}" == "openrc" ]]; then rc-service "$1" status; else systemctl status "$1" -l; fi; }
 svc_enable()  { if [[ "${init_system}" == "openrc" ]]; then rc-update add "$1" default; else systemctl enable "$1"; fi; }
 svc_disable() { if [[ "${init_system}" == "openrc" ]]; then rc-update del "$1" default; else systemctl disable "$1"; fi; }
-svc_log()     { if [[ "${init_system}" == "openrc" ]]; then tail -n 200 -f /var/log/s-ui.log; else journalctl -u "$1".service -e --no-pager -f; fi; }
+svc_log()     { if [[ "${init_system}" == "openrc" ]]; then tail -n 200 -f /var/log/xS-SUI.log; else journalctl -u "$1".service -e --no-pager -f; fi; }
 
 confirm() {
     if [[ $# > 1 ]]; then
@@ -165,21 +165,21 @@ uninstall() {
         return 0
     fi
     if [[ "${init_system}" == "openrc" ]]; then
-        rc-service s-ui stop
-        rc-update del s-ui default
-        rm /etc/init.d/s-ui -f
+        rc-service xS-SUI stop
+        rc-update del xS-SUI default
+        rm /etc/init.d/xS-SUI -f
     else
-        systemctl stop s-ui
-        systemctl disable s-ui
-        rm /etc/systemd/system/s-ui.service -f
+        systemctl stop xS-SUI
+        systemctl disable xS-SUI
+        rm /etc/systemd/system/xS-SUI.service -f
         systemctl daemon-reload
         systemctl reset-failed
     fi
-    rm /etc/s-ui/ -rf
-    rm /usr/local/s-ui/ -rf
+    rm /etc/xS-SUI/ -rf
+    rm /usr/local/xS-SUI/ -rf
 
     echo ""
-    echo -e "Uninstalled Successfully, If you want to remove this script, then after exiting the script run ${green}rm /usr/local/s-ui -f${plain} to delete it."
+    echo -e "Uninstalled Successfully, If you want to remove this script, then after exiting the script run ${green}rm /usr/local/xS-SUI -f${plain} to delete it."
     echo ""
 
     if [[ $# == 0 ]]; then
@@ -191,7 +191,7 @@ reset_admin() {
     echo "It is not recommended to set admin's credentials to default!"
     confirm "Are you sure you want to reset admin's credentials to default ?" "n"
     if [[ $? == 0 ]]; then
-        /usr/local/s-ui/sui admin -reset
+        /usr/local/xS-SUI/xS-SUI admin -reset
     fi
     before_show_menu
 }
@@ -203,20 +203,20 @@ set_admin() {
     if [[ -z "$config_account" || -z "$config_password" ]]; then
         LOGE "Username and password can not be empty."
     else
-        /usr/local/s-ui/sui admin -username "${config_account}" -password "${config_password}"
+        /usr/local/xS-SUI/xS-SUI admin -username "${config_account}" -password "${config_password}"
     fi
     before_show_menu
 }
 
 view_admin() {
-    /usr/local/s-ui/sui admin -show
+    /usr/local/xS-SUI/xS-SUI admin -show
     before_show_menu
 }
 
 reset_setting() {
     confirm "Are you sure you want to reset settings to default ?" "n"
     if [[ $? == 0 ]]; then
-        /usr/local/s-ui/sui setting -reset
+        /usr/local/xS-SUI/xS-SUI setting -reset
     fi
     before_show_menu
 }
@@ -238,18 +238,18 @@ set_setting() {
     [ -z "$config_path" ] || params="$params -path $config_path"
     [ -z "$config_subPort" ] || params="$params -subPort $config_subPort"
     [ -z "$config_subPath" ] || params="$params -subPath $config_subPath"
-    /usr/local/s-ui/sui setting ${params}
+    /usr/local/xS-SUI/xS-SUI setting ${params}
     before_show_menu
 }
 
 view_setting() {
-    /usr/local/s-ui/sui setting -show
+    /usr/local/xS-SUI/xS-SUI setting -show
     view_uri
     before_show_menu
 }
 
 view_uri() {
-    info=$(/usr/local/s-ui/sui uri)
+    info=$(/usr/local/xS-SUI/xS-SUI uri)
     if [[ $? != 0 ]]; then
         LOGE "Get current uri error"
         before_show_menu
@@ -315,7 +315,7 @@ restart() {
 }
 
 status() {
-    svc_status s-ui
+    svc_status xS-SUI
     if [[ $# == 0 ]]; then
         before_show_menu
     fi
@@ -356,10 +356,10 @@ show_log() {
 
 update_shell() {
     # Certificate verification stays on: this file is about to be installed as
-    # /usr/bin/s-ui and run as root.
+    # /usr/bin/xS-SUI and run as root.
     # The file comes from the latest release tag, not the floating main
     # branch, and it is staged in a temp file first: wget straight onto
-    # /usr/bin/s-ui leaves a truncated root script behind when a transfer
+    # /usr/bin/xS-SUI leaves a truncated root script behind when a transfer
     # dies halfway, and the rename is what makes the swap atomic.
     local tag tmp
     tag=$(latest_tag)
@@ -369,14 +369,14 @@ update_shell() {
         before_show_menu
         return 0
     fi
-    tmp=$(mktemp /usr/bin/.s-ui.XXXXXX)
-    if ! wget -q -O "$tmp" "https://github.com/Sownix21/xS-UI/raw/${tag}/s-ui.sh" || ! bash -n "$tmp"; then
+    tmp=$(mktemp /usr/bin/.xS-SUI.XXXXXX)
+    if ! wget -q -O "$tmp" "https://github.com/Sownix21/xS-UI/raw/${tag}/xS-SUI.sh" || ! bash -n "$tmp"; then
         rm -f "$tmp"
         echo ""
         LOGE "Failed to download script, Please check whether the machine can connect Github"
         before_show_menu
     else
-        chmod 755 "$tmp" && mv "$tmp" /usr/bin/s-ui
+        chmod 755 "$tmp" && mv "$tmp" /usr/bin/xS-SUI
         LOGI "Upgrade script succeeded, Please rerun the script" && exit 0
     fi
 }
@@ -420,7 +420,7 @@ check_enabled() {
 }
 
 check_uninstall() {
-    check_status s-ui
+    check_status xS-SUI
     if [[ $? != 2 ]]; then
         echo ""
         LOGE "Panel is already installed, Please do not reinstall"
@@ -434,7 +434,7 @@ check_uninstall() {
 }
 
 check_install() {
-    check_status s-ui
+    check_status xS-SUI
     if [[ $? == 2 ]]; then
         echo ""
         LOGE "Please install the panel first"
@@ -473,8 +473,8 @@ show_enable_status() {
     fi
 }
 
-check_s-ui_status() {
-    count=$(ps -ef | grep "sui" | grep -v "grep" | wc -l)
+check_xS-SUI_status() {
+    count=$(ps -ef | grep "xS-SUI" | grep -v "grep" | wc -l)
     if [[ count -ne 0 ]]; then
         return 0
     else
@@ -482,12 +482,12 @@ check_s-ui_status() {
     fi
 }
 
-show_s-ui_status() {
-    check_s-ui_status
+show_xS-SUI_status() {
+    check_xS-SUI_status
     if [[ $? == 0 ]]; then
-        echo -e "s-ui state: ${green}Running${plain}"
+        echo -e "xS-SUI state: ${green}Running${plain}"
     else
-        echo -e "s-ui state: ${red}Not Running${plain}"
+        echo -e "xS-SUI state: ${red}Not Running${plain}"
     fi
 }
 
@@ -929,27 +929,27 @@ generate_self_signed_cert() {
 }
 
 show_usage() {
-    echo -e "xS-UI Control Menu Usage"
+    echo -e "xS-SUI Control Menu Usage"
     echo -e "------------------------------------------"
     echo -e "SUBCOMMANDS:" 
-    echo -e "s-ui              - Admin Management Script"
-    echo -e "s-ui start        - Start s-ui"
-    echo -e "s-ui stop         - Stop s-ui"
-    echo -e "s-ui restart      - Restart s-ui"
-    echo -e "s-ui status       - Current Status of s-ui"
-    echo -e "s-ui enable       - Enable Autostart on OS Startup"
-    echo -e "s-ui disable      - Disable Autostart on OS Startup"
-    echo -e "s-ui log          - Check s-ui Logs"
-    echo -e "s-ui update       - Update"
-    echo -e "s-ui install      - Install"
-    echo -e "s-ui uninstall    - Uninstall"
-    echo -e "s-ui help         - Control Menu Usage"
+    echo -e "xS-SUI              - Admin Management Script"
+    echo -e "xS-SUI start        - Start xS-SUI"
+    echo -e "xS-SUI stop         - Stop xS-SUI"
+    echo -e "xS-SUI restart      - Restart xS-SUI"
+    echo -e "xS-SUI status       - Current Status of xS-SUI"
+    echo -e "xS-SUI enable       - Enable Autostart on OS Startup"
+    echo -e "xS-SUI disable      - Disable Autostart on OS Startup"
+    echo -e "xS-SUI log          - Check xS-SUI Logs"
+    echo -e "xS-SUI update       - Update"
+    echo -e "xS-SUI install      - Install"
+    echo -e "xS-SUI uninstall    - Uninstall"
+    echo -e "xS-SUI help         - Control Menu Usage"
     echo -e "------------------------------------------"
 }
 
 show_menu() {
   echo -e "
-  ${green}xS-UI Admin Management Script ${plain}
+  ${green}xS-SUI Admin Management Script ${plain}
 ————————————————————————————————
   ${green}0.${plain} Exit
 ————————————————————————————————
@@ -966,20 +966,20 @@ show_menu() {
   ${green}9.${plain} Set Panel settings
   ${green}10.${plain} View Panel Settings
 ————————————————————————————————
-  ${green}11.${plain} xS-UI Start
-  ${green}12.${plain} xS-UI Stop
-  ${green}13.${plain} xS-UI Restart
-  ${green}14.${plain} xS-UI Check State
-  ${green}15.${plain} xS-UI Check Logs
-  ${green}16.${plain} xS-UI Enable Autostart
-  ${green}17.${plain} xS-UI Disable Autostart
+  ${green}11.${plain} xS-SUI Start
+  ${green}12.${plain} xS-SUI Stop
+  ${green}13.${plain} xS-SUI Restart
+  ${green}14.${plain} xS-SUI Check State
+  ${green}15.${plain} xS-SUI Check Logs
+  ${green}16.${plain} xS-SUI Enable Autostart
+  ${green}17.${plain} xS-SUI Disable Autostart
 ————————————————————————————————
   ${green}18.${plain} Enable or Disable BBR
   ${green}19.${plain} SSL Certificate Management
   ${green}20.${plain} Cloudflare SSL Certificate
 ————————————————————————————————
  "
-    show_status s-ui
+    show_status xS-SUI
     echo && read -p "Please enter your selection [0-20]: " num
 
     case "${num}" in
@@ -1017,25 +1017,25 @@ show_menu() {
         check_install && view_setting
         ;;
     11)
-        check_install && start s-ui
+        check_install && start xS-SUI
         ;;
     12)
-        check_install && stop s-ui
+        check_install && stop xS-SUI
         ;;
     13)
-        check_install && restart s-ui
+        check_install && restart xS-SUI
         ;;
     14)
-        check_install && status s-ui
+        check_install && status xS-SUI
         ;;
     15)
-        check_install && show_log s-ui
+        check_install && show_log xS-SUI
         ;;
     16)
-        check_install && enable s-ui
+        check_install && enable xS-SUI
         ;;
     17)
-        check_install && disable s-ui
+        check_install && disable xS-SUI
         ;;
     18)
         bbr_menu
@@ -1055,25 +1055,25 @@ show_menu() {
 if [[ $# > 0 ]]; then
     case $1 in
     "start")
-        check_install 0 && start s-ui 0
+        check_install 0 && start xS-SUI 0
         ;;
     "stop")
-        check_install 0 && stop s-ui 0
+        check_install 0 && stop xS-SUI 0
         ;;
     "restart")
-        check_install 0 && restart s-ui 0
+        check_install 0 && restart xS-SUI 0
         ;;
     "status")
         check_install 0 && status 0
         ;;
     "enable")
-        check_install 0 && enable s-ui 0
+        check_install 0 && enable xS-SUI 0
         ;;
     "disable")
-        check_install 0 && disable s-ui 0
+        check_install 0 && disable xS-SUI 0
         ;;
     "log")
-        check_install 0 && show_log s-ui 0
+        check_install 0 && show_log xS-SUI 0
         ;;
     "update")
         check_install 0 && update 0
