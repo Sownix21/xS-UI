@@ -284,7 +284,7 @@ func TestPeriodicResetReenablesAndAnnounces(t *testing.T) {
 	if err := db.Model(model.Client{}).Where("id = ?", c.Id).Update("enable", false).Error; err != nil {
 		t.Fatal(err)
 	}
-	LastUpdate = 0
+	lastUpdate.Store(0)
 
 	ids, err := s.ResetClients(db, now)
 	if err != nil {
@@ -297,7 +297,7 @@ func TestPeriodicResetReenablesAndAnnounces(t *testing.T) {
 	if len(ids) != 1 || ids[0] != 7 {
 		t.Errorf("expected its inbound to be updated, got %v", ids)
 	}
-	if LastUpdate != now {
-		t.Errorf("LastUpdate = %d, want %d so the panel reloads", LastUpdate, now)
+	if lastUpdate.Load() != now {
+		t.Errorf("LastUpdate = %d, want %d so the panel reloads", lastUpdate.Load(), now)
 	}
 }

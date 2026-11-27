@@ -9,7 +9,9 @@
           :key="route.path"
           class="page-content"
         >
-          <component :is="Component" />
+          <div :class="{ 'workspace-surface': route.path !== '/' }">
+            <component :is="Component" />
+          </div>
         </section>
       </transition>
     </router-view>

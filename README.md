@@ -36,8 +36,8 @@ xS-UI is a sing-box administration panel forked from [alireza0’s original pane
 
 | Feature | Supported |
 | --- | :---: |
-| Responsive glass interface and live traffic charts | :heavy_check_mark: |
-| Per-client active IP and simultaneous connection limits | :heavy_check_mark: |
+| Responsive glass interface with traffic history and live speed charts | :heavy_check_mark: |
+| Per-client IP and connection limits with an indicator for recent IP rejections | :heavy_check_mark: |
 | Integrated Telegram subscription, sales and administration bot | :heavy_check_mark: |
 
 Configure the bot in **Settings → Telegram** with a BotFather token and your numeric Telegram user ID. Manual installations need Python 3.10 or later with venv support.

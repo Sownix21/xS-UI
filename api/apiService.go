@@ -42,8 +42,13 @@ func (a *ApiService) LoadData(c *gin.Context) {
 
 func (a *ApiService) getData(c *gin.Context) (interface{}, error) {
 	data := make(map[string]interface{}, 0)
-	lu := c.Query("lu")
-	isUpdated, err := a.ConfigService.CheckChanges(lu)
+	revision := a.ConfigService.Revision()
+	data["revision"] = revision
+	isUpdated := revision != c.Query("revision")
+	var err error
+	if c.Query("revision") == "" {
+		isUpdated, err = a.ConfigService.CheckChanges(c.Query("lu"))
+	}
 	if err != nil {
 		return "", err
 	}
@@ -207,6 +212,11 @@ func (a *ApiService) GetSettings(c *gin.Context) {
 func (a *ApiService) GetStats(c *gin.Context) {
 	resource := c.Query("resource")
 	tag := c.Query("tag")
+	if c.Query("mode") == "speed" {
+		sample, err := a.StatsService.Speed(resource, tag)
+		jsonObj(c, sample, err)
+		return
+	}
 	limit, err := strconv.Atoi(c.Query("limit"))
 	if err != nil {
 		limit = 100

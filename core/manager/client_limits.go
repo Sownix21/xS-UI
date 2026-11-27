@@ -6,6 +6,7 @@ import (
 	"net"
 	"net/netip"
 	"sync"
+	"time"
 
 	"github.com/sagernet/sing-box/adapter"
 	N "github.com/sagernet/sing/common/network"
@@ -24,15 +25,43 @@ type clientUsage struct {
 // One ledger per box, shared by every inbound, including hot-added ones.
 // Count active streams even before a limit is set so live edits see them.
 type ClientLimits struct {
-	mu     sync.Mutex
-	limits map[string]ClientLimit
-	active map[string]*clientUsage
+	mu       sync.Mutex
+	limits   map[string]ClientLimit
+	active   map[string]*clientUsage
+	rejected map[string]time.Time
 }
+
+const rejectionWindow = 5 * time.Minute
 
 func (l *ClientLimits) Replace(limits map[string]ClientLimit) {
 	l.mu.Lock()
 	l.limits = limits
+	cutoff := time.Now().Add(-rejectionWindow)
+	for name := range l.rejected {
+		if limits[name].IPs == 0 || l.rejected[name].Before(cutoff) {
+			delete(l.rejected, name)
+		}
+	}
 	l.mu.Unlock()
+}
+
+// RecentIPRejections returns only authenticated users refused a new source IP.
+func (l *ClientLimits) RecentIPRejections() map[string]int64 {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	var recent map[string]int64
+	cutoff := time.Now().Add(-rejectionWindow)
+	for user, at := range l.rejected {
+		if at.Before(cutoff) {
+			delete(l.rejected, user)
+			continue
+		}
+		if recent == nil {
+			recent = make(map[string]int64)
+		}
+		recent[user] = at.Unix()
+	}
+	return recent
 }
 
 var errClientLimit = errors.New("client concurrency limit reached")
@@ -56,18 +85,28 @@ func (l *ClientLimits) admit(user string, ip netip.Addr, onClose N.CloseHandlerF
 		u = &clientUsage{ips: make(map[netip.Addr]uint32)}
 		l.active[user] = u
 	}
-	if limit.Connections > 0 && u.total >= limit.Connections ||
-		limit.IPs > 0 && u.ips[ip] == 0 && uint32(len(u.ips)) >= limit.IPs {
+	if limit.IPs > 0 && u.ips[ip] == 0 && uint32(len(u.ips)) >= limit.IPs {
+		if l.rejected == nil {
+			l.rejected = make(map[string]time.Time)
+		}
+		l.rejected[user] = time.Now()
+		return nil, false
+	}
+	if limit.Connections > 0 && u.total >= limit.Connections {
 		return nil, false
 	}
 	u.total++
-	u.ips[ip]++
+	if ip.IsValid() {
+		u.ips[ip]++
+	}
 	return N.OnceClose(func(err error) {
 		l.mu.Lock()
 		u.total--
-		u.ips[ip]--
-		if u.ips[ip] == 0 {
-			delete(u.ips, ip)
+		if ip.IsValid() {
+			u.ips[ip]--
+			if u.ips[ip] == 0 {
+				delete(u.ips, ip)
+			}
 		}
 		if u.total == 0 {
 			delete(l.active, user)

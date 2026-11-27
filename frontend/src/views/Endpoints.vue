@@ -258,7 +258,6 @@
             mdi-qrcode
           </v-icon>
           <v-btn
-            v-if="Data().enableTraffic"
             :aria-label="$t('stats.graphTitle')"
             icon="mdi-chart-line"
             @click="showStats(item.tag)"

@@ -1,6 +1,6 @@
 <template>
   <v-card subtitle="Hysteria2">
-    <v-row>
+    <v-row class="bandwidth-controls">
       <v-col
         v-if="direction == 'in'"
         cols="12"
@@ -16,6 +16,7 @@
       </v-col>
       <v-col
         v-if="!data.ignore_client_bandwidth"
+        class="bandwidth-rate"
         cols="12"
         sm="6"
         md="4"
@@ -31,6 +32,7 @@
       </v-col>
       <v-col
         v-if="!data.ignore_client_bandwidth"
+        class="bandwidth-rate"
         cols="12"
         sm="6"
         md="4"

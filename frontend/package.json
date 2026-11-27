@@ -50,6 +50,12 @@
     "vitest": "^5.1.1",
     "vue-tsc": "3.3.11"
   },
+  "overrides": {
+    "js-beautify": {
+      "glob": "^14.0.6",
+      "editorconfig": "^4.0.1"
+    }
+  },
   "allowScripts": {
     "@parcel/watcher@2.6.0": true,
     "core-js@3.51.0": true,

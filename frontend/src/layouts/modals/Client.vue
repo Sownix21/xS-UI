@@ -292,7 +292,7 @@
                     @click="shuffle(key)"
                   />
                 </v-col>
-                <v-col>
+                <v-col class="credential-fields">
                   <v-text-field
                     v-if="clientConfig[key].password != undefined"
                     v-model="clientConfig[key].password"

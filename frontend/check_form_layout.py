@@ -1,10 +1,11 @@
 """Exercise the compiled panel forms at narrow, short and desktop viewport sizes."""
 import argparse
+from time import monotonic_ns
 from urllib.parse import urlsplit
 
 from playwright.sync_api import sync_playwright
 
-from capture_screenshots import DIST, HOST
+from capture_screenshots import CLIENTS, DIST, HOST
 
 
 def respond(route):
@@ -14,11 +15,20 @@ def respond(route):
     if not path.startswith("api/"):
         return route.fulfill(path=DIST / "index.html", content_type="text/html")
     data = {}
+    if path == "api/clients":
+        data = {"clients": [dict(CLIENTS[0], config={"vless": {"uuid": "example", "flow": ""}, "tuic": {"uuid": "example", "password": "example"}})]}
     if path == "api/keypairs":
         data = []
     if path == "api/load":
         data = {"config": {"route": {"rules": [{"action": "sniff"}, {"action": "hijack-dns"}]},
                            "dns": {"servers": [], "rules": []}}}
+        data.update(clients=CLIENTS, enableTraffic=True, onlines={"ipRejections": {"Laptop": 1700000000}})
+    if path == "api/stats":
+        if "mode=speed" in route.request.url:
+            tick = monotonic_ns() // 1_000_000
+            data = dict(epoch="one", elapsedMs=tick, up=tick*10, down=tick*20)
+        else:
+            data = dict(stats={"0": [1024, 2048]}, startTime=1700000000, bucketSpan=60, numBuckets=4)
     if path == "api/settings":
         data = dict(webPort="2095", subPort="2096", webPath="/app/", subPath="/sub/",
                     sessionMaxAge="0", trafficAge="30", statsBucketSeconds="60",
@@ -71,7 +81,16 @@ def check(browser, width, height):
         if select.count():
             select.click()
             page.locator(".v-menu .v-list:visible").first.wait_for()
-            page.keyboard.press("Escape")
+            if path == "inbounds":
+                page.keyboard.press("Escape")
+                select.locator("input[role=combobox]").press_sequentially("Hysteria2")
+                dialog.locator(".bandwidth-controls").first.wait_for()
+                up = dialog.get_by_label("Upload", exact=True).bounding_box()
+                down = dialog.get_by_label("Download", exact=True).bounding_box()
+                assert abs(up["y"] - down["y"]) <= 2, (width, up, down)
+                check_fields(dialog)
+            else:
+                page.keyboard.press("Escape")
         dialog.get_by_role("button", name="Close", exact=True).last.click()
         if path == "rules":
             cards = page.locator(".record-grid .v-card").all()
@@ -85,6 +104,30 @@ def check(browser, width, height):
                             b["y"] + b["height"] <= a["y"] + 1), (width, boxes)
             check_fields(page.locator(".page-content"))
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), (path, width)
+    page.goto(f"https://{HOST}/app/clients")
+    page.locator(".limit-indicator--lit").first.wait_for()
+    assert page.locator(".limit-indicator--lit").count() == 1
+    page.locator(".client-actions").first.wait_for()
+    actions = page.locator(".client-actions").first.locator(":scope > .v-icon").all()
+    assert len(actions) == 4
+    assert max(el.bounding_box()["y"] for el in actions) - min(el.bounding_box()["y"] for el in actions) < 2
+    page.get_by_role("button", name="Laptop", exact=True).click()
+    editor = page.get_by_role("dialog")
+    editor.get_by_role("tab", name="Config").click()
+    editor.get_by_label("Flow", exact=True).wait_for()
+    for fields in editor.locator(".credential-fields").all():
+        boxes = [field.bounding_box() for field in fields.locator(".v-field:visible").all()]
+        for first, second in zip(boxes, boxes[1:]):
+            assert second["y"] - first["y"] - first["height"] >= 8, (width, boxes)
+    editor.get_by_role("button", name="Close", exact=True).click()
+    page.get_by_label("Stats", exact=True).first.click()
+    stats = page.get_by_role("dialog")
+    stats.locator("canvas").wait_for()
+    stats.get_by_role("button", name="Live speed").click()
+    stats.locator(".live-speed canvas").wait_for(timeout=12000)
+    assert "/s" in stats.locator(".stats-readouts").inner_text()
+    stats.get_by_role("button", name="Traffic usage").click()
+    stats.locator("canvas").wait_for()
     page.goto(f"https://{HOST}/app/settings")
     stop = page.get_by_role("button", name="Stop Core")
     page.on("dialog", lambda dialog: dialog.accept())
@@ -104,12 +147,56 @@ def check(browser, width, height):
     print(f"Forms passed at {width} x {height}", flush=True)
 
 
+def check_protocols(browser):
+    context = browser.new_context(viewport={"width": 1366, "height": 768}, reduced_motion="reduce")
+    context.add_init_script("localStorage.setItem('xs-ui-auth','1')")
+    page = context.new_page()
+    page.set_default_timeout(10000)
+    page.route("**/*", respond)
+    errors = []
+    findings = []
+    page.on("pageerror", lambda error: errors.append(str(error)))
+    for path, button in [("inbounds", "Add"), ("outbounds", "Add"), ("endpoints", "Add"),
+                         ("services", "Add"), ("dns", "Add Dns Server"), ("rules", "Add Rule"),
+                         ("dns", "Add Dns Rule")]:
+        page.goto(f"https://{HOST}/app/{path}")
+        page.get_by_role("button", name=button, exact=True).first.click()
+        dialog = page.get_by_role("dialog")
+        is_rule = button in {"Add Rule", "Add Dns Rule"}
+        selector = (dialog.get_by_role("combobox", name="Action", exact=True).and_(dialog.locator("input")) if is_rule else
+                    dialog.locator(".v-select:visible").first)
+        selector.click()
+        menu = page.locator(".v-menu .v-list:visible").first
+        count = int(menu.get_by_role("option").first.get_attribute("aria-setsize"))
+        for i in range(count):
+            if i:
+                selector.click()
+            menu.evaluate("(el, i) => {el.scrollTop = Math.max(0, el.scrollHeight * i / " + str(count) + " - el.clientHeight / 2)}", i)
+            option = menu.locator(f'[role="option"][aria-posinset="{i+1}"]')
+            title = option.inner_text()
+            option.click()
+            try:
+                dialog.get_by_role("button", name="Save", exact=True).last.wait_for()
+                check_fields(dialog)
+                assert not errors, errors
+            except AssertionError as exc:
+                findings.append(f"{path} / {title}: {exc}")
+                errors.clear()
+        print(f"{button} ({path}): checked {count} options", flush=True)
+    context.close()
+    assert not findings, findings
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--channel")
+    parser.add_argument("--protocols", action="store_true", help="Check each protocol editor on desktop")
     args = parser.parse_args()
     with sync_playwright() as runner:
         browser = runner.chromium.launch(channel=args.channel)
-        for size in [(1366, 620), (812, 375), (320, 568)]:
-            check(browser, *size)
+        if args.protocols:
+            check_protocols(browser)
+        else:
+            for size in [(1366, 620), (812, 375), (320, 568)]:
+                check(browser, *size)
         browser.close()

@@ -14,6 +14,7 @@ import { tls } from '@/types/tls'
 // with nobody online answers with {} rather than three empty lists. Every
 // reader guards accordingly.
 export interface Onlines {
+  ipRejections?: Record<string, number>
   inbound?: string[]
   outbound?: string[]
   user?: string[]
@@ -24,6 +25,7 @@ export interface Onlines {
 // only when something actually changed since the last one, which is why every
 // field here is optional and setNewData tests for presence before assigning.
 export interface LoadedData {
+  revision?: string
   onlines?: Onlines
   maintenance?: boolean
   lastLog?: string
@@ -57,6 +59,7 @@ type Tagged = Inbound | Outbound | Srv | Endpoint
 
 const Data = defineStore('Data', {
   state: () => ({
+    revision: '',
     lastLoad: 0,
     reloadItems: localStorage.getItem("reloadItems")?.split(',').filter(Boolean) ?? ['g-cpu', 'g-mem', 'g-dsk', 'g-swp', 'h-net', 'i-sbd'],
     subURI: "",
@@ -79,7 +82,7 @@ const Data = defineStore('Data', {
   }),
   actions: {
     async loadData() {
-      const msg = await HttpUtils.get<LoadedData>('api/load', this.lastLoad >0 ? {lu: this.lastLoad} : {} )
+      const msg = await HttpUtils.get<LoadedData>('api/load', this.revision ? {revision: this.revision} : this.lastLoad > 0 ? {lu: this.lastLoad} : {} )
       if(msg.success) {
         if (msg.obj.onlines) this.onlines = msg.obj.onlines
         this.maintenance = msg.obj.maintenance ?? false
@@ -92,6 +95,7 @@ const Data = defineStore('Data', {
         }
 
         if (msg.obj.config) {
+          this.revision = msg.obj.revision ?? ''
           this.setNewData(msg.obj)
         }
       }

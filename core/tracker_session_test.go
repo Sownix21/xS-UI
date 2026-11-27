@@ -69,6 +69,13 @@ func TestSessionTrackerCountsAndForgets(t *testing.T) {
 		}
 	}
 
+	for _, resource := range []string{"user", "inbound", "outbound", "endpoint"} {
+		tag := map[string]string{"user": "alice", "inbound": "in", "outbound": "direct", "endpoint": "in"}[resource]
+		up, down := tracker.Totals(resource, tag)
+		if up != 5 || down != 0 {
+			t.Fatalf("speed counters after drain for %s: %d/%d", resource, up, down)
+		}
+	}
 	// Draining is destructive.
 	if stats := *tracker.GetStats(); len(stats) != 0 {
 		t.Fatalf("expected no traffic on second drain, got %v", stats)

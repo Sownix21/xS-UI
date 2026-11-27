@@ -19,8 +19,9 @@ import (
 )
 
 type Counter struct {
-	read  *atomic.Int64
-	write *atomic.Int64
+	read               *atomic.Int64
+	write              *atomic.Int64
+	savedUp, savedDown int64
 }
 
 // Session is one routed connection. The same counters it exposes are also
@@ -68,9 +69,9 @@ var _ adapter.ConnectionTracker = (*SessionTracker)(nil)
 // user who was just removed from an inbound can actually be cut off.
 type SessionTracker struct {
 	access    sync.Mutex
-	inbounds  map[string]Counter
-	outbounds map[string]Counter
-	users     map[string]Counter
+	inbounds  map[string]*Counter
+	outbounds map[string]*Counter
+	users     map[string]*Counter
 	sessions  map[uint64]*Session
 	// nextID only has to be unique among live sessions, so it is a counter
 	// rather than a UUID: this runs on every connection.
@@ -79,19 +80,19 @@ type SessionTracker struct {
 
 func NewSessionTracker() *SessionTracker {
 	return &SessionTracker{
-		inbounds:  make(map[string]Counter),
-		outbounds: make(map[string]Counter),
-		users:     make(map[string]Counter),
+		inbounds:  make(map[string]*Counter),
+		outbounds: make(map[string]*Counter),
+		users:     make(map[string]*Counter),
 		sessions:  make(map[uint64]*Session),
 	}
 }
 
-func (t *SessionTracker) loadOrCreateCounter(obj map[string]Counter, name string) Counter {
+func (t *SessionTracker) loadOrCreateCounter(obj map[string]*Counter, name string) *Counter {
 	counter, loaded := obj[name]
 	if loaded {
 		return counter
 	}
-	counter = Counter{read: &atomic.Int64{}, write: &atomic.Int64{}}
+	counter = &Counter{read: &atomic.Int64{}, write: &atomic.Int64{}}
 	obj[name] = counter
 	return counter
 }
@@ -207,16 +208,41 @@ func (t *SessionTracker) GetStats() *[]model.Stats {
 		}
 	}
 
-	for inbound, counter := range t.inbounds {
-		appendStat("inbound", inbound, counter.write.Swap(0), counter.read.Swap(0))
+	drain := func(kind string, counters map[string]*Counter) {
+		for tag, c := range counters {
+			up, down := c.read.Load(), c.write.Load()
+			appendStat(kind, tag, down-c.savedDown, up-c.savedUp)
+			c.savedUp, c.savedDown = up, down
+		}
 	}
-	for outbound, counter := range t.outbounds {
-		appendStat("outbound", outbound, counter.write.Swap(0), counter.read.Swap(0))
-	}
-	for user, counter := range t.users {
-		appendStat("user", user, counter.write.Swap(0), counter.read.Swap(0))
-	}
+	drain("inbound", t.inbounds)
+	drain("outbound", t.outbounds)
+	drain("user", t.users)
 	return &s
+}
+
+// Totals reads lifetime counters without draining the traffic accounting window.
+func (t *SessionTracker) Totals(resource, tag string) (up, down int64) {
+	t.access.Lock()
+	defer t.access.Unlock()
+	add := func(c *Counter) {
+		if c != nil {
+			up += c.read.Load()
+			down += c.write.Load()
+		}
+	}
+	switch resource {
+	case "inbound":
+		add(t.inbounds[tag])
+	case "outbound":
+		add(t.outbounds[tag])
+	case "user":
+		add(t.users[tag])
+	case "endpoint":
+		add(t.inbounds[tag])
+		add(t.outbounds[tag])
+	}
+	return
 }
 
 // Sessions returns a snapshot of the live sessions, newest counters included.

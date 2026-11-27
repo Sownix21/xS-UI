@@ -18,6 +18,7 @@
             class="d-flex align-center ga-3"
           >
             <v-switch
+              v-if="mode === 'usage'"
               v-model="autoRefresh"
               color="primary"
               density="compact"
@@ -26,6 +27,7 @@
               :label="$t('stats.autoRefresh')"
             />
             <v-icon
+              v-if="mode === 'usage'"
               :aria-label="$t('actions.update')"
               icon="mdi-refresh"
               :class="{ 'mdi-spin': loading }"
@@ -46,124 +48,152 @@
           </v-col>
         </v-row>
       </v-card-title>
-      <v-card-subtitle style="margin-top: -20px">
-        {{ $t('objects.' + resource) + " : " + tag }}
+      <v-card-subtitle>
+        {{ $t('objects.' + (resource === 'user' ? 'client' : resource)) + ' · ' + tag }}
       </v-card-subtitle>
       <v-card-text
-        class="text-center"
-        style="padding: 0"
+        class="text-center stats-body"
       >
         <v-btn-toggle
-          v-model="limit"
-          density="compact"
+          v-model="mode"
+          class="stats-mode"
           color="primary"
-          :loading="loading"
-          border
           mandatory
-          group
-          inline
-          hide-details
-          @update:model-value="selectPreset"
+          rounded="pill"
+          density="comfortable"
         >
           <v-btn
-            v-for="p in periods"
-            :key="p.value"
-            :value="p.value"
+            value="usage"
+            prepend-icon="mdi-chart-bar"
           >
-            {{ p.title }}
+            {{ $t('stats.trafficUsage') }}
           </v-btn>
-          <v-btn :value="0">
-            <v-icon icon="mdi-calendar-range" />
+          <v-btn
+            value="speed"
+            prepend-icon="mdi-pulse"
+          >
+            {{ $t('stats.liveSpeed') }}
           </v-btn>
         </v-btn-toggle>
-        <v-row
-          v-if="limit === 0"
-          dense
-          align="center"
-          justify="center"
-          class="mt-2 mb-1 px-2"
-        >
-          <v-col
-            cols="12"
-            sm="5"
+        <LiveSpeed
+          v-if="visible && mode === 'speed'"
+          :key="resource + ':' + tag"
+          :resource="resource"
+          :tag="tag"
+        />
+        <div v-if="mode === 'usage'">
+          <v-btn-toggle
+            v-model="limit"
+            class="stats-periods"
+            density="compact"
+            color="primary"
+            :loading="loading"
+            border
+            mandatory
+            group
+            inline
+            hide-details
+            @update:model-value="selectPreset"
           >
-            <DatePick
-              :expiry="rangeStart"
-              :label="$t('stats.from')"
-              input-id="statsFrom"
-              @submit="setRangeStart"
-            />
-          </v-col>
-          <v-col
-            cols="12"
-            sm="5"
+            <v-btn
+              v-for="p in periods"
+              :key="p.value"
+              :value="p.value"
+            >
+              {{ p.title }}
+            </v-btn>
+            <v-btn :value="0">
+              <v-icon icon="mdi-calendar-range" />
+            </v-btn>
+          </v-btn-toggle>
+          <v-row
+            v-if="limit === 0"
+            dense
+            align="center"
+            justify="center"
+            class="mt-2 mb-1 px-2"
           >
-            <DatePick
-              :expiry="rangeEnd"
-              :label="$t('stats.to')"
-              input-id="statsTo"
-              @submit="setRangeEnd"
-            />
-          </v-col>
-        </v-row>
-        <v-row
-          v-if="loaded && !loading"
-          dense
-          justify="center"
-          class="mt-1"
-        >
-          <v-col cols="auto">
-            <v-chip
-              size="small"
-              color="warning"
-              label
+            <v-col
+              cols="12"
+              sm="5"
             >
-              {{ $t('stats.upload') }}: {{ fmt(totalUp) }}
-            </v-chip>
-          </v-col>
-          <v-col cols="auto">
-            <v-chip
-              size="small"
-              color="success"
-              label
+              <DatePick
+                :expiry="rangeStart"
+                :label="$t('stats.from')"
+                input-id="statsFrom"
+                @submit="setRangeStart"
+              />
+            </v-col>
+            <v-col
+              cols="12"
+              sm="5"
             >
-              {{ $t('stats.download') }}: {{ fmt(totalDown) }}
-            </v-chip>
-          </v-col>
-          <v-col cols="auto">
-            <v-chip
-              size="small"
-              color="primary"
-              label
-            >
-              {{ $t('main.stats.totalUsage') }}: {{ fmt(totalUp + totalDown) }}
-            </v-chip>
-          </v-col>
-        </v-row>
-        <v-container
-          id="container"
-          style="height: 400px;"
-        >
-          <v-skeleton-loader
-            v-if="loading"
-            class="mx-auto border"
-            type="image"
-          />
-          <template v-else>
-            <v-alert
-              v-if="alert"
-              :text="$t('noData')"
-              type="warning"
-              variant="outlined"
+              <DatePick
+                :expiry="rangeEnd"
+                :label="$t('stats.to')"
+                input-id="statsTo"
+                @submit="setRangeEnd"
+              />
+            </v-col>
+          </v-row>
+          <v-row
+            v-if="loaded"
+            dense
+            justify="center"
+            class="mt-1"
+          >
+            <v-col cols="auto">
+              <v-chip
+                size="small"
+                color="warning"
+                label
+              >
+                {{ $t('stats.upload') }}: {{ fmt(totalUp) }}
+              </v-chip>
+            </v-col>
+            <v-col cols="auto">
+              <v-chip
+                size="small"
+                color="success"
+                label
+              >
+                {{ $t('stats.download') }}: {{ fmt(totalDown) }}
+              </v-chip>
+            </v-col>
+            <v-col cols="auto">
+              <v-chip
+                size="small"
+                color="primary"
+                label
+              >
+                {{ $t('main.stats.totalUsage') }}: {{ fmt(totalUp + totalDown) }}
+              </v-chip>
+            </v-col>
+          </v-row>
+          <v-container
+            class="resource-chart"
+          >
+            <v-skeleton-loader
+              v-if="loading && !loaded"
+              class="mx-auto border"
+              type="image"
             />
-            <LineChart
-              v-if="loaded"
-              :key="theme.global.name"
-              :data="usage"
-              :options="<any>options"
-            />
-          </template>
-        </v-container>
+            <template v-else>
+              <v-alert
+                v-if="alert"
+                :text="$t('noData')"
+                type="warning"
+                variant="outlined"
+              />
+              <BarChart
+                v-if="loaded"
+                :key="theme.global.name"
+                :data="usage"
+                :options="<any>options"
+              />
+            </template>
+          </v-container>
+        </div>
       </v-card-text>
     </v-card>
   </v-dialog>
@@ -178,7 +208,7 @@ import {
   CategoryScale,
   LinearScale,
   PointElement,
-  LineElement,
+  BarElement,
   Title,
   Tooltip,
   Legend,
@@ -187,14 +217,15 @@ import {
 import type { ChartData } from 'chart.js'
 import { ref } from 'vue'
 import { useTheme } from 'vuetify'
-import { Line } from 'vue-chartjs'
-import { areaSeries } from '@/plugins/chartStyle'
+import { Bar } from 'vue-chartjs'
+import LiveSpeed from '@/components/LiveSpeed.vue'
+import Data from '@/store/modules/data'
 import DatePick from '@/components/DateTime.vue'
 ChartJS.register(
   CategoryScale,
   LinearScale,
   PointElement,
-  LineElement,
+  BarElement,
   Title,
   Tooltip,
   Legend,
@@ -223,7 +254,8 @@ interface StatsParams {
 
 export default {
   components: {
-    LineChart: Line,
+    BarChart: Bar,
+    LiveSpeed,
     DatePick
   },
   props: {
@@ -236,6 +268,8 @@ export default {
     return {
       theme: useTheme(),
       loading: false,
+      mode: 'usage',
+      requestID: 0,
       loaded: false,
       alert: false,
       intervalId: <ReturnType<typeof setInterval> | 0>0,
@@ -291,7 +325,7 @@ export default {
           }
         }
       },
-      usage: ref(<ChartData<'line'>>{}),
+      usage: ref(<ChartData<'bar'>>{}),
     }
   },
   computed: {
@@ -323,14 +357,29 @@ export default {
     },
   },
   watch: {
+    mode() {
+      this.requestID++
+      this.loading = false
+      this.stopAutoRefresh()
+      if (this.visible && this.mode === 'usage') {
+        this.loadData()
+        if (this.autoRefresh && this.limit !== 0) this.startAutoRefresh()
+      }
+    },
     visible(v) {
       if (v) {
         this.limit = 1
         this.rangeStart = 0
         this.rangeEnd = 0
-        this.loadData()
-        if (this.autoRefresh) this.startAutoRefresh()
+        const mode = Data().enableTraffic ? 'usage' : 'speed'
+        if (mode !== this.mode) this.mode = mode
+        else if (mode === 'usage') {
+          this.loadData()
+          if (this.autoRefresh) this.startAutoRefresh()
+        }
       } else {
+        this.requestID++
+        this.loading = false
         this.loaded = false
         this.alert = false
         this.usage.labels = []
@@ -348,10 +397,15 @@ export default {
       else this.stopAutoRefresh()
     }
   },
+  beforeUnmount() {
+    this.requestID++
+    this.stopAutoRefresh()
+  },
   methods: {
     async loadData() {
+      const requestID = ++this.requestID
       this.loading = true
-      let params: StatsParams = { resource: this.resource, tag: this.tag }
+      const params: StatsParams = { resource: this.resource, tag: this.tag }
       let span = this.limit
       if (this.limit === 0) {
         if (!this.rangeStart || !this.rangeEnd || this.rangeEnd <= this.rangeStart) {
@@ -366,11 +420,12 @@ export default {
       } else {
         params.limit = this.limit
       }
-      const data = await HttpUtils.get<StatsResponse>('api/stats', params)
-      if (data.success && data.obj.stats) {
+      const data = await HttpUtils.get<StatsResponse>('api/stats', params, { timeout: 10000 })
+      if (requestID !== this.requestID) return
+      if (data.success && data.obj?.stats) {
         const {stats, bucketSpan, startTime} = data.obj
         const count = data.obj.numBuckets ?? 360
-        const l = String(i18n.global.locale) == 'fa' ? "fa-IR" : "en-US"
+        const l = i18n.global.locale.value
         const labels = <string[]>[]
         const uplinkData = <(number|null)[]>[]
         const downlinkData = <(number|null)[]>[]
@@ -394,12 +449,14 @@ export default {
           datasets: [
             {
               label: i18n.global.t('stats.upload'),
-              ...areaSeries(this.theme.current.dark ? '#85dfbe' : '#087766'),
+              backgroundColor: this.theme.current.dark ? '#85dfbe' : '#087766',
+              borderRadius: 4, maxBarThickness: 18,
               data: uplinkData
             },
             {
               label: i18n.global.t('stats.download'),
-              ...areaSeries(this.theme.current.dark ? '#efb580' : '#a65e2b'),
+              backgroundColor: this.theme.current.dark ? '#efb580' : '#a65e2b',
+              borderRadius: 4, maxBarThickness: 18,
               data: downlinkData
             }
           ],
@@ -414,7 +471,7 @@ export default {
     },
     startAutoRefresh() {
       if (!this.intervalId) {
-        this.intervalId = setInterval(() => { this.loadData() }, 10000)
+        this.intervalId = setInterval(() => { if (!this.loading) this.loadData() }, 10000)
       }
     },
     stopAutoRefresh() {

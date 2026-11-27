@@ -707,6 +707,10 @@ func (s *Box) SessionTracker() *SessionTracker {
 	return s.sessionTracker
 }
 
+func (b *Box) RecentIPRejections() map[string]int64 {
+	return b.inbound.ClientLimits.RecentIPRejections()
+}
+
 func (b *Box) SetClientLimits(limits map[string]manager.ClientLimit) {
 	b.inbound.ClientLimits.Replace(limits)
 }

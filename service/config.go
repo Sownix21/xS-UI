@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"strconv"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/Sownix21/xS-UI/core"
@@ -12,11 +13,14 @@ import (
 	"github.com/Sownix21/xS-UI/database/model"
 	"github.com/Sownix21/xS-UI/logger"
 	"github.com/Sownix21/xS-UI/util/common"
+	"github.com/sagernet/sing-box/option"
+	"gorm.io/gorm"
 )
 
 var (
-	LastUpdate int64
-	corePtr    *core.Core
+	lastUpdate     atomic.Int64
+	configRevision atomic.Uint64
+	corePtr        *core.Core
 
 	// Serialises whole start/stop/restart/maintenance sequences, not just a
 	// flag: corePtr.IsRunning() is false for the seconds a start takes.
@@ -77,25 +81,29 @@ func (s *ConfigService) GetConfig(data string) (*[]byte, error) {
 			return nil, err
 		}
 	}
+	return s.buildConfig(database.GetDB(), data)
+}
+
+func (s *ConfigService) buildConfig(db *gorm.DB, data string) (*[]byte, error) {
 	singboxConfig := SingBoxConfig{}
-	err = json.Unmarshal([]byte(data), &singboxConfig)
+	err := json.Unmarshal([]byte(data), &singboxConfig)
 	if err != nil {
 		return nil, err
 	}
 
-	singboxConfig.Inbounds, err = s.InboundService.GetAllConfig(database.GetDB())
+	singboxConfig.Inbounds, err = s.InboundService.GetAllConfig(db)
 	if err != nil {
 		return nil, err
 	}
-	singboxConfig.Outbounds, err = s.OutboundService.GetAllConfig(database.GetDB())
+	singboxConfig.Outbounds, err = s.OutboundService.GetAllConfig(db)
 	if err != nil {
 		return nil, err
 	}
-	singboxConfig.Services, err = s.ServicesService.GetAllConfig(database.GetDB())
+	singboxConfig.Services, err = s.ServicesService.GetAllConfig(db)
 	if err != nil {
 		return nil, err
 	}
-	singboxConfig.Endpoints, err = s.EndpointService.GetAllConfig(database.GetDB())
+	singboxConfig.Endpoints, err = s.EndpointService.GetAllConfig(db)
 	if err != nil {
 		return nil, err
 	}
@@ -302,35 +310,21 @@ func (s *ConfigService) RestartCore() error {
 	return s.startCoreLocked(true)
 }
 
-func (s *ConfigService) restartCoreWithConfig(config json.RawMessage) error {
-	if !lifecycleMu.TryLock() {
-		return nil
-	}
+// Reload the committed configuration after any lifecycle operation already in progress.
+func (s *ConfigService) reloadSavedConfig() error {
+	lifecycleMu.Lock()
 	defer lifecycleMu.Unlock()
-
 	if s.inMaintenance() {
-		// The config is saved either way; it takes effect when the core is
-		// started again.
 		return nil
 	}
-
-	if corePtr.IsRunning() {
-		if err := corePtr.Stop(); err != nil {
-			logger.Error("restart sing-box err (stop):", err.Error())
-			return err
-		}
-	}
-	rawConfig, err := s.GetConfig(string(config))
+	rawConfig, err := s.GetConfig("")
 	if err != nil {
-		logger.Error("restart sing-box err (get config):", err.Error())
 		return err
 	}
-	if err := startWithClientLimits(*rawConfig); err != nil {
-		logger.Error("restart sing-box err (start):", err.Error())
+	if err = s.stopCoreLocked(); err != nil {
 		return err
 	}
-	logger.Info("sing-box restarted with new config")
-	return nil
+	return startWithClientLimits(*rawConfig)
 }
 
 // SetMaintenance takes the core out of service, or puts it back. The setting is
@@ -384,7 +378,7 @@ func (s *ConfigService) Save(obj string, act string, data json.RawMessage, initU
 	var objs []string = []string{obj}
 	// Set when the config object changed. The restart waits for the commit, or
 	// a later rollback leaves the core running a config that was never saved.
-	var restartWith json.RawMessage
+	var reloadConfig bool
 
 	var limits map[string]manager.ClientLimit
 	var inboundIds []uint
@@ -417,6 +411,7 @@ func (s *ConfigService) Save(obj string, act string, data json.RawMessage, initU
 			logger.Error("failed to commit config save: ", cErr)
 			return
 		}
+		markConfigChanged(time.Now().Unix())
 		if obj == "clients" {
 			if box := corePtr.GetInstance(); box != nil {
 				box.SetClientLimits(limits)
@@ -437,7 +432,7 @@ func (s *ConfigService) Save(obj string, act string, data json.RawMessage, initU
 			}
 			return
 		}
-		if restartWith != nil {
+		if reloadConfig {
 			// Detached: a restart takes seconds and this is an HTTP handler.
 			// The recover is required -- a panic here is outside gin's reach.
 			go func() {
@@ -446,7 +441,9 @@ func (s *ConfigService) Save(obj string, act string, data json.RawMessage, initU
 						logger.Error("panic while restarting core with new config: ", r)
 					}
 				}()
-				_ = s.restartCoreWithConfig(restartWith)
+				if err := s.reloadSavedConfig(); err != nil {
+					logger.Error("reload saved config: ", err)
+				}
 			}()
 			return
 		}
@@ -478,13 +475,19 @@ func (s *ConfigService) Save(obj string, act string, data json.RawMessage, initU
 	case "endpoints":
 		err = s.EndpointService.Save(tx, act, data)
 	case "config":
+		candidate, buildErr := s.buildConfig(tx, string(data))
+		if buildErr != nil {
+			return nil, buildErr
+		}
+		var options option.Options
+		if err = options.UnmarshalJSONContext(corePtr.GetCtx(), *candidate); err != nil {
+			return nil, err
+		}
 		err = s.SettingService.SaveConfig(tx, data)
 		if err != nil {
 			return nil, err
 		}
-		configData := make(json.RawMessage, len(data))
-		copy(configData, data)
-		restartWith = configData
+		reloadConfig = true
 	case "settings":
 		remarkPrefix := s.SettingService.SubRemarkPrefix(tx)
 		err = s.SettingService.Save(tx, data)
@@ -517,9 +520,18 @@ func (s *ConfigService) Save(obj string, act string, data json.RawMessage, initU
 		return nil, err
 	}
 
-	LastUpdate = time.Now().Unix()
-
 	return objs, nil
+}
+
+func markConfigChanged(at int64) {
+	lastUpdate.Store(at)
+	configRevision.Add(1)
+}
+
+var revisionEpoch = strconv.FormatInt(time.Now().UnixNano(), 36)
+
+func (s *ConfigService) Revision() string {
+	return revisionEpoch + "-" + strconv.FormatUint(configRevision.Load(), 36)
 }
 
 func (s *ConfigService) CheckChanges(lu string) (bool, error) {
@@ -530,16 +542,16 @@ func (s *ConfigService) CheckChanges(lu string) (bool, error) {
 	if err != nil {
 		return false, err
 	}
-	if LastUpdate == 0 {
+	if lastUpdate.Load() == 0 {
 		db := database.GetDB()
 		var count int64
 		err := db.Model(model.Changes{}).Where("date_time > ?", intLu).Count(&count).Error
 		if err == nil {
-			LastUpdate = time.Now().Unix()
+			lastUpdate.CompareAndSwap(0, time.Now().Unix())
 		}
 		return count > 0, err
 	}
-	return LastUpdate > intLu, nil
+	return lastUpdate.Load() > intLu, nil
 }
 
 func (s *ConfigService) GetChanges(actor string, chngKey string, count string) []model.Changes {

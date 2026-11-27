@@ -1,6 +1,7 @@
 package service
 
 import (
+	"encoding/json"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -57,8 +58,8 @@ func TestRestartCoreRefusedInMaintenance(t *testing.T) {
 // the config is still saved; it just does not take effect yet.
 func TestRestartCoreWithConfigStopsAtMaintenance(t *testing.T) {
 	s := maintenanceService(t, true)
-	if err := s.restartCoreWithConfig([]byte(`{"log":{"level":"info"}}`)); err != nil {
-		t.Fatalf("restartCoreWithConfig: %v", err)
+	if err := s.reloadSavedConfig(); err != nil {
+		t.Fatalf("reloadSavedConfig: %v", err)
 	}
 }
 
@@ -112,5 +113,24 @@ func TestSettingsSaveIgnoresMaintenance(t *testing.T) {
 	}
 	if location != "Europe/Berlin" {
 		t.Errorf("timeLocation = %q, want Europe/Berlin", location)
+	}
+}
+
+func TestInvalidRouteLeavesSavedConfigIntact(t *testing.T) {
+	s := lifecycleService(t)
+	if _, err := s.SettingService.GetAllSetting(); err != nil {
+		t.Fatal(err)
+	}
+	before, err := s.SettingService.GetConfig()
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = s.Save("config", "set", json.RawMessage(`{"route":{"rules":[{"action":"unknown-test-action"}]}}`), "", "admin", "localhost")
+	if err == nil {
+		t.Fatal("invalid route action accepted")
+	}
+	after, err := s.SettingService.GetConfig()
+	if err != nil || before != after {
+		t.Fatal("rejected edit changed saved config", err)
 	}
 }

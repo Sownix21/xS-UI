@@ -5,7 +5,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from urllib.parse import urlsplit
 
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import expect, sync_playwright
 
 
 FRONTEND = Path(__file__).resolve().parent
@@ -100,8 +100,8 @@ def capture(browser, width, height, mobile=False):
         page.get_by_role("link", name="Clients", exact=True).click()
         page.get_by_role("button", name="Laptop", exact=True).click()
         dialog = page.get_by_role("dialog")
-        assert dialog.get_by_label("Active IP limit").input_value() == "2"
-        assert dialog.get_by_label("Connection limit").input_value() == "8"
+        expect(dialog.get_by_label("Active IP limit")).to_have_value("2")
+        expect(dialog.get_by_label("Connection limit")).to_have_value("8")
         tabs = dialog.locator(".v-tabs").bounding_box()
         first_row = dialog.locator(".client-form-row").first.bounding_box()
         assert tabs["y"] + tabs["height"] < first_row["y"]

@@ -231,8 +231,8 @@
     <v-col cols="12">
       <v-data-table
         :headers="headers"
-        :items="filterSettings.enabled ? filterSettings.filteredClients : clients"
-        :hide-default-footer="filterSettings.enabled ? filterSettings.filteredClients.length<=10 : clients.length<=10"
+        :items="visibleClients"
+        :hide-default-footer="visibleClients.length <= 10"
         :items-per-page="itemPerPage"
         :no-data-text="$t('noData')"
         fixed-header
@@ -244,12 +244,20 @@
         @update:items-per-page="setItemPerPage($event)"
       >
         <template #item.name="{ item }">
-          <button
-            class="client-name"
-            @click="showModal(item.id)"
-          >
-            {{ item.name }}
-          </button>
+          <span class="client-identity">
+            <span
+              v-tooltip:top="rejections.has(item.name) ? $t('stats.ipRejected') + ' · ' + new Date((rejections.get(item.name) ?? 0) * 1000).toLocaleTimeString(locale) : $t('stats.noRejection')"
+              role="img"
+              :aria-label="rejections.has(item.name) ? $t('stats.ipRejected') : $t('stats.noRejection')"
+              :class="['limit-indicator', { 'limit-indicator--lit': rejections.has(item.name) }]"
+            />
+            <button
+              class="client-name"
+              @click="showModal(item.id)"
+            >
+              {{ item.name }}
+            </button>
+          </span>
           <small
             v-if="item.ipLimit || item.connectionLimit"
             class="client-limits"
@@ -377,71 +385,72 @@
           </div>
         </template>
         <template #item.actions="{ item }">
-          <v-icon
-            :aria-label="$t('actions.edit')"
-            class="me-2"
-            @click="showModal(item.id)"
-          >
-            mdi-pencil
-          </v-icon>
-          <v-menu
-            v-model="delOverlay[clients.findIndex(c => c.id == item.id)]"
-            :close-on-content-click="false"
-            location="top center"
-          >
-            <template #activator="{ props }">
-              <v-icon
-                :aria-label="$t('actions.del')"
-                class="me-2"
-                color="error"
-                v-bind="props"
-              >
-                mdi-delete
-              </v-icon>
-            </template>
-            <v-card
-              :title="$t('actions.del')"
-              rounded="lg"
+          <div class="client-actions">
+            <v-icon
+              :aria-label="$t('actions.edit')"
+              class="me-2"
+              @click="showModal(item.id)"
             >
-              <v-divider />
-              <v-card-text>{{ $t('confirm') }}</v-card-text>
-              <v-card-actions>
-                <v-btn
+              mdi-pencil
+            </v-icon>
+            <v-menu
+              v-model="delOverlay[clients.findIndex(c => c.id == item.id)]"
+              :close-on-content-click="false"
+              location="top center"
+            >
+              <template #activator="{ props }">
+                <v-icon
+                  :aria-label="$t('actions.del')"
+                  class="me-2"
                   color="error"
-                  variant="outlined"
-                  @click="delClient(item.id)"
+                  v-bind="props"
                 >
-                  {{ $t('yes') }}
-                </v-btn>
-                <v-btn
-                  color="success"
-                  variant="outlined"
-                  @click="delOverlay[clients.findIndex(c => c.id == item.id)] = false"
-                >
-                  {{ $t('no') }}
-                </v-btn>
-              </v-card-actions>
-            </v-card>
-          </v-menu>
-          <v-icon
-            :aria-label="$t('a11y.qrCode')"
-            class="me-2"
-            @click="showQrCode(item.id)"
-          >
-            mdi-qrcode
-          </v-icon>
-          <v-icon
-            v-if="Data().enableTraffic"
-            :aria-label="$t('stats.graphTitle')"
-            icon="mdi-chart-line"
-            @click="showStats(item.name)"
-          >
-            <v-tooltip
-              activator="parent"
-              location="top"
-              :text="$t('stats.graphTitle')"
-            />
-          </v-icon>
+                  mdi-delete
+                </v-icon>
+              </template>
+              <v-card
+                :title="$t('actions.del')"
+                rounded="lg"
+              >
+                <v-divider />
+                <v-card-text>{{ $t('confirm') }}</v-card-text>
+                <v-card-actions>
+                  <v-btn
+                    color="error"
+                    variant="outlined"
+                    @click="delClient(item.id)"
+                  >
+                    {{ $t('yes') }}
+                  </v-btn>
+                  <v-btn
+                    color="success"
+                    variant="outlined"
+                    @click="delOverlay[clients.findIndex(c => c.id == item.id)] = false"
+                  >
+                    {{ $t('no') }}
+                  </v-btn>
+                </v-card-actions>
+              </v-card>
+            </v-menu>
+            <v-icon
+              :aria-label="$t('a11y.qrCode')"
+              class="me-2"
+              @click="showQrCode(item.id)"
+            >
+              mdi-qrcode
+            </v-icon>
+            <v-icon
+              :aria-label="$t('stats.graphTitle')"
+              icon="mdi-chart-line"
+              @click="showStats(item.name)"
+            >
+              <v-tooltip
+                activator="parent"
+                location="top"
+                :text="$t('stats.graphTitle')"
+              />
+            </v-icon>
+          </div>
         </template>
       </v-data-table>
     </v-col>
@@ -494,7 +503,6 @@ const inboundTags = computed((): { title: string, value: number }[] => {
 
 const groups = computed((): string[] => {
   if (!clients.value) return []
-  if (filterSettings?.value.enabled) return Array.from(new Set(filterSettings.value.filteredClients?.map(c => c.group)))
   return Array.from(new Set(clients.value?.map(c => c.group)))
 })
 
@@ -505,7 +513,6 @@ const filterSettings = ref({
   state: '',
   group: '-',
   text: '',
-  filteredClients: <ClientRow[]>[]
 })
 
 const filterItems = [
@@ -515,6 +522,7 @@ const filterItems = [
   { title: i18n.global.t('online'), value: 'online' },
 ]
 
+const rejections = computed(() => new Map(Object.entries(Data().onlines.ipRejections ?? {})))
 const headers = [
   { title: i18n.global.t('client.name'), key: 'name' },
   { title: i18n.global.t('enable'), key: 'enable' },
@@ -613,20 +621,22 @@ const closeSessions = () => {
   sessions.value.visible = false
 }
 
-const doFilter = () => {
+const appliedFilter = ref({ ...filterSettings.value })
+const visibleClients = computed(() => {
+  if (!filterSettings.value.enabled) return clients.value
   let filteredClients = clients.value.slice()
-  if (filterSettings.value.group != '-') {
-    filteredClients = filteredClients.filter(c => c.group == filterSettings.value.group)
+  if (appliedFilter.value.group != '-') {
+    filteredClients = filteredClients.filter(c => c.group == appliedFilter.value.group)
   }
-  if (filterSettings.value.text.length>0) {
+  if (appliedFilter.value.text.length>0) {
     // includes, not search: String.search compiles its argument as a regular
     // expression, so typing "a.b" matched anything with a character between a
     // and b, and an unbalanced "(" threw out of the filter entirely.
-    const txt = filterSettings.value.text.toLowerCase()
+    const txt = appliedFilter.value.text.toLowerCase()
     filteredClients = filteredClients.filter(c =>
       (c.name ?? '').toLowerCase().includes(txt) || (c.desc ?? '').toLowerCase().includes(txt))
   }
-  switch (filterSettings.value.state) {
+  switch (appliedFilter.value.state) {
     case "disable":
       filteredClients = filteredClients.filter(c => c.enable == false)
       break
@@ -637,7 +647,11 @@ const doFilter = () => {
       filteredClients = filteredClients.filter(c => Data().onlines?.user?.includes(c.name))
       break
   }
-  filterSettings.value.filteredClients = filteredClients
+  return filteredClients
+})
+
+const doFilter = () => {
+  appliedFilter.value = { ...filterSettings.value }
   filterSettings.value.enabled = true
   filterMenu.value = false
 }
@@ -648,7 +662,6 @@ const clearFilter = () => {
     state: '',
     group: '-',
     text: '',
-    filteredClients: <ClientRow[]>[]
   }
   filterMenu.value = false
 }

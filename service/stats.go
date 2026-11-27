@@ -15,9 +15,10 @@ import (
 )
 
 type onlines struct {
-	Inbound  []string `json:"inbound,omitempty"`
-	User     []string `json:"user,omitempty"`
-	Outbound []string `json:"outbound,omitempty"`
+	IPRejections map[string]int64 `json:"ipRejections,omitempty"`
+	Inbound      []string         `json:"inbound,omitempty"`
+	User         []string         `json:"user,omitempty"`
+	Outbound     []string         `json:"outbound,omitempty"`
 }
 
 var (
@@ -35,7 +36,7 @@ var (
 type StatsService struct {
 }
 
-func (s *StatsService) SaveStats(enableTraffic bool, bucketSeconds int64) error {
+func (s *StatsService) SaveStats(enableTraffic bool, bucketSeconds int64) (err error) {
 	if corePtr == nil || !corePtr.IsRunning() {
 		return nil
 	}
@@ -64,7 +65,6 @@ func (s *StatsService) SaveStats(enableTraffic bool, bucketSeconds int64) error 
 		return nil
 	}
 
-	var err error
 	db := database.GetDB()
 	tx := db.Begin()
 	defer func() {
@@ -250,14 +250,50 @@ func (s *StatsService) downsampleStats(stats []model.Stats, startTime, endTime i
 }
 
 func (s *StatsService) GetOnlines() (onlines, error) {
+	if corePtr == nil {
+		return onlines{}, nil
+	}
+	box := corePtr.GetInstance()
+	if box == nil {
+		return onlines{}, nil
+	}
+	rejected := box.RecentIPRejections()
 	statsMu.Lock()
 	defer statsMu.Unlock()
 	// Copied: the caller must not hold slices the next cron tick replaces.
 	return onlines{
-		Inbound:  append([]string(nil), onlineResources.Inbound...),
-		User:     append([]string(nil), onlineResources.User...),
-		Outbound: append([]string(nil), onlineResources.Outbound...),
+		IPRejections: rejected,
+		Inbound:      append([]string(nil), onlineResources.Inbound...),
+		User:         append([]string(nil), onlineResources.User...),
+		Outbound:     append([]string(nil), onlineResources.Outbound...),
 	}, nil
+}
+
+type SpeedSample struct {
+	Epoch   string `json:"epoch"`
+	Elapsed int64  `json:"elapsedMs"`
+	Up      int64  `json:"up"`
+	Down    int64  `json:"down"`
+}
+
+func (s *StatsService) Speed(resource, tag string) (*SpeedSample, error) {
+	switch resource {
+	case "inbound", "outbound", "user", "endpoint":
+	default:
+		return nil, common.NewError("unknown resource: ", resource)
+	}
+	if tag == "" {
+		return nil, common.NewError("missing tag")
+	}
+	if corePtr == nil {
+		return nil, nil
+	}
+	box := corePtr.GetInstance()
+	if box == nil || box.SessionTracker() == nil {
+		return nil, nil
+	}
+	up, down := box.SessionTracker().Totals(resource, tag)
+	return &SpeedSample{box.CreatedAt().UTC().Format(time.RFC3339Nano), time.Since(box.CreatedAt()).Milliseconds(), up, down}, nil
 }
 
 // GetSessions lists the live routed connections, narrowed to one user, inbound

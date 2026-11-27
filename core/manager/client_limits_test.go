@@ -27,10 +27,16 @@ func TestLimitAdmission(t *testing.T) {
 	if _, ok = l.admit("alice", ip, nil); ok {
 		t.Fatal("exceeded connection limit")
 	}
+	if len(l.RecentIPRejections()) != 0 {
+		t.Fatal("connection ceiling signalled an IP rejection")
+	}
 	first(nil)
 	first(nil)
 	if _, ok = l.admit("alice", other, nil); ok {
 		t.Fatal("released a shared IP too early")
+	}
+	if l.RecentIPRejections()["alice"] == 0 {
+		t.Fatal("missing IP rejection")
 	}
 	bob, ok := l.admit("bob", other, nil)
 	if !ok {
@@ -46,6 +52,10 @@ func TestLimitAdmission(t *testing.T) {
 		t.Fatal("last close did not release IP slot")
 	}
 	newIP(nil)
+	l.Replace(nil)
+	if len(l.RecentIPRejections()) != 0 {
+		t.Fatal("removed limits retained a warning")
+	}
 	if len(l.active) != 0 {
 		t.Fatal("inactive users retained")
 	}

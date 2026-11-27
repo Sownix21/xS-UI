@@ -501,72 +501,81 @@ func (s *ClientService) UpdateLinksByInboundChange(tx *gorm.DB, inbounds *[]mode
 }
 
 func (s *ClientService) DepleteClients() ([]uint, error) {
-	var err error
-	var clients []model.Client
-	var changes []model.Changes
-	var users []string
-	var inboundIds []uint
-
-	dt := time.Now().Unix()
 	db := database.GetDB()
+	dt := time.Now().Unix()
+	var inboundIds []uint
+	var changed bool
+	err := db.Transaction(func(tx *gorm.DB) error {
+		var err error
+		inboundIds, changed, err = s.resetClients(tx, dt)
+		if err != nil {
+			return err
+		}
+		var clients []model.Client
+		var changes []model.Changes
+		// Deplete clients
+		err = tx.Model(model.Client{}).Where("enable = true AND ((volume >0 AND up+down > volume) OR (expiry > 0 AND expiry < ?))", dt).Scan(&clients).Error
+		if err != nil {
+			return err
+		}
 
-	tx := db.Begin()
-	defer func() {
-		if err == nil {
-			tx.Commit()
-			if err1 := db.Exec("PRAGMA wal_checkpoint(FULL)").Error; err1 != nil {
-				logger.Error("Error checkpointing WAL: ", err1.Error())
+		for _, client := range clients {
+			logger.Debug("Client ", client.Name, " is going to be disabled")
+			var userInbounds []uint
+			json.Unmarshal(client.Inbounds, &userInbounds)
+			// Find changed inbounds
+			inboundIds = common.UnionUintArray(inboundIds, userInbounds)
+			changes = append(changes, model.Changes{
+				DateTime: dt,
+				Actor:    "DepleteJob",
+				Key:      "clients",
+				Action:   "disable",
+				Obj:      clientNameJSON(client.Name),
+			})
+		}
+
+		// Save changes
+		if len(changes) > 0 {
+			err = tx.Model(model.Client{}).Where("enable = true AND ((volume >0 AND up+down > volume) OR (expiry > 0 AND expiry < ?))", dt).Update("enable", false).Error
+			if err != nil {
+				return err
 			}
-		} else {
-			tx.Rollback()
+			err = tx.Model(model.Changes{}).Create(&changes).Error
+			if err != nil {
+				return err
+			}
+			changed = true
 		}
-	}()
 
-	// Reset clients
-	inboundIds, err = s.ResetClients(tx, dt)
+		return nil
+	})
 	if err != nil {
 		return nil, err
 	}
-
-	// Deplete clients
-	err = tx.Model(model.Client{}).Where("enable = true AND ((volume >0 AND up+down > volume) OR (expiry > 0 AND expiry < ?))", dt).Scan(&clients).Error
-	if err != nil {
-		return nil, err
+	if changed {
+		markConfigChanged(dt)
 	}
-
-	for _, client := range clients {
-		logger.Debug("Client ", client.Name, " is going to be disabled")
-		users = append(users, client.Name)
-		var userInbounds []uint
-		json.Unmarshal(client.Inbounds, &userInbounds)
-		// Find changed inbounds
-		inboundIds = common.UnionUintArray(inboundIds, userInbounds)
-		changes = append(changes, model.Changes{
-			DateTime: dt,
-			Actor:    "DepleteJob",
-			Key:      "clients",
-			Action:   "disable",
-			Obj:      clientNameJSON(client.Name),
-		})
-	}
-
-	// Save changes
-	if len(changes) > 0 {
-		err = tx.Model(model.Client{}).Where("enable = true AND ((volume >0 AND up+down > volume) OR (expiry > 0 AND expiry < ?))", dt).Update("enable", false).Error
-		if err != nil {
-			return nil, err
-		}
-		err = tx.Model(model.Changes{}).Create(&changes).Error
-		if err != nil {
-			return nil, err
-		}
-		LastUpdate = dt
-	}
-
 	return inboundIds, nil
 }
 
-func (s *ClientService) ResetClients(tx *gorm.DB, dt int64) ([]uint, error) {
+func (s *ClientService) ResetClients(db *gorm.DB, dt int64) ([]uint, error) {
+	var ids []uint
+	var changed bool
+	err := db.Transaction(func(tx *gorm.DB) error {
+		var err error
+		ids, changed, err = s.resetClients(tx, dt)
+		return err
+	})
+	if err != nil {
+		return nil, err
+	}
+	if changed {
+		markConfigChanged(dt)
+	}
+	return ids, nil
+}
+
+func (s *ClientService) resetClients(tx *gorm.DB, dt int64) ([]uint, bool, error) {
 	var err error
 	var resetClients, allClients []*model.Client
 	var changes []model.Changes
@@ -575,7 +584,7 @@ func (s *ClientService) ResetClients(tx *gorm.DB, dt int64) ([]uint, error) {
 	err = tx.Model(model.Client{}).
 		Where("enable = true AND delay_start = true AND auto_reset = false AND (Up + Down) > 0").Find(&resetClients).Error
 	if err != nil {
-		return nil, err
+		return nil, false, err
 	}
 	for _, client := range resetClients {
 		client.Expiry = dt + (int64(client.ResetDays) * 86400)
@@ -594,7 +603,7 @@ func (s *ClientService) ResetClients(tx *gorm.DB, dt int64) ([]uint, error) {
 	err = tx.Model(model.Client{}).
 		Where("enable = true AND delay_start = true AND auto_reset = true AND (Up + Down) > 0").Find(&resetClients).Error
 	if err != nil {
-		return nil, err
+		return nil, false, err
 	}
 	for _, client := range resetClients {
 		client.NextReset = dt + (int64(client.ResetDays) * 86400)
@@ -614,7 +623,7 @@ func (s *ClientService) ResetClients(tx *gorm.DB, dt int64) ([]uint, error) {
 	err = tx.Model(model.Client{}).
 		Where("delay_start = false AND auto_reset = true AND reset_days > 0 AND next_reset < ?", dt).Find(&resetClients).Error
 	if err != nil {
-		return nil, err
+		return nil, false, err
 	}
 	for _, client := range resetClients {
 		client.NextReset = dt + (int64(client.ResetDays) * 86400)
@@ -642,7 +651,7 @@ func (s *ClientService) ResetClients(tx *gorm.DB, dt int64) ([]uint, error) {
 	if len(allClients) > 0 {
 		err = tx.Save(allClients).Error
 		if err != nil {
-			return nil, err
+			return nil, false, err
 		}
 	}
 
@@ -650,11 +659,10 @@ func (s *ClientService) ResetClients(tx *gorm.DB, dt int64) ([]uint, error) {
 	if len(changes) > 0 {
 		err = tx.Model(model.Changes{}).Create(&changes).Error
 		if err != nil {
-			return nil, err
+			return nil, false, err
 		}
-		LastUpdate = dt
 	}
-	return inboundIds, nil
+	return inboundIds, len(changes) > 0, nil
 }
 
 // ResetAllClientsTraffic zeroes up/down for every client (accumulating into the
@@ -665,6 +673,7 @@ func (s *ClientService) ResetAllClientsTraffic() ([]uint, error) {
 	db := database.GetDB()
 	dt := time.Now().Unix()
 	var inboundIds []uint
+	var changed bool
 
 	err := db.Transaction(func(tx *gorm.DB) error {
 		var disabled []model.Client
@@ -700,12 +709,15 @@ func (s *ClientService) ResetAllClientsTraffic() ([]uint, error) {
 			}).Error; err != nil {
 				return err
 			}
-			LastUpdate = dt
+			changed = true
 		}
 		return nil
 	})
 	if err != nil {
 		return nil, err
+	}
+	if changed {
+		markConfigChanged(dt)
 	}
 	return inboundIds, nil
 }
