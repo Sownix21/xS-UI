@@ -89,12 +89,29 @@ def check(browser, width, height):
                 down = dialog.get_by_label("Download", exact=True).bounding_box()
                 assert abs(up["y"] - down["y"]) <= 2, (width, up, down)
                 check_fields(dialog)
+                dialog.get_by_role("button", name="Hysteria2 Options").click()
+                menu = page.locator(".v-menu .v-overlay__content:visible").last
+                switch = menu.locator(".v-selection-control__input").nth(1)
+                switch.hover()
+                assert menu.evaluate("el => parseFloat(getComputedStyle(el).borderRadius) >= 12"), menu.evaluate(
+                    "el => [el.className, [...el.querySelectorAll(':scope > *, :scope > .v-card > *')].map(x => x.className)]")
+                assert switch.evaluate("""el => {
+                    const r = el.getBoundingClientRect();
+                    for (let p = el.parentElement; p; p = p.parentElement) {
+                        if (!/(hidden|auto|scroll|clip)/.test(getComputedStyle(p).overflowX)) continue;
+                        const b = p.getBoundingClientRect();
+                        if (b.left > r.left + 1 || b.right < r.right - 1) return false;
+                    }
+                    return true;
+                }"""), ("clipped switch halo", width)
+                page.keyboard.press("Escape")
             else:
                 page.keyboard.press("Escape")
         dialog.get_by_role("button", name="Close", exact=True).last.click()
         if path == "rules":
             cards = page.locator(".record-grid .v-card").all()
             assert len(cards) >= 2
+            assert all(card.evaluate("el => getComputedStyle(el).backgroundImage !== 'none'") for card in cards)
             boxes = [card.bounding_box() for card in cards]
             for i, a in enumerate(boxes):
                 for b in boxes[i + 1:]:
@@ -108,6 +125,9 @@ def check(browser, width, height):
     page.locator(".limit-indicator--lit").first.wait_for()
     assert page.locator(".limit-indicator--lit").count() == 1
     page.locator(".client-actions").first.wait_for()
+    assert page.locator(".client-name").first.evaluate("el => getComputedStyle(el).whiteSpace === 'nowrap'")
+    assert page.locator(".clients-table .v-table__wrapper").evaluate(
+        "el => el.scrollWidth <= el.clientWidth + 1"), ("client table overflows", width)
     actions = page.locator(".client-actions").first.locator(":scope > .v-icon").all()
     assert len(actions) == 4
     assert max(el.bounding_box()["y"] for el in actions) - min(el.bounding_box()["y"] for el in actions) < 2

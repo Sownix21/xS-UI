@@ -253,6 +253,7 @@
             />
             <button
               class="client-name"
+              :title="item.name"
               @click="showModal(item.id)"
             >
               {{ item.name }}

@@ -168,7 +168,29 @@
 .record-grid.v-row { display: grid; grid-template-columns: repeat(auto-fill,minmax(min(100%, 16rem),1fr)); gap: 14px; margin: 12px 0; }
 .record-grid.v-row > * { width: auto; max-width: none; padding: 0; }
 .record-grid > .v-card-subtitle { grid-column: 1 / -1; }
-.record-grid .v-card { border-block-start: 1px solid var(--edge); }
+.page-content :is(.resource-grid,.record-grid) > * > .v-card {
+  height: 100%;
+  padding: 4px 8px;
+  background: linear-gradient(145deg, rgba(var(--v-theme-primary), .075), rgba(var(--v-theme-on-surface), .035)) !important;
+  border: 1px solid rgba(var(--v-theme-on-surface), .11);
+  border-radius: 18px;
+}
+.v-menu > .v-overlay__content:has(> .v-card > .v-list) {
+  border-radius: 16px;
+  border: 1px solid var(--edge);
+  box-shadow: var(--glass-shadow);
+  overflow: hidden;
+}
+.v-menu > .v-overlay__content > .v-card:has(> .v-list) {
+  border-radius: inherit !important;
+  background: rgb(var(--v-theme-surface));
+}
+.v-menu > .v-overlay__content > .v-card > .v-list {
+  border: 0;
+  border-radius: inherit !important;
+  box-shadow: none !important;
+}
+.v-menu .v-list-item__content:has(.v-switch) { overflow: visible; }
 .v-field, .v-btn, .v-menu .v-list-item { transition: background-color .18s ease, box-shadow .18s ease, transform .18s ease; }
 .v-field--focused { box-shadow: 0 0 0 3px rgba(var(--v-theme-primary), .14); }
 .v-menu .v-list-item { border-radius: 12px; margin-inline: 4px; }
@@ -199,16 +221,22 @@
   padding-block-start: 4px;
 }
 .client-identity, .client-actions { display: inline-flex; align-items: center; }
-.client-identity { gap: 8px; max-width: 100%; }
+.client-identity { gap: 5px; max-width: 100%; }
 .client-name {
   appearance: none; background: transparent; border: 0; padding: 4px 0; border-radius: 3px;
-  cursor: pointer; overflow-wrap: anywhere; text-underline-offset: .23em;
+  cursor: pointer; white-space: nowrap; text-underline-offset: .23em;
+  overflow: hidden; text-overflow: ellipsis; max-inline-size: min(26ch, 45vw);
 }
 .client-name:hover, .client-name:focus-visible { text-decoration: underline; }
 .limit-indicator { inline-size: 6px; block-size: 6px; border-radius: 50%; background: rgba(var(--v-theme-on-surface), .23); flex: none; }
 .limit-indicator--lit { background: rgb(var(--v-theme-error)); box-shadow: 0 0 0 3px rgba(var(--v-theme-error), .15); }
-.client-actions { gap: 2px; white-space: nowrap; }
-.client-actions > .v-icon { width: 32px; height: 34px; margin: 0 !important; border-radius: 10px; }
+.clients-table.v-table > .v-table__wrapper > table > :is(thead,tbody) > tr:not(.v-data-table__tr--mobile) > :is(td,th) {
+  padding-inline: clamp(4px, .45vw, 8px);
+}
+.clients-table td { overflow-wrap: anywhere; }
+.clients-table .v-chip { padding-inline: 6px; }
+.client-actions { gap: 1px; white-space: nowrap; }
+.client-actions > .v-icon { width: 26px; height: 32px; margin: 0 !important; border-radius: 8px; }
 .client-actions > .v-icon:hover { background: rgba(var(--v-theme-primary), .09); }
 .credential-fields { display: grid; gap: 14px; }
 :is(.v-dialog,.page-content) .bandwidth-controls.v-row {
