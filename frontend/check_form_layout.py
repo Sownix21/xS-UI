@@ -125,7 +125,8 @@ def check(browser, width, height):
     stats.locator("canvas").wait_for()
     stats.get_by_role("button", name="Live speed").click()
     stats.locator(".live-speed canvas").wait_for(timeout=12000)
-    assert "/s" in stats.locator(".stats-readouts").inner_text()
+    rates = stats.locator(".stats-readouts strong").all_text_contents()
+    assert rates == ["9.77 KB/s", "19.53 KB/s"], rates
     stats.get_by_role("button", name="Traffic usage").click()
     stats.locator("canvas").wait_for()
     page.goto(f"https://{HOST}/app/settings")
@@ -163,8 +164,9 @@ def check_protocols(browser):
         page.get_by_role("button", name=button, exact=True).first.click()
         dialog = page.get_by_role("dialog")
         is_rule = button in {"Add Rule", "Add Dns Rule"}
-        selector = (dialog.get_by_role("combobox", name="Action", exact=True).and_(dialog.locator("input")) if is_rule else
-                    dialog.locator(".v-select:visible").first)
+        selects = dialog.locator(".v-select:visible")
+        selector = (selects.filter(has=page.get_by_role("combobox", name="Action", exact=True))
+                    if is_rule else selects.first)
         selector.click()
         menu = page.locator(".v-menu .v-list:visible").first
         count = int(menu.get_by_role("option").first.get_attribute("aria-setsize"))
