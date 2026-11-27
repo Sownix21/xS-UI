@@ -268,7 +268,12 @@ jobs:
         run: |
           set -e
           . ./build-tags.sh
-          if [ "${{ matrix.naive }}" = "true" ]; then PROFILE=release; else PROFILE=test; fi
+          PROFILE=test
+          if [ "${{ matrix.naive }}" = "true" ]; then
+            PROFILE=release
+            # The pinned Cronet musl package links its static archive by exact filename.
+            export CGO_LDFLAGS_ALLOW='^-l:libcronet\.a$'
+          fi
           TAGS=$(tags_for "$PROFILE")
           LDFLAGS=$(ldflags_for "$PROFILE")
           mkdir xS-SUI
