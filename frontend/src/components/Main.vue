@@ -121,12 +121,18 @@
         {{ $t('main.stats.title') }} <v-icon icon="mdi-chart-box-outline" />
       </v-btn>
     </div>
-    <div class="metric-grid">
+    <div
+      v-for="section in metricSections"
+      :key="section[0]"
+      class="metric-grid"
+      :class="{ 'monitor-cluster': section === monitorTiles }"
+    >
       <v-card
-        v-for="i in reloadItems"
+        v-for="i in section"
         :key="i"
         class="metric-card"
-        :class="{ 'metric-wide': i.startsWith('h-'), 'metric-info': i.startsWith('i-') }"
+        :data-metric="i"
+        :class="{ 'metric-wide': i.startsWith('h'), 'metric-info': i.startsWith('i-') }"
       >
         <v-card-title class="metric-heading">
           <v-icon
@@ -540,6 +546,27 @@ const reloadItems = computed({
     Data().reloadItems = v
     localStorage.setItem("reloadItems", v.join(','))
   }
+})
+
+const monitorTiles = ['h-net', 'i-sbd', 'i-sys', 'h-cpu', 'h-mem']
+const ioTiles = ['hp-net', 'h-dio']
+const metricSections = computed(() => {
+  const selected = reloadItems.value
+  const groups = [monitorTiles, ioTiles].filter(group => group.every(tile => selected.includes(tile)))
+  const sections: string[][] = []
+  let singles: string[] = []
+  for (const tile of selected) {
+    const group = groups.find(group => group.includes(tile))
+    if (!group) {
+      singles.push(tile)
+    } else if (!sections.includes(group)) {
+      if (singles.length) sections.push(singles)
+      sections.push(group)
+      singles = []
+    }
+  }
+  if (singles.length) sections.push(singles)
+  return sections
 })
 
 const reloadData = async () => {

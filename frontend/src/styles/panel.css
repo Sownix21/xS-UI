@@ -292,7 +292,23 @@
 .page-content :is(.resource-grid,.record-grid) .v-card-actions { min-height:38px; gap:2px; }
 .page-content :is(.resource-grid,.record-grid) .v-card-actions .v-btn--icon { width:34px; height:34px; }
 .resource-card .resource-type { margin-bottom:3px; }
-.dashboard .metric-info { align-self: start; padding-bottom: 4px; }
+.metric-grid + .metric-grid { margin-block-start: 14px; }
+.dashboard .metric-info { align-self: start; min-height: 218px; padding-bottom: 12px; }
+@media (min-width: 1101px) {
+  .monitor-cluster {
+    grid-template-areas: "bandwidth bandwidth core system"
+                         "bandwidth bandwidth ram ram"
+                         "cpu cpu ram ram";
+    grid-template-rows: auto 24px auto;
+  }
+  .monitor-cluster [data-metric="h-net"] { grid-area: bandwidth; }
+  .monitor-cluster [data-metric="i-sbd"] { grid-area: core; align-self: stretch; }
+  .monitor-cluster [data-metric="i-sys"] { grid-area: system; align-self: stretch; }
+  .monitor-cluster [data-metric="h-cpu"] { grid-area: cpu; }
+  .monitor-cluster [data-metric="h-mem"] { grid-area: ram; display: flex; flex-direction: column; }
+  .monitor-cluster [data-metric="h-mem"] .v-card-text { display: flex; flex-direction: column; }
+  .monitor-cluster [data-metric="h-mem"] .chart-frame { flex: 1 0 190px; }
+}
 @media (max-width: 640px) {
   .dashboard .metric-info { grid-column: 1 / -1; }
 }

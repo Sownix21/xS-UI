@@ -3,6 +3,7 @@ package service
 import (
 	"bytes"
 	"crypto/rand"
+	"encoding/base64"
 	"encoding/json"
 	"strings"
 	"time"
@@ -18,6 +19,21 @@ import (
 )
 
 type ClientService struct{}
+
+// Sample 32-character alphanumeric tokens uniformly, requiring all three character classes.
+func newSubscriptionToken() string {
+	var entropy [24]byte
+	for {
+		rand.Read(entropy[:])
+		token := base64.RawStdEncoding.EncodeToString(entropy[:])
+		if !strings.ContainsAny(token, "+/") &&
+			strings.ContainsAny(token, "abcdefghijklmnopqrstuvwxyz") &&
+			strings.ContainsAny(token, "ABCDEFGHIJKLMNOPQRSTUVWXYZ") &&
+			strings.ContainsAny(token, "0123456789") {
+			return token
+		}
+	}
+}
 
 // Older API clients omit these fields on a full edit. Only an explicit zero
 // clears an existing limit.
@@ -124,7 +140,7 @@ func (s *ClientService) Save(tx *gorm.DB, act string, data json.RawMessage, host
 			}
 			client.NextReset = initialReset(client.ResetMonthDay, client.NextReset)
 			client.PortalKey = rand.Text()
-			client.SubscriptionToken = rand.Text()
+			client.SubscriptionToken = newSubscriptionToken()
 			client.LegacyLinkDisabled = true
 			client.CreatedAt = time.Now().Unix()
 			err = json.Unmarshal(client.Inbounds, &inboundIds)
@@ -165,7 +181,7 @@ func (s *ClientService) Save(tx *gorm.DB, act string, data json.RawMessage, host
 			}
 			client.NextReset = initialReset(client.ResetMonthDay, client.NextReset)
 			client.PortalKey = rand.Text()
-			client.SubscriptionToken = rand.Text()
+			client.SubscriptionToken = newSubscriptionToken()
 			client.LegacyLinkDisabled = true
 			client.CreatedAt = now
 			var ids []uint
@@ -242,9 +258,9 @@ func (s *ClientService) Save(tx *gorm.DB, act string, data json.RawMessage, host
 		var result *gorm.DB
 		switch act {
 		case "migrateLink":
-			result = q.Where("subscription_token = ''").Update("subscription_token", rand.Text())
+			result = q.Where("subscription_token = ''").Update("subscription_token", newSubscriptionToken())
 		case "rotateLink":
-			result = q.Where("subscription_token <> ''").Updates(map[string]any{"subscription_token": rand.Text(), "legacy_link_disabled": true, "portal_key": rand.Text()})
+			result = q.Where("subscription_token <> ''").Updates(map[string]any{"subscription_token": newSubscriptionToken(), "legacy_link_disabled": true, "portal_key": rand.Text()})
 		case "disableLegacy":
 			result = q.Where("subscription_token <> '' AND legacy_link_disabled = false").Update("legacy_link_disabled", true)
 		}

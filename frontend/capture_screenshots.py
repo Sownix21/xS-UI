@@ -97,6 +97,22 @@ def capture(browser, width, height, mobile=False):
     }""")
     page.screenshot(path=MEDIA / ("mobile.png" if mobile else "overview.png"))
     if not mobile:
+        # Exercise the full monitor layout as well as the default dashboard above.
+        page.evaluate("""localStorage.setItem('reloadItems', 'h-net,i-sbd,i-sys,h-cpu,h-mem,hp-net,h-dio')""")
+        page.reload()
+        page.locator(".monitor-cluster").wait_for()
+        page.evaluate("document.fonts.ready")
+        def box(tile):
+            return page.locator(f'[data-metric="{tile}"]').bounding_box()
+
+        core, system, ram = (box(tile) for tile in ("i-sbd", "i-sys", "h-mem"))
+        packets, disk = box("hp-net"), box("h-dio")
+        assert abs(core["height"] - system["height"]) < 1 and core["height"] >= 218
+        assert 0 < ram["y"] - (system["y"] + system["height"]) <= 16
+        assert ram["y"] < box("h-cpu")["y"]
+        assert abs(packets["y"] - disk["y"]) < 1 and abs(packets["width"] - disk["width"]) < 1
+        assert abs(packets["height"] - disk["height"]) < 1
+        assert abs(disk["x"] + disk["width"] - ram["x"] - ram["width"]) < 1
         page.get_by_role("link", name="Clients", exact=True).click()
         page.get_by_role("button", name="Laptop", exact=True).click()
         dialog = page.get_by_role("dialog")

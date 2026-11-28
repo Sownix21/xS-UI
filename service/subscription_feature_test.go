@@ -2,6 +2,7 @@ package service
 
 import (
 	"encoding/json"
+	"regexp"
 	"testing"
 	"time"
 
@@ -27,6 +28,11 @@ func TestSubscriptionLifecycle(t *testing.T) {
 	migrated := reload(t, db, legacy.Id)
 	if migrated.SubscriptionToken == "" || migrated.LegacyLinkDisabled {
 		t.Fatal("migration broke handover")
+	}
+	for _, pattern := range []string{"^[A-Za-z0-9]{32}$", "[a-z]", "[A-Z]", "[0-9]"} {
+		if !regexp.MustCompile(pattern).MatchString(migrated.SubscriptionToken) {
+			t.Fatalf("migrated token does not match %s", pattern)
+		}
 	}
 	save("disableLegacy", string(id))
 	save("rotateLink", string(id))
