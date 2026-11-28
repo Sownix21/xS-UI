@@ -1,12 +1,14 @@
 package sub
 
 import (
+	"encoding/json"
 	"net/http/httptest"
 	"strings"
 	"testing"
 
 	"github.com/Sownix21/xS-UI/database"
 	"github.com/Sownix21/xS-UI/database/model"
+	"github.com/Sownix21/xS-UI/service"
 )
 
 func TestSubscriberPageAccess(t *testing.T) {
@@ -31,6 +33,28 @@ func TestSubscriberPageAccess(t *testing.T) {
 	r := request("GET", "p/private-page")
 	if r.Code != 200 || !strings.Contains(r.Body.String(), "private-sub") || !strings.Contains(r.Header().Get("Cache-Control"), "no-store") || r.Header().Get("Referrer-Policy") != "no-referrer" {
 		t.Fatalf("invalid active page: %d", r.Code)
+	}
+	settings := service.SettingService{}
+	if err := settings.Save(db, json.RawMessage(`{"subDashboardTheme":"missing"}`)); err == nil {
+		t.Fatal("accepted an unknown subscriber dashboard")
+	}
+	for _, theme := range []string{"glass", "cyberpunk", "neon", "stealth", "vintage", "technological", "coastal"} {
+		data, _ := json.Marshal(map[string]string{"subDashboardTheme": theme})
+		err := settings.Save(db, data)
+		if err != nil {
+			t.Fatal(err)
+		}
+		resp := request("GET", "p/private-page")
+		html := resp.Body.String()
+		if resp.Code != 200 || !strings.Contains(html, "data-theme=\""+theme+"\"") || strings.Contains(html, "happ://add/") || strings.Contains(html, "sing-box://import-remote-profile") {
+			t.Fatalf("invalid %s theme response: %d", theme, resp.Code)
+		}
+	}
+	for _, key := range []string{"singbox", "happ"} {
+		qr := request("GET", "p/private-page?qr="+key)
+		if qr.Code != 200 || qr.Header().Get("Content-Type") != "image/png" {
+			t.Fatalf("invalid %s QR", key)
+		}
 	}
 	if r = request("GET", "p/private-page?qr=0"); r.Code != 200 || !strings.HasPrefix(r.Body.String(), "\x89PNG") {
 		t.Fatal("missing QR")

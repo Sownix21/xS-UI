@@ -1,6 +1,9 @@
 export default {
   telegram: {
-    "title": "Telegram",
+    title: "Bot và trang thuê bao",
+    presets: "Giao diện trang thuê bao",
+    applyPreset: "Áp dụng",
+    presetSaved: "Đã lưu giao diện",
     "enable": "Bật bot Telegram",
     "admin": "ID Telegram của quản trị viên",
     "token": "Token BotFather",

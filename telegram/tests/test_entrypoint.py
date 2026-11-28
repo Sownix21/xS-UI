@@ -315,7 +315,7 @@ edit_callbacks = [row[0].callback_data for row in edit_optional_field_keyboard("
 assert edit_callbacks == ["edit_group_keep", "edit_group_empty", "edit_cancel"]
 assert [row[0].callback_data for row in lifecycle_keyboard("create").inline_keyboard] == [
     "create_lifecycle_regular", "create_lifecycle_delayed_expiry", "create_lifecycle_reset_now",
-    "create_lifecycle_reset_first", "create_cancel",
+    "create_lifecycle_monthly", "create_lifecycle_reset_first", "create_cancel",
 ]
 
 # Stateful editors must share one conversation. Otherwise an abandoned settings

@@ -11,12 +11,15 @@ from telegram import InlineKeyboardButton, InlineKeyboardMarkup
 
 from .backup import stream_response_to_file, validate_sqlite_database
 
-READ = frozenset("load inbounds outbounds endpoints services tls clients config users settings stats status onlines sessions logs changes keypairs getdb checkOutbound".split())
-WRITE = frozenset("save restartApp restartSb maintenance resetTraffic linkConvert subConvert importdb closeSessions getCertPing".split())
+READ = frozenset("load inbounds outbounds endpoints services tls clients config users settings stats status onlines sessions logs changes listenerTrial keypairs getdb checkOutbound".split())
+WRITE = frozenset("save confirmListener restartApp restartSb maintenance resetTraffic linkConvert subConvert importdb closeSessions getCertPing".split())
 HELP = (
     "/panel ACTION {JSON parameters}\n"
     'Example: /panel sessions {"resource":"user","tag":"laptop"}\n'
     'Example: /panel maintenance {"enable":true}\n'
+    'Subscription links: /panel clients {"id":"7","subscription":"1"}\n'
+    'New token: /panel save {"object":"clients","action":"rotateLink","data":7}\n'
+    'Dashboard: /panel save {"object":"settings","action":"set","data":{"subDashboardTheme":"neon"}}\n'
     "To restore a panel database, reply to its SQLite attachment with /panel importdb.\n\n"
     "Read: " + ", ".join(sorted(READ)) + "\n\nActions: " + ", ".join(sorted(WRITE))
 )

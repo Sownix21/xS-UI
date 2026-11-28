@@ -638,8 +638,13 @@ def test_latest_panel_client_edit_and_renewal_contract(bot):
         "createdAt": 123,
         "onlineAt": 456,
     }
+    assert bot.lifecycle_fields("monthly", 31) == {
+        "delayStart": False, "autoReset": True, "resetMonthDay": 31, "resetDays": 0, "nextReset": 0}
+    with pytest.raises(ValueError):
+        bot.lifecycle_fields("monthly", 32)
+    original["resetMonthDay"] = 31
     edited = bot.build_client_data_edit(7, "alice", 2000, 2000000, "", "", [9], original_client=original)
-    for field in ("up", "down", "totalUp", "totalDown", "createdAt", "onlineAt", "config"):
+    for field in ("up", "down", "totalUp", "totalDown", "createdAt", "onlineAt", "config", "resetMonthDay"):
         assert edited[field] == original[field]
     renewed = bot.build_client_renewal_data(original, 7, 2000000)
     assert renewed["up"] == renewed["down"] == 0

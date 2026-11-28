@@ -1,6 +1,9 @@
 export default {
   telegram: {
-    "title": "Telegram",
+    title: "机器人与订阅面板",
+    presets: "订阅面板主题",
+    applyPreset: "应用主题",
+    presetSaved: "主题已保存",
     "enable": "启用 Telegram 机器人",
     "admin": "管理员 Telegram ID",
     "token": "BotFather 令牌",

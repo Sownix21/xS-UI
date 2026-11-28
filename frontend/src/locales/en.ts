@@ -1,6 +1,9 @@
 export default {
   telegram: {
-    "title": "Telegram",
+    title: "Bot & Sub Dashboard",
+    presets: "Subscriber dashboard presets",
+    applyPreset: "Apply preset",
+    presetSaved: "Dashboard preset saved",
     "enable": "Enable Telegram bot",
     "admin": "Administrator Telegram ID",
     "token": "BotFather token",

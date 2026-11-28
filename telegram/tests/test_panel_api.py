@@ -1,9 +1,20 @@
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
+import re
+from pathlib import Path
+
 import pytest
 
-from xsui_bot.panel_api import PanelAPI, parse_command
+from xsui_bot.panel_api import READ, WRITE, PanelAPI, parse_command
+
+
+def test_actions_match_panel_router():
+    source = (Path(__file__).resolve().parents[2] / "api/apiV2Handler.go").read_text(encoding="utf-8")
+    for method, actions in (("getHandler", READ), ("postHandler", WRITE)):
+        handler = source.split(f"func (a *APIv2Handler) {method}(", 1)[1].split("\n}", 1)[0]
+        cases = re.findall(r"^\s*case ([^:]+):", handler, re.MULTILINE)
+        assert {name for case in cases for name in re.findall(r'"(\w+)"', case)} == actions
 
 
 def test_form_encoding_and_allowlist():

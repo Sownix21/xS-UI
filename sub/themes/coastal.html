@@ -1,0 +1,17 @@
+{{define "skin"}}
+<style>
+  :root { color-scheme: light; background: #edf4f1; color: #193e46; --pane: #f7fcf9db; --muted: #476775; --edge: #92b8b5; --mint: #136e78; --tint: #b6dcd9; }
+  body { background: radial-gradient(ellipse at 4% 0%, #a8dad5, transparent 58%), linear-gradient(135deg, #f9f1da, #ddece9); }
+  .account { border-radius: 32px 8px 32px 8px; }
+  .account h1 { font-family: Georgia, serif; font-weight: 500; }
+  .stats { padding: 1rem; background: #d9ece773; border-radius: 16px; }
+</style>
+{{end}}
+
+{{define "account"}}
+<section class="panel account" data-theme="coastal">
+  {{template "identity"}}
+  {{template "quota"}}
+  {{template "readouts"}}
+</section>
+{{end}}

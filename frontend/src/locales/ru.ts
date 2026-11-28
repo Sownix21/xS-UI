@@ -1,6 +1,9 @@
 export default {
   telegram: {
-    "title": "Telegram",
+    title: "Бот и кабинет подписчика",
+    presets: "Темы кабинета подписчика",
+    applyPreset: "Применить тему",
+    presetSaved: "Тема сохранена",
     "enable": "Включить Telegram-бота",
     "admin": "Telegram ID администратора",
     "token": "Токен BotFather",

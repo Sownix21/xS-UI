@@ -1,7 +1,8 @@
 """Exercise the compiled panel forms at narrow, short and desktop viewport sizes."""
 import argparse
+import json
 from time import monotonic_ns
-from urllib.parse import urlsplit
+from urllib.parse import parse_qs, urlsplit
 
 from playwright.sync_api import sync_playwright
 
@@ -30,7 +31,7 @@ def respond(route):
         else:
             data = dict(stats={"0": [1024, 2048]}, startTime=1700000000, bucketSpan=60, numBuckets=4)
     if path == "api/settings":
-        data = dict(webPort="2095", subPort="2096", webPath="/app/", subPath="/sub/",
+        data = dict(subDashboardTheme="glass", webPort="2095", subPort="2096", webPath="/app/", subPath="/sub/",
                     sessionMaxAge="0", trafficAge="30", statsBucketSeconds="60",
                     subUpdates="12", subJsonExt="", subClashExt="")
     if path == "api/telegram":
@@ -163,11 +164,26 @@ def check(browser, width, height):
         stop.click()
     stop.click()
     page.get_by_role("button", name="Start Core").wait_for()
-    for name in ["Interface", "Subscription", "JSON Subscription", "Clash Subscription", "Telegram"]:
+    for name in ["Interface", "Subscription", "JSON Subscription", "Clash Subscription", "Bot & Sub Dashboard"]:
         page.get_by_role("tab", name=name, exact=True).click()
         panel = page.locator(".v-window-item--active")
         panel.locator(".v-field:visible, .v-switch:visible, .v-btn:visible").first.wait_for()
-        check_fields(panel)
+        # Measure the settled panel after the incoming Vuetify slide completes.
+        panel.evaluate("""async el => {
+          await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+          await Promise.allSettled(el.getAnimations().map(animation => animation.finished));
+        }""")
+        try:
+            check_fields(panel)
+        except AssertionError as exc:
+            raise AssertionError((name, width, str(exc))) from exc
+        if name == "Bot & Sub Dashboard":
+            assert panel.get_by_role("radio", name="Glass", exact=True).is_checked()
+            panel.get_by_role("radio", name="Neon", exact=True).check()
+            with page.expect_request("**/api/save") as sent:
+                panel.get_by_role("button", name="Apply preset").click()
+            payload = parse_qs(sent.value.post_data)
+            assert json.loads(payload["data"][0]) == {"subDashboardTheme":"neon"}
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), (name, width)
     page.goto(f"https://{HOST}/app/")
     for name in ("Backup & Restore", "Usage & Counts"):

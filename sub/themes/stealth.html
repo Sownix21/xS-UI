@@ -1,0 +1,18 @@
+{{define "skin"}}
+<style>
+  :root { color-scheme: dark; background: #111313; color: #edf1ee; --pane: #191c1c; --muted: #afb6b3; --edge: #414847; --mint: #ccd7cc; --tint: #353c39; }
+  body { background: none; }
+  .panel { border-radius: 8px; box-shadow: none; }
+  .account h1 { font-weight: 480; font-size: clamp(2rem, 5vw, 3.6rem); }
+  .stats { border-top: 1px solid var(--edge); padding-top: 1rem; }
+  progress { height: 3px; }
+</style>
+{{end}}
+
+{{define "account"}}
+<section class="panel account" data-theme="stealth">
+  {{template "identity"}}
+  {{template "quota"}}
+  {{template "readouts"}}
+</section>
+{{end}}

@@ -202,6 +202,12 @@
   .page-content .v-card-text { padding-inline: 4px; }
 }
 
+.dashboard-presets { padding-block: 12px 24px; border-block-end: 1px solid var(--edge); margin-block-end: 12px; }
+.preset-options { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,9.5rem),1fr)); gap: 10px; margin-block: 12px 16px; }
+.preset-choice { position: relative; display: flex; align-items: center; gap: 8px; padding: 10px; border: 1px solid var(--edge); border-radius: 14px; cursor: pointer; }
+.preset-choice input { accent-color: rgb(var(--v-theme-primary)); }
+.preset-choice:has(:checked) { border-color: rgb(var(--v-theme-primary)); background: rgba(var(--v-theme-primary),.07); }
+.preset-swatch { width: 22px; height: 22px; border-radius: 7px; flex: none; }
 .telegram-settings { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,18rem),1fr)); align-items: start; gap: 20px; padding-block: 12px; }
 .telegram-settings > .v-switch, .telegram-actions { grid-column: 1 / -1; }
 .telegram-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; }

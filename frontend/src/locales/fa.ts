@@ -1,6 +1,9 @@
 export default {
   telegram: {
-    "title": "تلگرام",
+    title: "ربات و داشبورد اشتراک",
+    presets: "قالب‌های داشبورد مشترک",
+    applyPreset: "اعمال قالب",
+    presetSaved: "قالب داشبورد ذخیره شد",
     "enable": "فعال‌سازی ربات تلگرام",
     "admin": "شناسه عددی مدیر تلگرام",
     "token": "توکن BotFather",

@@ -400,6 +400,43 @@
           <SubClashExtVue :settings="settings" />
         </v-window-item>
         <v-window-item value="telegram">
+          <section
+            class="dashboard-presets"
+            aria-labelledby="preset-title"
+          >
+            <h3 id="preset-title">
+              {{ $t('telegram.presets') }}
+            </h3>
+            <div class="preset-options">
+              <label
+                v-for="preset in dashboardPresets"
+                :key="preset.id"
+                class="preset-choice"
+              >
+                <input
+                  v-model="settings.subDashboardTheme"
+                  type="radio"
+                  name="dashboard-theme"
+                  :value="preset.id"
+                >
+                <span
+                  class="preset-swatch"
+                  :style="{ background: preset.swatch }"
+                  aria-hidden="true"
+                />
+                <span>{{ preset.name }}</span>
+              </label>
+            </div>
+            <v-btn
+              color="primary"
+              variant="tonal"
+              :loading="loading"
+              :disabled="loading || !originalListener || settings.subDashboardTheme === oldSettings.subDashboardTheme"
+              @click="savePreset"
+            >
+              {{ $t('telegram.applyPreset') }}
+            </v-btn>
+          </section>
           <TelegramSettings v-if="tab === 'telegram'" />
         </v-window-item>
       </v-window>
@@ -447,6 +484,7 @@ const settings = ref({
 	subRemarkPrefix: "true",
 	subURI: "",
 	subCustomHeaders: "",
+  subDashboardTheme: "glass",
   subJsonExt: "",
   subClashExt: "",
   subClashNoDefGrp: "false",
@@ -494,6 +532,30 @@ const save = async () => {
         message: i18n.global.t('actions.set') + " " + i18n.global.t('pages.settings')
       })
       setData(msg.obj.settings)
+    }
+  } finally { loading.value = false }
+}
+
+const dashboardPresets = [
+  { id: 'glass', name: 'Glass', swatch: 'linear-gradient(135deg,#174537,#83c9a3)' },
+  { id: 'cyberpunk', name: 'Cyberpunk', swatch: 'linear-gradient(130deg,#ffe35b 32%,#221c32 33% 71%,#eb84bd 72%)' },
+  { id: 'neon', name: 'Neon', swatch: 'linear-gradient(140deg,#84faeb,#592e79,#db90ff)' },
+  { id: 'stealth', name: 'Stealth', swatch: 'linear-gradient(140deg,#141717,#56615b)' },
+  { id: 'vintage', name: 'Vintage', swatch: 'linear-gradient(145deg,#fff1ce,#ae805b)' },
+  { id: 'technological', name: 'Technological', swatch: 'repeating-linear-gradient(90deg,#153446 0 8px,#70d5ff 9px 10px)' },
+  { id: 'coastal', name: 'Coastal', swatch: 'linear-gradient(135deg,#f9f1da,#7bbab6)' },
+]
+
+async function savePreset() {
+  const theme = settings.value.subDashboardTheme
+  loading.value = true
+  try {
+    const result = await HttpUtils.post('api/save', {
+      object: 'settings', action: 'set', data: JSON.stringify({ subDashboardTheme: theme }),
+    })
+    if (result.success) {
+      oldSettings.value.subDashboardTheme = theme
+      push.success({ message: i18n.global.t('telegram.presetSaved') })
     }
   } finally { loading.value = false }
 }

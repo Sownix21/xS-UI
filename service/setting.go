@@ -94,6 +94,7 @@ var defaultValueMap = map[string]string{
 	"subShowInfo":        "false",
 	"subRemarkPrefix":    "true",
 	"subURI":             "",
+	"subDashboardTheme":  "glass",
 	"subJsonExt":         "",
 	"subClashExt":        "",
 	"subCustomHeaders":   "",
@@ -493,6 +494,12 @@ func (s *SettingService) Save(tx *gorm.DB, data json.RawMessage) error {
 		obj = normalizeSettingValue(obj)
 
 		switch key {
+		case "subDashboardTheme":
+			switch obj {
+			case "glass", "cyberpunk", "neon", "stealth", "vintage", "technological", "coastal":
+			default:
+				return common.NewError("unknown subscriber dashboard theme")
+			}
 		case "webDomain", "subDomain":
 			if obj != "" {
 				if ip := net.ParseIP(strings.TrimSuffix(strings.TrimPrefix(obj, "["), "]")); ip != nil {
@@ -627,6 +634,10 @@ func (s *SettingService) Save(tx *gorm.DB, data json.RawMessage) error {
 		}
 	}
 	return stageListenerChanges(tx, before)
+}
+
+func (s *SettingService) GetSubDashboardTheme() (string, error) {
+	return s.getString("subDashboardTheme")
 }
 
 func (s *SettingService) GetSubJsonExt() (string, error) {

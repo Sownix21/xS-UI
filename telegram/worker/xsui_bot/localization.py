@@ -18,6 +18,10 @@ SUPPORTED_LANGUAGES = {
 
 TRANSLATIONS: dict[str, dict[str, str]] = {
     "en": {
+        "active_ip_limit": "Active IP limit",
+        "connection_limit": "Connection limit",
+        "next_traffic_reset": "Next traffic reset",
+        "monthly_billing_day": "Monthly billing day",
         "settings_choose_category": "Choose a category. Payment and renewal configuration is kept separate from administrative tools.",
         "payments_and_renewal": "💳 Payments & Renewal", "administration": "🛠 Administration",
         "choose_language": "🌐 Choose your preferred language:",
@@ -64,6 +68,10 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "lifecycle_policy_reset_first": "Standard expiry + current-usage reset every {days} days; first cycle starts after VPN traffic",
     },
     "fa": {
+        "active_ip_limit": "سقف IP هم‌زمان",
+        "connection_limit": "سقف اتصال",
+        "next_traffic_reset": "بازنشانی بعدی ترافیک",
+        "monthly_billing_day": "روز بازنشانی ماهانه",
         "choose_language": "🌐 زبان دلخواه خود را انتخاب کنید:", "language_saved": "✅ زبان ذخیره شد.",
         "welcome": "🤖 به ربات SUI خوش آمدید\n\nیک گزینه را انتخاب کنید:",
         "my_subscription": "📊 اشتراک من", "my_subscriptions": "📊 اشتراک‌های من",
@@ -98,6 +106,10 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "lifecycle_policy_reset_first": "انقضای عادی + بازنشانی مصرف جاری هر {days} روز؛ چرخه اول پس از مصرف VPN",
     },
     "ru": {
+        "active_ip_limit": "Лимит IP",
+        "connection_limit": "Лимит соединений",
+        "next_traffic_reset": "Следующий сброс трафика",
+        "monthly_billing_day": "День ежемесячного сброса",
         "choose_language": "🌐 Выберите предпочитаемый язык:", "language_saved": "✅ Язык сохранён.",
         "welcome": "🤖 Добро пожаловать в xS-UI Bot\n\nВыберите действие:",
         "my_subscription": "📊 Моя подписка", "my_subscriptions": "📊 Мои подписки",
@@ -132,6 +144,10 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "lifecycle_policy_reset_first": "Обычный срок + сброс текущего трафика каждые {days} дн.; первый цикл после VPN-трафика",
     },
     "zh": {
+        "active_ip_limit": "同时在线 IP 上限",
+        "connection_limit": "连接上限",
+        "next_traffic_reset": "下次流量重置",
+        "monthly_billing_day": "每月重置日",
         "choose_language": "🌐 请选择您的首选语言：", "language_saved": "✅ 语言已保存。",
         "welcome": "🤖 欢迎使用 xS-UI Bot\n\n请选择操作：", "my_subscription": "📊 我的订阅", "my_subscriptions": "📊 我的订阅",
         "all_users": "👥 所有用户", "online_users": "🌐 在线用户", "server_status": "💻 服务器状态", "bot_stats": "📊 机器人统计",

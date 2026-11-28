@@ -805,6 +805,7 @@ def build_client_data_new(
     auto_reset: bool = False,
     reset_days: int = 0,
     next_reset: int = 0,
+    month_day: int = 0,
 ) -> dict:
     return {
         "enable": enable,
@@ -823,6 +824,7 @@ def build_client_data_new(
         "autoReset": auto_reset,
         "resetDays": reset_days if reset_days > 0 else 0,
         "nextReset": next_reset if next_reset > 0 else 0,
+        "resetMonthDay": month_day,
         "totalUp": 0,
         "totalDown": 0,
         "createdAt": 0,
@@ -845,6 +847,7 @@ def build_client_data_edit(
     auto_reset: Optional[bool] = None,
     reset_days: Optional[int] = None,
     next_reset: Optional[int] = None,
+    month_day: Optional[int] = None,
 ) -> dict:
     edited = {
         "id": client_id,
@@ -879,6 +882,7 @@ def build_client_data_edit(
             ("delayStart", False),
             ("autoReset", False),
             ("resetDays", 0),
+            ("resetMonthDay", 0),
             ("nextReset", 0),
             ("totalUp", 0),
             ("totalDown", 0),
@@ -910,6 +914,8 @@ def build_client_data_edit(
         edited["autoReset"] = auto_reset
     if reset_days is not None:
         edited["resetDays"] = max(0, reset_days)
+    if month_day is not None:
+        edited["resetMonthDay"] = month_day
     if next_reset is not None:
         edited["nextReset"] = max(0, next_reset)
     if edited["delayStart"] and not edited["autoReset"]:
@@ -1312,6 +1318,14 @@ def format_client(client: dict, is_admin: bool = False, user_id: int | None = No
     else:
         expiry_text = localized_remaining_time(expiry, uid)
     lines.append(f"{tr(uid, 'expiry')}: {expiry_text}")
+    for field, label in (("ipLimit", "active_ip_limit"), ("connectionLimit", "connection_limit")):
+        if client.get(field):
+            lines.append(f"{tr(uid, label)}: {client[field]}")
+    if client.get("autoReset"):
+        if client.get("resetMonthDay"):
+            lines.append(f"{tr(uid, 'monthly_billing_day')}: {client['resetMonthDay']}")
+        if next_reset := format_client_timestamp(client.get("nextReset")):
+            lines.append(f"{tr(uid, 'next_traffic_reset')}: {next_reset}")
 
     if is_admin:
         description = preserve_dynamic_text(client["desc"]) if client.get("desc") else "N/A"
@@ -2704,6 +2718,7 @@ def lifecycle_keyboard(prefix: str, include_keep: bool = False, user_id: int | N
         [InlineKeyboardButton(tr(uid, "lifecycle_standard"), callback_data=f'{prefix}_lifecycle_regular')],
         [InlineKeyboardButton(tr(uid, "lifecycle_delayed"), callback_data=f'{prefix}_lifecycle_delayed_expiry')],
         [InlineKeyboardButton(tr(uid, "lifecycle_reset_now"), callback_data=f'{prefix}_lifecycle_reset_now')],
+        [InlineKeyboardButton(tr(uid, "monthly_billing_day"), callback_data=f'{prefix}_lifecycle_monthly')],
         [InlineKeyboardButton(tr(uid, "lifecycle_reset_first"), callback_data=f'{prefix}_lifecycle_reset_first')],
         [InlineKeyboardButton("❌ Abort", callback_data=f'{prefix}_cancel')],
     ])
@@ -2714,6 +2729,10 @@ def lifecycle_fields(policy: str, days: int, now_timestamp: int | None = None) -
     """Return xS-UI lifecycle fields matching ClientService.ResetClients semantics."""
     if policy == 'regular':
         return {"delayStart": False, "autoReset": False, "resetDays": 0, "nextReset": 0}
+    if policy == 'monthly':
+        if not 1 <= days <= 31:
+            raise ValueError("billing day must be between 1 and 31")
+        return {"delayStart": False, "autoReset": True, "resetMonthDay": days, "resetDays": 0, "nextReset": 0}
     if not 1 <= days <= 3650:
         raise ValueError("lifecycle days must be between 1 and 3650")
     if policy == 'delayed_expiry':
@@ -2771,13 +2790,14 @@ async def create_user_lifecycle(update: Update, context: ContextTypes.DEFAULT_TY
         context.user_data.update(
             new_client_delay_start=fields['delayStart'], new_client_auto_reset=fields['autoReset'],
             new_client_reset_days=fields['resetDays'], new_client_next_reset=fields['nextReset'],
+            new_client_month_day=fields.get('resetMonthDay', 0),
         )
         return await finish_create_user(query, context)
-    if policy not in {'delayed_expiry', 'reset_now', 'reset_first'}:
+    if policy not in {'delayed_expiry', 'reset_now', 'reset_first', 'monthly'}:
         return CREATE_USER_LIFECYCLE
     context.user_data['new_client_policy'] = policy
     prompt_key = "lifecycle_delayed_prompt" if policy == 'delayed_expiry' else "lifecycle_reset_prompt"
-    prompt = tr(query.from_user.id, prompt_key)
+    prompt = (tr(query.from_user.id, "monthly_billing_day") + " (1–31)") if policy == "monthly" else tr(query.from_user.id, prompt_key)
     await query.edit_message_text(f"⚙️ {prompt}\n\nAbort: /cancel")
     return CREATE_USER_RESET_DAYS
 
@@ -2787,16 +2807,18 @@ async def create_user_reset_days(update: Update, context: ContextTypes.DEFAULT_T
         days = int(update.message.text.strip())
     except ValueError:
         days = 0
-    if days <= 0 or days > 3650:
-        await update.message.reply_text("❌ Enter a whole number from 1 to 3650:")
-        return CREATE_USER_RESET_DAYS
     policy = context.user_data['new_client_policy']
+    maximum = 31 if policy == 'monthly' else 3650
+    if not 1 <= days <= maximum:
+        await update.message.reply_text(f"❌ Enter a whole number from 1 to {maximum}:")
+        return CREATE_USER_RESET_DAYS
     fields = lifecycle_fields(policy, days)
     if policy == 'delayed_expiry':
         context.user_data['new_client_expiry'] = 0
     context.user_data.update(
         new_client_delay_start=fields['delayStart'], new_client_auto_reset=fields['autoReset'],
         new_client_reset_days=fields['resetDays'], new_client_next_reset=fields['nextReset'],
+        new_client_month_day=fields.get('resetMonthDay', 0),
     )
     return await finish_create_user(update.message, context)
 
@@ -2821,7 +2843,7 @@ async def finish_create_user(message, context: ContextTypes.DEFAULT_TYPE):
     )
     empty_text = tr(ADMIN_TELEGRAM_ID, "empty_value")
     selected_names = [get_inbound_display_name(i) for i in inbounds]
-    policy_text = lifecycle_policy_text(delay_start, auto_reset, reset_days, ADMIN_TELEGRAM_ID)
+    policy_text = lifecycle_policy_text(delay_start, auto_reset, reset_days, ADMIN_TELEGRAM_ID, context.user_data.get("new_client_month_day", 0))
     progress_text = (
         "⏳ Creating User...\n\n"
         f"👤 Username: {name}\n"
@@ -2852,6 +2874,7 @@ async def finish_create_user(message, context: ContextTypes.DEFAULT_TYPE):
         auto_reset=auto_reset,
         reset_days=reset_days,
         next_reset=next_reset,
+        month_day=context.user_data.get("new_client_month_day", 0),
     )
     result = await create_or_edit_client("new", client_data)
     if result and result.get('success'):
@@ -3000,6 +3023,7 @@ async def edit_user_get_id(update: Update, context: ContextTypes.DEFAULT_TYPE):
     context.user_data['edited_client_auto_reset'] = bool(client.get('autoReset', False))
     context.user_data['edited_client_reset_days'] = int(client.get('resetDays', 0) or 0)
     context.user_data['edited_client_next_reset'] = int(client.get('nextReset', 0) or 0)
+    context.user_data['edited_client_month_day'] = int(client.get('resetMonthDay', 0) or 0)
 
     current_name = context.user_data['edited_client_name']
     await update.message.reply_text(
@@ -3331,6 +3355,7 @@ async def edit_user_remark(update: Update, context: ContextTypes.DEFAULT_TYPE):
         context.user_data['edited_client_auto_reset'],
         context.user_data['edited_client_reset_days'],
         update.effective_user.id,
+        context.user_data.get('edited_client_month_day', 0),
     )
     text = (
         "⚙️ Choose the expiry/reset policy.\n\n"
@@ -3349,8 +3374,10 @@ async def edit_user_remark(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
 
 def lifecycle_policy_text(
-    delay_start: bool, auto_reset: bool, reset_days: int, user_id: int = ADMIN_TELEGRAM_ID
+    delay_start: bool, auto_reset: bool, reset_days: int, user_id: int = ADMIN_TELEGRAM_ID, month_day: int = 0
 ) -> str:
+    if auto_reset and month_day:
+        return f"{tr(user_id, 'monthly_billing_day')}: {month_day}"
     if delay_start and not auto_reset:
         return tr(user_id, "lifecycle_policy_delayed", days=reset_days)
     if auto_reset:
@@ -3389,9 +3416,10 @@ async def edit_user_lifecycle(update: Update, context: ContextTypes.DEFAULT_TYPE
         context.user_data.update(
             edited_client_delay_start=fields['delayStart'], edited_client_auto_reset=fields['autoReset'],
             edited_client_reset_days=fields['resetDays'], edited_client_next_reset=fields['nextReset'],
+            edited_client_month_day=fields.get('resetMonthDay', 0),
         )
         return await prompt_edit_enable(query, context)
-    if policy not in {'delayed_expiry', 'reset_now', 'reset_first'}:
+    if policy not in {'delayed_expiry', 'reset_now', 'reset_first', 'monthly'}:
         return EDIT_USER_LIFECYCLE
     original = context.user_data['original_client_data']
     if policy in {'delayed_expiry', 'reset_first'} and original.get('up', 0) + original.get('down', 0) > 0:
@@ -3402,7 +3430,7 @@ async def edit_user_lifecycle(update: Update, context: ContextTypes.DEFAULT_TYPE
         return EDIT_USER_LIFECYCLE
     context.user_data['edited_client_policy'] = policy
     prompt_key = "lifecycle_delayed_prompt" if policy == 'delayed_expiry' else "lifecycle_reset_prompt"
-    prompt = tr(query.from_user.id, prompt_key)
+    prompt = (tr(query.from_user.id, "monthly_billing_day") + " (1–31)") if policy == "monthly" else tr(query.from_user.id, prompt_key)
     await query.edit_message_text(f"⚙️ {prompt}\n\nAbort: /cancel")
     return EDIT_USER_RESET_DAYS
 
@@ -3412,10 +3440,11 @@ async def edit_user_reset_days(update: Update, context: ContextTypes.DEFAULT_TYP
         days = int(update.message.text.strip())
     except ValueError:
         days = 0
-    if days <= 0 or days > 3650:
-        await update.message.reply_text("❌ Enter a whole number from 1 to 3650:")
-        return EDIT_USER_RESET_DAYS
     policy = context.user_data['edited_client_policy']
+    maximum = 31 if policy == 'monthly' else 3650
+    if not 1 <= days <= maximum:
+        await update.message.reply_text(f"❌ Enter a whole number from 1 to {maximum}:")
+        return EDIT_USER_RESET_DAYS
     fields = lifecycle_fields(policy, days)
     original = context.user_data['original_client_data']
     if policy == 'reset_now' and original.get('autoReset') and not original.get('delayStart') and original.get('nextReset', 0) > 0:
@@ -3427,6 +3456,7 @@ async def edit_user_reset_days(update: Update, context: ContextTypes.DEFAULT_TYP
     context.user_data.update(
         edited_client_delay_start=fields['delayStart'], edited_client_auto_reset=fields['autoReset'],
         edited_client_reset_days=fields['resetDays'], edited_client_next_reset=fields['nextReset'],
+        edited_client_month_day=fields.get('resetMonthDay', 0),
     )
     return await prompt_edit_enable(update.message, context)
 
@@ -3489,7 +3519,7 @@ async def edit_user_regen(update: Update, context: ContextTypes.DEFAULT_TYPE):
     empty_text = tr(query.from_user.id, "empty_value")
     selected_names = [get_inbound_display_name(i) for i in inbounds]
     enable_text = "✅ Enable" if enable else "❌ Disable"
-    policy_text = lifecycle_policy_text(delay_start, auto_reset, reset_days, query.from_user.id)
+    policy_text = lifecycle_policy_text(delay_start, auto_reset, reset_days, query.from_user.id, context.user_data.get("edited_client_month_day", 0))
 
     await query.edit_message_text(
         "⏳ Implementing Changes...\n\n"
@@ -3523,6 +3553,7 @@ async def edit_user_regen(update: Update, context: ContextTypes.DEFAULT_TYPE):
         auto_reset=auto_reset,
         reset_days=reset_days,
         next_reset=next_reset,
+        month_day=context.user_data.get("edited_client_month_day"),
     )
 
     result = await create_or_edit_client("edit", edited_data_for_api)
@@ -4145,7 +4176,6 @@ async def button_callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
             if clients is None:
                 await query.edit_message_text("❌ Invalid response from server")
                 return
-            client_to_tg = build_client_to_tg_index()
             if not clients:
                 await query.edit_message_text("❌ User Not Found")
                 return
@@ -4164,6 +4194,11 @@ async def button_callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
                 f"{tr(user_id, 'use_links')}"
             )
             keyboard = [[InlineKeyboardButton(tr(user_id, "back"), callback_data=f'select_sub_{client_id}')]]
+            if portal := clients[0].get("portalURL"):
+                keyboard.insert(0, [
+                    InlineKeyboardButton("sing-box · QR", url=f"{portal}?qr=singbox"),
+                    InlineKeyboardButton("Happ · QR", url=f"{portal}?qr=happ"),
+                ])
             await query.edit_message_text(msg, reply_markup=InlineKeyboardMarkup(keyboard), parse_mode='HTML')
 
         elif data.startswith('select_sub_'):

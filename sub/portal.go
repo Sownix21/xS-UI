@@ -2,9 +2,10 @@ package sub
 
 import (
 	"crypto/rand"
-	_ "embed"
+	"embed"
 	"html/template"
 	"net/url"
+	"path"
 	"strconv"
 	"strings"
 	"time"
@@ -17,7 +18,29 @@ import (
 
 //go:embed portal.html
 var portalHTML string
-var portalView = template.Must(template.New("subscriber").Parse(portalHTML))
+
+//go:embed themes/*.html
+var themeFiles embed.FS
+
+var portalViews = func() map[string]*template.Template {
+	base := template.Must(template.New("subscriber").Parse(portalHTML))
+	views := make(map[string]*template.Template)
+	files, err := themeFiles.ReadDir("themes")
+	if err != nil {
+		panic(err)
+	}
+	for _, file := range files {
+		view := template.Must(base.Clone())
+		views[strings.TrimSuffix(file.Name(), ".html")] = template.Must(view.ParseFS(themeFiles, path.Join("themes", file.Name())))
+	}
+	return views
+}()
+
+// Scan-only positions follow the three copyable subscription formats in the portal.
+const (
+	singBoxQRIndex = 3
+	happQRIndex    = 4
+)
 
 func (s *SubHandler) portal(c *gin.Context) {
 	c.Header("Cache-Control", "private, no-store")
@@ -44,7 +67,13 @@ func (s *SubHandler) portal(c *gin.Context) {
 	var appLinks, configs []string
 	if active {
 		address := client.SubscriptionAddress(base)
-		appLinks = []string{address, address + "?format=json", address + "?format=clash", "sing-box://import-remote-profile?url=" + url.QueryEscape(address+"?format=json") + "#" + url.PathEscape(client.Name)}
+		appLinks = []string{
+			address,
+			address + "?format=json",
+			address + "?format=clash",
+			"sing-box://import-remote-profile?url=" + url.QueryEscape(address+"?format=json") + "#" + url.PathEscape(client.Name),
+			"happ://add/" + address + "?format=happ",
+		}
 		links, err := dropDisabledLinks(client.Links)
 		if err != nil {
 			c.Status(500)
@@ -54,6 +83,12 @@ func (s *SubHandler) portal(c *gin.Context) {
 	}
 	if raw, ok := c.GetQuery("qr"); ok {
 		i, err := strconv.Atoi(raw)
+		switch raw {
+		case "singbox":
+			i, err = singBoxQRIndex, nil
+		case "happ":
+			i, err = happQRIndex, nil
+		}
 		all := append(appLinks, configs...)
 		if err != nil || i < 0 || i >= len(all) {
 			c.Status(404)
@@ -68,8 +103,21 @@ func (s *SubHandler) portal(c *gin.Context) {
 		return
 	}
 	c.Header("Content-Type", "text/html; charset=utf-8")
-	if err := portalView.Execute(c.Writer, gin.H{"Nonce": nonce, "Data": gin.H{"name": client.Name, "apps": appLinks, "links": configs,
-		"stats": gin.H{"upload": client.Up, "download": client.Down, "total": client.Volume, "expire": client.Expiry}, "active": active}}); err != nil {
+	theme, err := s.SettingService.GetSubDashboardTheme()
+	if err != nil {
+		c.Status(500)
+		return
+	}
+	view := portalViews[theme]
+	if view == nil {
+		view = portalViews["glass"]
+	}
+	// Deep links stay in the image response. Only copyable links enter the page.
+	if active {
+		appLinks[singBoxQRIndex], appLinks[happQRIndex] = "", ""
+	}
+	if err := view.Execute(c.Writer, gin.H{"Nonce": nonce, "Data": gin.H{"name": client.Name, "apps": appLinks, "links": configs,
+		"stats": gin.H{"upload": client.Up, "download": client.Down, "total": client.Volume, "expire": client.Expiry, "ipLimit": client.IPLimit, "connectionLimit": client.ConnectionLimit, "nextReset": client.NextReset}, "active": active}}); err != nil {
 		_ = c.Error(err)
 	}
 }

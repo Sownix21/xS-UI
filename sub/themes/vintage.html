@@ -1,0 +1,19 @@
+{{define "skin"}}
+<style>
+  :root { color-scheme: light; background: #f0e7d3; color: #3f3329; --pane: #fff8e9; --muted: #705c4c; --edge: #ac987f; --mint: #855436; --tint: #dccbb2; font-family: Georgia, serif; }
+  body { background: repeating-linear-gradient(0deg, transparent 0 3px, #69533808 4px); }
+  .panel { border-radius: 3px; }
+  .account { border-block: 4px double var(--mint); }
+  .account h1 { font-style: italic; font-weight: 500; }
+  .account .stats { border-top: 1px solid var(--edge); padding-top: 1rem; }
+  button { border-radius: 4px; }
+</style>
+{{end}}
+
+{{define "account"}}
+<section class="panel account" data-theme="vintage">
+  {{template "identity"}}
+  {{template "readouts"}}
+  {{template "quota"}}
+</section>
+{{end}}

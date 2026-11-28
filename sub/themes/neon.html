@@ -1,0 +1,17 @@
+{{define "skin"}}
+<style>
+  :root { color-scheme: dark; background: #101025; color: #f4edff; --pane: #201b39e8; --muted: #d4bddf; --edge: #77588e; --mint: #84faeb; --tint: #5c3577; }
+  body { background: radial-gradient(ellipse at 10% 10%, #60327188, transparent 60%), radial-gradient(ellipse at 90% 30%, #185a5966, transparent 55%); }
+  .account { text-align: center; box-shadow: 0 0 32px #ce7bff22, inset 0 1px #a3f6eb; }
+  .account h1 { text-shadow: 0 0 .5em #e897fa66; }
+  .stats { padding-top: .8rem; }
+</style>
+{{end}}
+
+{{define "account"}}
+<section class="panel account" data-theme="neon">
+  {{template "identity"}}
+  {{template "readouts"}}
+  {{template "quota"}}
+</section>
+{{end}}

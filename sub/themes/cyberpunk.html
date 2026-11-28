@@ -1,0 +1,17 @@
+{{define "skin"}}
+<style>
+  :root { color-scheme: dark; background: #171324; color: #fff4c2; --pane: #221c32; --muted: #e0bedd; --edge: #78566e; --mint: #ffe35b; --tint: #514054; font-family: ui-monospace, monospace; }
+  body { background: repeating-linear-gradient(128deg, transparent 0 28px, #f7d84b08 29px 30px); }
+  .panel { border-radius: 4px 24px 4px 4px; border-inline-start: 4px solid var(--mint); }
+  .account { border-top: 5px solid #eb84bd; }
+  .account header { padding: 0; }
+</style>
+{{end}}
+
+{{define "account"}}
+<section class="panel account" data-theme="cyberpunk">
+  <header>{{template "identity"}}</header>
+  {{template "quota"}}
+  {{template "readouts"}}
+</section>
+{{end}}
