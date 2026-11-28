@@ -158,6 +158,9 @@ func (s *UpdateService) upgradeTo(tag string) error {
 	if err != nil {
 		return common.NewError("unable to fetch checksums: ", err)
 	}
+	if err := verifyReleaseManifest(stage, tag, sums); err != nil {
+		return err
+	}
 	expected := checksumFor(sums, archiveName)
 	if expected == "" {
 		return common.NewError("no checksum published for ", archiveName)
@@ -195,6 +198,43 @@ func (s *UpdateService) upgradeTo(tag string) error {
 	}
 
 	return scheduleRestart(exe)
+}
+
+// Only these exact historical manifests predate release signing.
+var historicalManifests = map[string]string{
+	"v1.2.5": "325eddeceef7acd117b876e9f68279c687dd01fda80943e9896ff79eea9afc11",
+	"v1.0.0": "6281a032bf95783d76d81fd7f9c830ed4ae8bb8927a8f8420b786ab7d6043341",
+	"v1.1.0": "483323f89db0e1b9885dab7a8b1dfa531376c66d94f0d34d6f306e8349e8ed9e",
+	"v1.2.0": "436e69bcf570990cb45eee33859c7bffeced7902334b6b91663588f26cf47239",
+}
+
+func verifyReleaseManifest(stage, tag, sums string) error {
+	digest := sha256.Sum256([]byte(sums))
+	if historicalManifests[tag] == hex.EncodeToString(digest[:]) {
+		return nil
+	}
+	bundle, err := downloadText(releaseDownloadURL + tag + "/SHA256SUMS.sigstore.json")
+	if err != nil {
+		return common.NewError("unable to fetch release signature: ", err)
+	}
+	manifest := filepath.Join(stage, "SHA256SUMS")
+	if err = os.WriteFile(manifest, []byte(sums), 0600); err != nil {
+		return err
+	}
+	if err = os.WriteFile(manifest+".sigstore.json", []byte(bundle), 0600); err != nil {
+		return err
+	}
+	verifier, err := exec.LookPath("cosign")
+	if err != nil {
+		return common.NewError("release verification requires Cosign 3; install cosign or update with the xS-UI installer")
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
+	defer cancel()
+	identity := "https://github.com/Sownix21/xS-UI/.github/workflows/release.yml@refs/tags/" + tag
+	if err := exec.CommandContext(ctx, verifier, "verify-blob", "--bundle", manifest+".sigstore.json", "--certificate-identity", identity, "--certificate-oidc-issuer", "https://token.actions.githubusercontent.com", manifest).Run(); err != nil {
+		return common.NewError("release signature verification failed: ", err)
+	}
+	return nil
 }
 
 func downloadText(url string) (string, error) {

@@ -14,6 +14,7 @@ import { tls } from '@/types/tls'
 // with nobody online answers with {} rather than three empty lists. Every
 // reader guards accordingly.
 export interface Onlines {
+  activeIPs?: Record<string, number>
   ipRejections?: Record<string, number>
   inbound?: string[]
   outbound?: string[]
@@ -128,8 +129,8 @@ const Data = defineStore('Data', {
       }
       return <Inbound[]>[]
     },
-    async loadClients(id: number): Promise<Client> {
-      const options = id > 0 ? {id: id} : {}
+    async loadClients(id: number, subscription = false): Promise<Client> {
+      const options = id > 0 ? {id, subscription: subscription ? 1 : undefined} : {}
       const msg = await HttpUtils.get<{ clients: Client[] }>('api/clients', options)
       if(msg.success) {
         return <Client>msg.obj.clients[0]??{}

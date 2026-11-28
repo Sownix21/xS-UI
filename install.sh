@@ -387,6 +387,41 @@ EOF
     chmod +x /etc/init.d/xS-SUI
 }
 
+set_installed_admin() {
+    local user="$1" binary=/usr/local/xS-SUI/xS-SUI
+    if "$binary" admin -h 2>&1 | grep -F -- '-password-stdin' >/dev/null; then
+        "$binary" admin -username "$user" -password-stdin
+        return
+    fi
+    # Pre-signing releases understand bcrypt but only accept cleartext through argv.
+    # Initialise their own schema, then replace the first admin in one transaction.
+    "$binary" admin -show </dev/null >/dev/null || return 1
+    local db="$db_folder/xS-SUI.db"
+    [[ -f "$db" ]] || db="$db_folder/s-ui.db"
+    [[ -f "$db" ]] || return 1
+    python3 -c '
+import os, sqlite3, sys
+password = sys.stdin.buffer.readline().rstrip(b"\n")
+if not 0 < len(password) <= 72:
+    sys.exit("Administrator password must be between 1 and 72 bytes.")
+try:
+    import bcrypt
+    digest = bcrypt.hashpw(password, bcrypt.gensalt()).decode()
+except ImportError:
+    try:
+        import crypt
+        digest = crypt.crypt(password.decode(), crypt.mksalt(crypt.METHOD_BLOWFISH))
+    except (ImportError, AttributeError):
+        sys.exit("Install python3-bcrypt to configure an administrator on this older release.")
+if not digest or not digest.startswith(("$2a$", "$2b$", "$2y$")):
+    sys.exit("Could not hash administrator password.")
+with sqlite3.connect(sys.argv[1]) as db:
+    result = db.execute("UPDATE users SET username=?,password=? WHERE id=(SELECT min(id) FROM users)", (sys.argv[2], digest))
+    if result.rowcount != 1:
+        sys.exit("Administrator account not initialised.")
+' "$db" "$user"
+}
+
 config_after_install() {
     local db_folder="${XSUI_DB_FOLDER-${SUI_DB_FOLDER:-}}"
     db_folder="${db_folder:-/usr/local/xS-SUI/db}"
@@ -438,7 +473,7 @@ config_after_install() {
 
             # Set credentials
             echo -e "${yellow}$(t initializing)${plain}"
-            if ! /usr/local/xS-SUI/xS-SUI admin -username "${config_account}" -password "${config_password}"; then
+            if ! printf '%s\n' "${config_password}" | set_installed_admin "${config_account}"; then
                 echo -e "${red}$(t creds_failed)${plain}"
                 exit 1
             fi
@@ -457,7 +492,7 @@ config_after_install() {
             echo -e "${green}password:${passwordTemp}${plain}"
             echo -e "###############################################"
             echo -e "${red}$(t forgot_info)${plain}"
-            if ! /usr/local/xS-SUI/xS-SUI admin -username "${usernameTemp}" -password "${passwordTemp}"; then
+            if ! printf '%s\n' "${passwordTemp}" | set_installed_admin "${usernameTemp}"; then
                 echo -e "${red}$(t creds_failed)${plain}"
                 exit 1
             fi
@@ -525,6 +560,35 @@ verify_checksum() {
     echo -e "${green}$(t checksum_ok)${plain}"
 }
 
+verify_release_manifest() {
+    local tag="$1" sums="$2" base="$3" digest expected="" cpu verifier
+    digest=$(sha256sum "$sums") || return 1
+    case "$tag" in
+        v1.2.5) expected=325eddeceef7acd117b876e9f68279c687dd01fda80943e9896ff79eea9afc11 ;;
+        v1.0.0) expected=6281a032bf95783d76d81fd7f9c830ed4ae8bb8927a8f8420b786ab7d6043341 ;;
+        v1.1.0) expected=483323f89db0e1b9885dab7a8b1dfa531376c66d94f0d34d6f306e8349e8ed9e ;;
+        v1.2.0) expected=436e69bcf570990cb45eee33859c7bffeced7902334b6b91663588f26cf47239 ;;
+    esac
+    [[ "${digest%% *}" == "$expected" ]] && return 0
+    fetch "$base/SHA256SUMS.sigstore.json" "$sums.sigstore.json" || return 1
+    verifier=$(command -v cosign) || {
+        case "$(arch)" in
+            amd64) cpu=amd64; expected=318a99ade4156a0c4113aa983b46c0a0830fa7896a096c63121ee47b610a94c6 ;;
+            arm64) cpu=arm64; expected=bbb2ebc765f483cf9fac42da8763dddc2b55b350ee12ea0c44a520a6d6d52334 ;;
+            armv7) cpu=arm; expected=f64110015b4dc491a116f7887c12f0c09f8f91e64b9ec0820e3b423549dc64c4 ;;
+            s390x) cpu=s390x; expected=0abe5b5410743ecfa84695b8f48c0e6b40717d0b377a993cd6d7a9d729a4b131 ;;
+            *) echo "Install Cosign 3 for this architecture and run the installer again." >&2; return 1 ;;
+        esac
+        fetch "https://github.com/sigstore/cosign/releases/download/v3.1.6/cosign-linux-$cpu" "$workdir/cosign" || return 1
+        printf '%s  %s\n' "$expected" "$workdir/cosign" | sha256sum -c - || return 1
+        install -m 0755 "$workdir/cosign" /usr/local/bin/cosign || return 1
+        verifier=/usr/local/bin/cosign
+    }
+    "$verifier" verify-blob --bundle "$sums.sigstore.json" \
+        --certificate-identity "https://github.com/Sownix21/xS-UI/.github/workflows/release.yml@refs/tags/$tag" \
+        --certificate-oidc-issuer "https://token.actions.githubusercontent.com" "$sums"
+}
+
 install_xS-SUI() {
     # A private directory, not /tmp itself. The old path was predictable, so on
     # a shared host another user could pre-create the archive or the extracted
@@ -564,7 +628,15 @@ install_xS-SUI() {
         echo -e "${red}$(t sums_fetch_fail)${plain}"
         exit 1
     fi
+    verify_release_manifest "$last_version" "$sums" "$base" || { echo "Release signature verification failed." >&2; exit 1; }
     verify_checksum "$archive" "$sums" || exit 1
+
+    if [[ "$console_only" == true ]]; then
+        tar -xzf "$archive" -C "$workdir" xS-SUI/xS-SUI.sh || return 1
+        bash -n xS-SUI/xS-SUI.sh || return 1
+        install -m 0755 xS-SUI/xS-SUI.sh /usr/bin/xS-SUI
+        return $?
+    fi
 
     if [[ -e /usr/local/xS-SUI/ ]]; then
         if [[ "${init_system}" == "systemd" ]]; then
@@ -620,5 +692,11 @@ install_xS-SUI() {
 }
 
 echo -e "${green}$(t executing)${plain}"
-install_base
+console_only=false
+if [[ "$1" == "--console-only" ]]; then
+    console_only=true
+    shift
+else
+    install_base
+fi
 install_xS-SUI "$@"

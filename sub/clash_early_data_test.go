@@ -10,7 +10,7 @@ import (
 func TestClashWsKeepsMaxEarlyData(t *testing.T) {
 	openClashTestSettings(t)
 	var outbound map[string]interface{}
-	err := json.Unmarshal([]byte(`{"type": "vless", "tag": "ws", "server": "192.0.2.1", "server_port": 443, "uuid": "00000000-0000-4000-8000-000000000001", "tls": {"enabled": true, "server_name": "ws.example"}, "transport": {"type": "ws", "path": "/socket", "max_early_data": 2048, "early_data_header_name": "Sec-WebSocket-Protocol"}}`), &outbound)
+	err := json.Unmarshal([]byte(`{"type": "vless", "tag": "ws", "server": "192.0.2.1", "server_port": 443, "uuid": "00000000-0000-4000-8000-000000000001", "tls": {"enabled": true, "server_name": "ws.example"}, "transport": {"type": "ws", "path": "/socket", "headers":{"User-Agent":"custom-agent","X-Edge":["first","second"]}, "max_early_data": 2048, "early_data_header_name": "Sec-WebSocket-Protocol"}}`), &outbound)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -29,6 +29,10 @@ func TestClashWsKeepsMaxEarlyData(t *testing.T) {
 		t.Fatalf("got %d proxies, want one", len(config.Proxies))
 	}
 	wsOpts, _ := config.Proxies[0]["ws-opts"].(map[string]interface{})
+	headers, _ := wsOpts["headers"].(map[string]interface{})
+	if headers["User-Agent"] != "custom-agent" || headers["X-Edge"] != "first, second" || headers["Host"] != "ws.example" {
+		t.Fatalf("exported headers: %v", headers)
+	}
 	if wsOpts["max-early-data"] != 2048 {
 		t.Errorf("max-early-data = %v, want 2048", wsOpts["max-early-data"])
 	}

@@ -121,19 +121,8 @@ echo ========================================
 echo Admin Configuration
 echo ========================================
 
-set /p admin_username="Enter admin username (default: admin): "
-if "%admin_username%"=="" set "admin_username=admin"
-
-set /p admin_password="Enter admin password: "
-if "%admin_password%"=="" (
-    echo Error: Password cannot be empty
-    pause
-    exit /b 1
-)
-
-REM Set admin credentials
-echo Setting admin credentials...
-xS-SUI.exe admin -username "%admin_username%" -password "%admin_password%"
+xS-SUI.exe admin -interactive
+if errorlevel 1 exit /b 1
 
 :start_service
 REM Start service

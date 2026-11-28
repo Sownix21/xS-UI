@@ -64,6 +64,17 @@ func (l *ClientLimits) RecentIPRejections() map[string]int64 {
 	return recent
 }
 
+// ActiveIPs reports aggregate counts without exposing source addresses.
+func (l *ClientLimits) ActiveIPs() map[string]int {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	counts := make(map[string]int, len(l.active))
+	for name, usage := range l.active {
+		counts[name] = len(usage.ips)
+	}
+	return counts
+}
+
 var errClientLimit = errors.New("client concurrency limit reached")
 
 func (l *ClientLimits) admit(user string, ip netip.Addr, onClose N.CloseHandlerFunc) (N.CloseHandlerFunc, bool) {

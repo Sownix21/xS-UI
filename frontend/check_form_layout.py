@@ -131,6 +131,12 @@ def check(browser, width, height):
     actions = page.locator(".client-actions").first.locator(":scope > .v-icon").all()
     assert len(actions) == 4
     assert max(el.bounding_box()["y"] for el in actions) - min(el.bounding_box()["y"] for el in actions) < 2
+    page.get_by_label("Filter", exact=True).click()
+    menu = page.locator(".client-filter")
+    check_fields(menu)
+    bounds = menu.bounding_box()
+    assert bounds["x"] >= 0 and bounds["x"] + bounds["width"] <= width + 1
+    page.keyboard.press("Escape")
     page.get_by_role("button", name="Laptop", exact=True).click()
     editor = page.get_by_role("dialog")
     editor.get_by_role("tab", name="Config").click()
@@ -163,6 +169,22 @@ def check(browser, width, height):
         panel.locator(".v-field:visible, .v-switch:visible, .v-btn:visible").first.wait_for()
         check_fields(panel)
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), (name, width)
+    page.goto(f"https://{HOST}/app/")
+    for name in ("Backup & Restore", "Usage & Counts"):
+        page.get_by_role("button", name=name, exact=True).click()
+        dialog = page.get_by_role("dialog")
+        if name.startswith("Backup"):
+            buttons = dialog.locator(".backup-actions").bounding_box()
+            divider = dialog.locator(".backup-controls .v-divider").bounding_box()
+            assert divider["y"] >= buttons["y"] + buttons["height"] + 8
+            options = dialog.locator(".backup-options .v-checkbox").all()
+            if width >= 500:
+                assert abs(options[0].bounding_box()["y"] - options[1].bounding_box()["y"]) <= 1
+        else:
+            title = dialog.locator(".v-card-title .v-col").first
+            assert title.evaluate("""el => {const r=document.createRange();r.selectNodeContents(el);
+                return r.getClientRects().length === 1}"""), ("wrapped usage title",width)
+        dialog.get_by_label("Close", exact=True).click()
     assert not errors, errors
     context.close()
     print(f"Forms passed at {width} x {height}", flush=True)

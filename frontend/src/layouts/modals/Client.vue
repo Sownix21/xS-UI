@@ -102,7 +102,7 @@
                   />
                 </div>
                 <div
-                  v-if="client.autoReset || client.delayStart"
+                  v-if="(client.autoReset || client.delayStart) && !(client.autoReset && client.resetMonthDay)"
                 >
                   <v-text-field
                     v-model.number="resetDays"
@@ -112,6 +112,21 @@
                     hide-details
                   />
                 </div>
+                <v-select
+                  v-if="client.autoReset"
+                  :model-value="!!client.resetMonthDay"
+                  :label="$t('client.resetCycle')"
+                  :items="[{title: $t('client.resetDays'), value: false}, {title: $t('client.calendarMonth'), value: true}]"
+                  hide-details
+                  @update:model-value="client.resetMonthDay = $event ? 1 : 0; client.nextReset = 0"
+                />
+                <v-select
+                  v-if="client.autoReset && client.resetMonthDay"
+                  v-model="client.resetMonthDay"
+                  :items="billingDays"
+                  hide-details
+                  :label="$t('client.billingDay')"
+                />
               </div>
               <div class="client-form-row">
                 <div>
@@ -338,16 +353,20 @@
                   {{ lnk.uri }}
                 </v-col>
               </v-row>
-              <v-row>
-                <v-col>
-                  <v-btn
-                    color="primary"
-                    @click="extLinks.push({ type: 'external', uri: ''})"
-                  >
-                    {{ $t('actions.add') }} {{ $t('client.external') }}
-                  </v-btn>
-                </v-col>
-              </v-row>
+              <div class="external-actions">
+                <v-btn
+                  color="primary"
+                  @click="extLinks.push({ type: 'external', uri: ''})"
+                >
+                  {{ $t('actions.add') }} {{ $t('client.external') }}
+                </v-btn>
+                <v-btn
+                  color="primary"
+                  @click="subLinks.push({ type: 'sub', uri: ''})"
+                >
+                  {{ $t('actions.add') }} {{ $t('client.sub') }}
+                </v-btn>
+              </div>
               <v-row
                 v-for="(lnk, index) in extLinks"
                 :key="index"
@@ -363,16 +382,7 @@
                   />
                 </v-col>
               </v-row>
-              <v-row>
-                <v-col>
-                  <v-btn
-                    color="primary"
-                    @click="subLinks.push({ type: 'sub', uri: ''})"
-                  >
-                    {{ $t('actions.add') }} {{ $t('client.sub') }}
-                  </v-btn>
-                </v-col>
-              </v-row>
+
               <v-row
                 v-for="(lnk, index) in subLinks"
                 :key="index"
@@ -443,6 +453,7 @@ export default {
   emits: ['close'],
   data() {
     return {
+      billingDays: Array.from({ length: 31 }, (_, index) => index + 1),
       client: createClient(),
       title: "add",
       loading: false,

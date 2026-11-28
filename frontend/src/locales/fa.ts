@@ -129,6 +129,7 @@ export default {
       sbConfig: "دریافت پیکربندی سینگ‌باکس",
     },
     stats: {
+      activeIPs: "IPهای فعال",
       title: "آمار و تعداد",
       totalUsage: "مجموع مصرف",
     },
@@ -155,7 +156,15 @@ export default {
     key: "نام",
     value: "مقدار",
   },
+  linkEffect: {
+    migrateLink: "پیوند فعلی تا زمانی که آن را غیرفعال کنید کار می‌کند.",
+    rotateLink: "پیوندهای قبلی اشتراک و داشبورد بلافاصله غیرفعال می‌شوند.",
+    disableLegacy: "فقط پیوند دارای توکن فعال می‌ماند.",
+  },
   actions: {
+    migrateLink: "مهاجرت پیوند اشتراک",
+    rotateLink: "تعویض توکن",
+    disableLegacy: "غیرفعال کردن پیوند قدیمی",
     action: "فرمان",
     add: "ایجاد",
     addbulk: "ایجاد انبوه",
@@ -227,6 +236,9 @@ export default {
     },
   },
   setting: {
+    listenerBeforeRestart: "پس از راه‌اندازی مجدد، در نشانی جدید به تنظیمات بروید و ظرف سه دقیقه آن را تأیید کنید.",
+    listenerDeadline: "تا ساعت {time} این نشانی را تأیید کنید وگرنه نشانی قبلی بازیابی می‌شود.",
+    keepAddress: "تأیید این نشانی",
     maintenance: "حالت تعمیر",
     maintenanceOnHint: "هسته متوقف است: تا وقتی دوباره اجرا نشود، کلاینت‌ها نمی‌توانند وصل شوند",
     maintenanceConfirm: "هسته متوقف شود؟ همه‌ی کلاینت‌ها قطع می‌شوند و تا اجرای دوباره نمی‌توانند وصل شوند.",
@@ -276,6 +288,11 @@ export default {
     clashUdp: "فعال‌سازی پیش‌فرض UDP",
   },
   client: {
+    subscriberPage: "داشبورد مشترک",
+    copyPage: "کپی پیوند داشبورد",
+    resetCycle: "دوره بازنشانی",
+    calendarMonth: "ماه تقویمی",
+    billingDay: "روز ماه (۱ تا ۳۱)",
     ipLimit: "سقف IP هم‌زمان",
     connectionLimit: "سقف اتصال هم‌زمان",
     limitHint: "۰ یعنی نامحدود",

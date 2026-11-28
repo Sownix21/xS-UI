@@ -3,6 +3,7 @@ package api
 import (
 	"crypto/subtle"
 	"encoding/json"
+	"github.com/Sownix21/xS-UI/service"
 	"sync"
 	"time"
 
@@ -48,6 +49,8 @@ func (a *APIv2Handler) postHandler(c *gin.Context) {
 	switch action {
 	case "save":
 		a.ApiService.Save(c, username)
+	case "confirmListener":
+		jsonMsg(c, "confirmListener", service.ConfirmListenerTrial(c.PostForm("id")))
 	case "restartApp":
 		a.ApiService.RestartApp(c)
 	case "restartSb":
@@ -85,6 +88,9 @@ func (a *APIv2Handler) getHandler(c *gin.Context) {
 		return
 	case "users":
 		a.ApiService.GetUsers(c)
+	case "listenerTrial":
+		trial, err := service.CurrentListenerTrial()
+		jsonObj(c, trial, err)
 	case "settings":
 		a.ApiService.GetSettings(c)
 	case "stats":

@@ -20,6 +20,7 @@ import (
 
 type APP struct {
 	service.SettingService
+	TrialDeadline  int64
 	activeSettings map[string]string
 	configService  *service.ConfigService
 	webServer      *web.Server
@@ -58,6 +59,28 @@ func (a *APP) Init() error {
 }
 
 func (a *APP) Start() error {
+	if _, err := service.RestoreListenerTrial(true); err != nil {
+		return err
+	}
+	err := a.startCandidate()
+	if err != nil && a.TrialDeadline != 0 {
+		a.Stop()
+		if _, restoreErr := service.RestoreListenerTrial(true); restoreErr != nil {
+			return restoreErr
+		}
+		a.webServer = web.NewServer()
+		a.subServer = sub.NewServer()
+		return a.startCandidate()
+	}
+	return err
+}
+
+func (a *APP) startCandidate() error {
+	deadline, err := service.ArmListenerTrial()
+	if err != nil {
+		return err
+	}
+	a.TrialDeadline = deadline
 	settings, err := a.GetAllSetting()
 	if err != nil {
 		return err
@@ -145,12 +168,23 @@ func (a *APP) RestartApp() error {
 	start := func() error {
 		a.webServer = web.NewServer()
 		a.subServer = sub.NewServer()
-		return a.Start()
+		return a.startCandidate()
 	}
 	if err := start(); err != nil {
 		a.Stop()
 		// A bind failure can only be detected after the previous listeners close.
 		// Restore the last working startup settings and leave client data intact.
+		if restored, restoreErr := service.RestoreListenerTrial(true); restoreErr != nil {
+			return restoreErr
+		} else if restored {
+			if recoveryErr := start(); recoveryErr == nil {
+				return fmt.Errorf("previous listener configuration restored: %w", err)
+			} else if previous == nil {
+				return fmt.Errorf("restart: %v; recovery: %w", err, recoveryErr)
+			}
+			// A subscription listener or another startup setting changed in the same save.
+			a.Stop()
+		}
 		if previous == nil {
 			return err
 		}

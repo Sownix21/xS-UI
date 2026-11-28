@@ -112,8 +112,7 @@ func nodeRemark(settings *service.SettingService, client *model.Client) string {
 
 func (j *JsonService) getData(subId string) (*model.Client, []*model.Inbound, error) {
 	db := database.GetDB()
-	client := &model.Client{}
-	err := db.Model(model.Client{}).Where("enable = true and name = ?", subId).First(client).Error
+	client, err := (&SubService{}).getClientBySubId(subId)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -338,6 +337,19 @@ func (j *JsonService) addOthers(jsonConfig *map[string]interface{}) error {
 	if err != nil {
 		return err
 	}
+	if nested, present := othersJson["route"]; present {
+		fields, ok := nested.(map[string]interface{})
+		if !ok {
+			return fmt.Errorf("subscription template route must be an object")
+		}
+		for key, value := range fields {
+			route[key] = value
+			switch key {
+			case "final", "rule_set", "rules", "default_domain_resolver", "default_http_client", "override_android_vpn":
+				othersJson[key] = value
+			}
+		}
+	}
 	if _, ok := othersJson["log"]; ok {
 		(*jsonConfig)["log"] = othersJson["log"]
 	}
@@ -357,7 +369,7 @@ func (j *JsonService) addOthers(jsonConfig *map[string]interface{}) error {
 	if settingRules, ok := othersJson["rules"].([]interface{}); ok {
 		route["rules"] = settingRules
 	}
-	if defaultDomainResolver, ok := othersJson["default_domain_resolver"].(string); ok && defaultDomainResolver != "" {
+	if defaultDomainResolver, ok := othersJson["default_domain_resolver"]; ok && defaultDomainResolver != nil && defaultDomainResolver != "" {
 		route["default_domain_resolver"] = defaultDomainResolver
 	} else if fallback := fallbackDomainResolver(othersJson); fallback != "" {
 		// With more than one DNS server and no resolver named for dial fields,
@@ -373,8 +385,7 @@ func (j *JsonService) addOthers(jsonConfig *map[string]interface{}) error {
 		route["final"] = final
 	}
 	(*jsonConfig)["route"] = route
-
-	return nil
+	return validateTemplateRuleSets(route, (*jsonConfig)["dns"])
 }
 
 // fallbackDomainResolver returns the DNS server dial fields should resolve

@@ -25,14 +25,6 @@
       autocomplete="new-password"
       dir="ltr"
     />
-    <v-text-field
-      v-model="webPanelUrl"
-      :label="$t('telegram.webPage')"
-      placeholder="https://"
-      type="url"
-      hide-details
-      dir="ltr"
-    />
     <div class="telegram-actions">
       <v-btn
         color="primary"

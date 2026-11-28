@@ -15,6 +15,7 @@ import (
 )
 
 type onlines struct {
+	ActiveIPs    map[string]int   `json:"activeIPs,omitempty"`
 	IPRejections map[string]int64 `json:"ipRejections,omitempty"`
 	Inbound      []string         `json:"inbound,omitempty"`
 	User         []string         `json:"user,omitempty"`
@@ -263,6 +264,7 @@ func (s *StatsService) GetOnlines() (onlines, error) {
 	// Copied: the caller must not hold slices the next cron tick replaces.
 	return onlines{
 		IPRejections: rejected,
+		ActiveIPs:    box.ActiveIPs(),
 		Inbound:      append([]string(nil), onlineResources.Inbound...),
 		User:         append([]string(nil), onlineResources.User...),
 		Outbound:     append([]string(nil), onlineResources.Outbound...),

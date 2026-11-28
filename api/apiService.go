@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"runtime"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/Sownix21/xS-UI/database"
@@ -170,6 +171,26 @@ func (a *ApiService) LoadPartialData(c *gin.Context, objs []string) error {
 			clients, err := a.ClientService.Get(id)
 			if err != nil {
 				return err
+			}
+			if id != "" && c.Query("subscription") == "1" {
+				c.Header("Cache-Control", "no-store")
+				base, err := a.SettingService.GetFinalSubURI(getHostname(c))
+				if err != nil {
+					return err
+				}
+				for i := range *clients {
+					client := &(*clients)[i]
+					client.PortalURL = strings.TrimRight(base, "/") + "/p/" + client.PortalKey
+					client.SubscriptionMode = "legacy"
+					if client.SubscriptionToken != "" {
+
+						client.SubscriptionMode = "transition"
+						if client.LegacyLinkDisabled {
+							client.SubscriptionMode = "token"
+						}
+					}
+					client.SubscriptionURL = client.SubscriptionAddress(base)
+				}
 			}
 			data[obj] = clients
 		case "config":

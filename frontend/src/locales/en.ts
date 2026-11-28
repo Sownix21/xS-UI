@@ -129,6 +129,7 @@ export default {
       sbConfig: "Download Sing-Box Config",
     },
     stats: {
+      activeIPs: "Active IPs",
       title: "Usage & Counts",
       totalUsage: "Total Usage",
     },
@@ -155,7 +156,15 @@ export default {
     key: "Key",
     value: "Value",
   },
+  linkEffect: {
+    migrateLink: "The current name-based link stays active until you disable it.",
+    rotateLink: "The previous subscription and dashboard links stop working immediately.",
+    disableLegacy: "Only the token link will continue to work.",
+  },
   actions: {
+    migrateLink: "Migrate subscription link",
+    rotateLink: "Rotate token",
+    disableLegacy: "Disable old link",
     action: "Action",
     add: "Add",
     addbulk: "Add Bulk",
@@ -229,6 +238,9 @@ export default {
   setting: {
     maintenance: "Maintenance",
     maintenanceOnHint: "The core is stopped: clients cannot connect until it is started again",
+    listenerBeforeRestart: "After restarting, open Settings at the new panel address and confirm it within three minutes.",
+    listenerDeadline: "Keep this listener configuration by {time}, or the panel will restore its previous address.",
+    keepAddress: "Keep this address",
     maintenanceConfirm: "Stop the core? Every client will be disconnected and cannot reconnect until you start it again.",
     maintenanceOn: "Core stopped",
     maintenanceOff: "Core started",
@@ -276,6 +288,11 @@ export default {
     clashUdp: "Enable UDP by default",
   },
   client: {
+    subscriberPage: "Subscriber dashboard",
+    copyPage: "Copy dashboard link",
+    resetCycle: "Reset cycle",
+    calendarMonth: "Calendar month",
+    billingDay: "Billing day (1–31)",
     ipLimit: "Active IP limit",
     connectionLimit: "Connection limit",
     limitHint: "0 means unlimited",

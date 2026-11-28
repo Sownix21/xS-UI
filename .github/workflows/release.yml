@@ -439,7 +439,11 @@ jobs:
     runs-on: ubuntu-26.04
     permissions:
       contents: write
+      id-token: write
     steps:
+      - uses: sigstore/cosign-installer@faadad0cce49287aee09b3a48701e75088a2c6ad # v4.0.0
+        with:
+          cosign-release: v3.1.6
       - name: Download build artifacts
         uses: actions/download-artifact@v8
         with:
@@ -453,7 +457,10 @@ jobs:
           set -e
           cd dist
           sha256sum * > SHA256SUMS
-          cat SHA256SUMS
+          cosign sign-blob --yes --bundle SHA256SUMS.sigstore.json SHA256SUMS
+          cosign verify-blob --bundle SHA256SUMS.sigstore.json \
+            --certificate-identity "https://github.com/${GITHUB_WORKFLOW_REF}" \
+            --certificate-oidc-issuer "https://token.actions.githubusercontent.com" SHA256SUMS
 
       - name: Upload to Release
         uses: svenstaro/upload-release-action@v2

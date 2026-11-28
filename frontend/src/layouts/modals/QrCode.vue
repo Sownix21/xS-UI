@@ -49,7 +49,47 @@
           v-model="tab"
           style="margin-top: 10px;"
         >
-          <v-window-item value="sub">
+          <v-window-item
+            v-if="client.subscriptionURL"
+            value="sub"
+          >
+            <div
+              v-if="client.subscriptionURL"
+              class="d-flex flex-wrap justify-center ga-2 pa-2"
+            >
+              <v-btn
+                v-if="client.portalURL"
+                :href="client.portalURL"
+                target="_blank"
+                rel="noreferrer"
+              >
+                {{ $t('client.subscriberPage') }}
+              </v-btn>
+              <v-btn
+                v-if="client.portalURL"
+                @click="copyToClipboard(client.portalURL)"
+              >
+                {{ $t('client.copyPage') }}
+              </v-btn>
+              <v-btn
+                v-if="client.subscriptionMode === 'legacy'"
+                @click="changeLink('migrateLink')"
+              >
+                {{ $t('actions.migrateLink') }}
+              </v-btn>
+              <v-btn
+                v-else
+                @click="changeLink('rotateLink')"
+              >
+                {{ $t('actions.rotateLink') }}
+              </v-btn>
+              <v-btn
+                v-if="client.subscriptionMode === 'transition'"
+                @click="changeLink('disableLegacy')"
+              >
+                {{ $t('actions.disableLegacy') }}
+              </v-btn>
+            </div>
             <v-row>
               <v-col style="text-align: center;">
                 <v-chip>{{ $t('setting.sub') }}</v-chip><br>
@@ -156,10 +196,10 @@ export default {
   },
   computed: {
     clientSub() {
-      return Data().subURI + this.client.name
+      return this.client.subscriptionURL ?? ""
     },
     singbox() {
-      const url = Data().subURI + this.client.name + "?format=json"
+      const url = this.clientSub + "?format=json"
       return "sing-box://import-remote-profile?url=" +  encodeURIComponent(url) + "#" + this.client.name
     },
     // Happ takes the subscription URL as it is, unencoded, after happ://add/.
@@ -184,9 +224,14 @@ export default {
     },
   },
   methods: {
+    async changeLink(action: string) {
+      if (this.loading || !window.confirm(this.$t('actions.' + action) + '? ' + this.$t('linkEffect.' + action))) return
+      this.loading = true
+      try { await Data().save('clients', action, this.id) } finally { await this.load() }
+    },
     async load() {
       this.loading = true
-      const newData = await Data().loadClients(this.$props.id)
+      const newData = await Data().loadClients(this.$props.id, true)
       this.client = newData
       this.loading = false
     },

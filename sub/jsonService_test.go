@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"testing"
 
+	"github.com/Sownix21/xS-UI/database"
 	"github.com/Sownix21/xS-UI/database/model"
 )
 
@@ -234,5 +235,43 @@ func TestGetOutboundsFallsBackToSniForWsHost(t *testing.T) {
 		if headers["Host"] != want {
 			t.Errorf("outbound %d Host = %v, want %s", i, headers["Host"], want)
 		}
+	}
+}
+
+func TestNestedTemplatePreservesResolverAndValidatesDNSRules(t *testing.T) {
+	antiProbingDB(t)
+	db := database.GetDB()
+	template := map[string]any{
+		"final": "legacy",
+		"dns": map[string]any{"servers": []any{map[string]any{"tag": "primary"}, map[string]any{"tag": "secondary"}},
+			"rules": []any{map[string]any{"type": "logical", "rules": []any{map[string]any{"rule_set": "known"}}}}},
+		"route": map[string]any{"final": "nested", "default_domain_resolver": map[string]any{"server": "secondary"},
+			"rule_set": []any{map[string]any{"type": "local", "tag": "known", "path": "known.srs"}}},
+	}
+	apply := func() (map[string]any, error) {
+		t.Helper()
+		value, err := json.Marshal(template)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err = db.Where(model.Setting{Key: "subJsonExt"}).Assign(model.Setting{Value: string(value)}).FirstOrCreate(&model.Setting{}).Error; err != nil {
+			t.Fatal(err)
+		}
+		config := map[string]any{}
+		err = (&JsonService{}).addOthers(&config)
+		return config, err
+	}
+	config, err := apply()
+	if err != nil {
+		t.Fatal(err)
+	}
+	route := config["route"].(map[string]any)
+	resolver, ok := route["default_domain_resolver"].(map[string]any)
+	if route["final"] != "nested" || !ok || resolver["server"] != "secondary" {
+		t.Fatalf("nested route lost: %v", route)
+	}
+	delete(template["route"].(map[string]any), "rule_set")
+	if _, err = apply(); err == nil {
+		t.Fatal("undefined nested DNS rule set accepted")
 	}
 }

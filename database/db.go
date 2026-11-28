@@ -1,6 +1,7 @@
 package database
 
 import (
+	"crypto/rand"
 	"encoding/json"
 	"log"
 	"os"
@@ -119,6 +120,22 @@ func InitDB(dbPath string) error {
 	}
 
 	err = db.AutoMigrate(schemaModels()...)
+	if err != nil {
+		return err
+	}
+	// Existing subscriptions keep their names, while dashboards always have private URLs.
+	err = db.Transaction(func(tx *gorm.DB) error {
+		var ids []uint
+		if err := tx.Model(&model.Client{}).Where("portal_key = ''").Pluck("id", &ids).Error; err != nil {
+			return err
+		}
+		for _, id := range ids {
+			if err := tx.Model(&model.Client{}).Where("id = ?", id).Update("portal_key", rand.Text()).Error; err != nil {
+				return err
+			}
+		}
+		return nil
+	})
 	if err != nil {
 		return err
 	}

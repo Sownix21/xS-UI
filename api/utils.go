@@ -1,8 +1,8 @@
 package api
 
 import (
-	"net"
 	"net/http"
+	"net/url"
 	"path"
 	"strings"
 
@@ -25,12 +25,9 @@ func getRemoteIp(c *gin.Context) string {
 }
 
 func getHostname(c *gin.Context) string {
-	host := c.Request.Host
+	host := (&url.URL{Host: c.Request.Host}).Hostname()
 	if strings.Contains(host, ":") {
-		host, _, _ = net.SplitHostPort(c.Request.Host)
-		if strings.Contains(host, ":") {
-			host = "[" + host + "]"
-		}
+		host = "[" + host + "]"
 	}
 	return host
 }

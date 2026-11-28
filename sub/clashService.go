@@ -329,15 +329,32 @@ func (s *ClashService) ConvertToClashMeta(outbounds *[]map[string]interface{}, b
 					wsOpts["path"] = path
 				}
 				wsHeaders := make(map[string]interface{})
-				// Only the Host header is carried into Clash
 				if headers, ok := transport["headers"].(map[string]interface{}); ok {
-					if v, ok := headers["Host"]; ok {
-						if arr, ok := v.([]interface{}); ok {
-							if len(arr) > 0 {
-								wsHeaders["Host"] = arr[0]
+					for key, value := range headers {
+						var values []string
+						switch v := value.(type) {
+						case string:
+							values = []string{v}
+						case []string:
+							values = v
+						case []interface{}:
+							for _, item := range v {
+								if text, ok := item.(string); ok {
+									values = append(values, text)
+								}
 							}
+						}
+						if len(values) == 0 {
+							continue
+						}
+						separator := ", "
+						if strings.EqualFold(key, "Cookie") {
+							separator = "; "
+						}
+						if strings.EqualFold(key, "Host") {
+							wsHeaders["Host"] = values[0]
 						} else {
-							wsHeaders["Host"] = v
+							wsHeaders[key] = strings.Join(values, separator)
 						}
 					}
 				}

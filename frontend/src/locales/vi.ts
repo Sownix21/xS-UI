@@ -129,6 +129,7 @@ export default {
       sbConfig: "Tải xuống cấu hình Sing-Box",
     },
     stats: {
+      activeIPs: "IP đang hoạt động",
       title: "Sử dụng và số lượng",
       totalUsage: "Tổng sử dụng",
     },
@@ -155,7 +156,15 @@ export default {
     key: "Chìa khóa",
     value: "Giá trị",
   },
+  linkEffect: {
+    migrateLink: "Liên kết theo tên vẫn hoạt động cho đến khi bạn tắt.",
+    rotateLink: "Liên kết thuê bao và trang cá nhân cũ sẽ hết hiệu lực ngay.",
+    disableLegacy: "Chỉ liên kết có mã truy cập còn hiệu lực.",
+  },
   actions: {
+    migrateLink: "Chuyển đổi liên kết thuê bao",
+    rotateLink: "Đổi mã truy cập",
+    disableLegacy: "Tắt liên kết cũ",
     action: "Hành động",
     add: "Thêm",
     addbulk: "Thêm Hàng loạt",
@@ -227,6 +236,9 @@ export default {
     },
   },
   setting: {
+    listenerBeforeRestart: "Sau khi khởi động lại, mở Cài đặt ở địa chỉ mới và xác nhận trong ba phút.",
+    listenerDeadline: "Xác nhận trước {time} để giữ địa chỉ mới. Sau đó địa chỉ cũ sẽ được khôi phục.",
+    keepAddress: "Giữ địa chỉ này",
     maintenance: "Bảo trì",
     maintenanceOnHint: "Lõi đang dừng: client không thể kết nối cho đến khi chạy lại",
     maintenanceConfirm: "Dừng lõi? Mọi client sẽ bị ngắt và không thể kết nối lại cho đến khi bạn chạy lại.",
@@ -276,6 +288,11 @@ export default {
     clashUdp: "Bật UDP theo mặc định",
   },
   client: {
+    subscriberPage: "Trang cá nhân thuê bao",
+    copyPage: "Sao chép liên kết trang cá nhân",
+    resetCycle: "Chu kỳ đặt lại",
+    calendarMonth: "Tháng dương lịch",
+    billingDay: "Ngày trong tháng (1–31)",
     ipLimit: "Giới hạn IP hoạt động",
     connectionLimit: "Giới hạn kết nối",
     limitHint: "0 là không giới hạn",

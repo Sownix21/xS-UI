@@ -169,59 +169,48 @@
             />
           </v-btn>
         </template>
-        <v-card>
-          <v-container>
-            <v-row>
-              <v-col>
-                <v-select
-                  v-model="filterSettings.state"
-                  variant="underlined"
-                  density="compact"
-                  :label="$t('type')"
-                  :items="filterItems"
-                />
-              </v-col>
-            </v-row>
-            <v-row>
-              <v-col>
-                <v-select
-                  v-model="filterSettings.group"
-                  variant="underlined"
-                  density="compact"
-                  :label="$t('client.group')"
-                  :items="[ {title: $t('all'), value: '-'}, ...groups.map(g => ({ title: g.length>0 ? g : $t('none'), value: g}))]"
-                />
-              </v-col>
-            </v-row>
-            <v-row>
-              <v-col>
-                <v-text-field
-                  v-model="filterSettings.text"
-                  variant="underlined"
-                  density="compact"
-                  :label="$t('client.name')"
-                />
-              </v-col>
-            </v-row>
-          </v-container>
+        <v-card class="client-filter">
+          <div class="filter-fields">
+            <v-select
+              v-model="filterSettings.state"
+              variant="outlined"
+              hide-details
+              density="compact"
+              :label="$t('type')"
+              :items="filterItems"
+            />
+            <v-select
+              v-model="filterSettings.group"
+              variant="outlined"
+              hide-details
+              density="compact"
+              :label="$t('client.group')"
+              :items="[ {title: $t('all'), value: '-'}, ...groups.map(g => ({ title: g.length>0 ? g : $t('none'), value: g}))]"
+            />
+            <v-text-field
+              v-model="filterSettings.text"
+              variant="outlined"
+              hide-details
+              density="compact"
+              :label="$t('client.name')"
+            />
+          </div>
           <v-card-actions>
-            <v-card-actions>
-              <v-spacer />
-              <v-btn
-                color="primary"
-                variant="outlined"
-                @click="clearFilter"
-              >
-                {{ $t('actions.del') }}
-              </v-btn>
-              <v-btn
-                color="primary"
-                variant="tonal"
-                @click="doFilter"
-              >
-                {{ $t('actions.update') }}
-              </v-btn>
-            </v-card-actions>
+            <v-spacer />
+            <v-btn
+              color="primary"
+              variant="outlined"
+              @click="clearFilter"
+            >
+              {{ $t('actions.del') }}
+            </v-btn>
+            <v-btn
+              color="primary"
+              variant="tonal"
+              @click="doFilter"
+            >
+              {{ $t('actions.update') }}
+            </v-btn>
           </v-card-actions>
         </v-card>
       </v-menu>
@@ -246,9 +235,10 @@
         <template #item.name="{ item }">
           <span class="client-identity">
             <span
-              v-tooltip:top="rejections.has(item.name) ? $t('stats.ipRejected') + ' · ' + new Date((rejections.get(item.name) ?? 0) * 1000).toLocaleTimeString(locale) : $t('stats.noRejection')"
+              v-tooltip:top="usageHint(item)"
+              tabindex="0"
               role="img"
-              :aria-label="rejections.has(item.name) ? $t('stats.ipRejected') : $t('stats.noRejection')"
+              :aria-label="usageHint(item)"
               :class="['limit-indicator', { 'limit-indicator--lit': rejections.has(item.name) }]"
             />
             <button
@@ -523,6 +513,14 @@ const filterItems = [
   { title: i18n.global.t('online'), value: 'online' },
 ]
 
+const usageHint = (item: Client) => {
+  const count = Data().onlines.activeIPs?.[item.name] ?? 0
+  const at = rejections.value.get(item.name)
+  const limit = item.ipLimit ? ` / ${item.ipLimit}` : ''
+  const status = at ? i18n.global.t('stats.ipRejected') + ' · ' + new Date(at * 1000).toLocaleTimeString(locale) : i18n.global.t('stats.noRejection')
+  return `${i18n.global.t('main.stats.activeIPs')} · ${count}${limit} · ${status}`
+}
+
 const rejections = computed(() => new Map(Object.entries(Data().onlines.ipRejections ?? {})))
 const headers = [
   { title: i18n.global.t('client.name'), key: 'name' },
@@ -539,7 +537,7 @@ const headers = [
   { title: i18n.global.t('date.created'), key: 'createdAt' },
   { title: i18n.global.t('date.lastOnline'), key: 'onlineAt' },
   { key: 'data-table-group', width: 0 },
-]
+].map(header => ({ ...header, align: 'center' as const }))
 
 const itemPerPage = ref(localStorage.getItem('items-per-page') || '10')
 

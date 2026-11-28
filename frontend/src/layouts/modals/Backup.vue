@@ -8,7 +8,6 @@
       <v-card-title>
         <v-row>
           <v-col>{{ $t('main.backup.title') }}</v-col>
-          <v-spacer />
           <v-col cols="auto">
             <v-icon
               :aria-label="$t('actions.close')"
@@ -19,67 +18,46 @@
         </v-row>
       </v-card-title>
       <v-divider />
-      <v-card-text>
-        <v-row>
-          <v-col cols="auto">
-            <v-checkbox
-              v-model="exclude"
-              :label="$t('main.backup.exclStats')"
-              value="stats"
-              hide-details
-            />
-          </v-col>
-          <v-col cols="auto">
-            <v-checkbox
-              v-model="exclude"
-              :label="$t('main.backup.exclChanges')"
-              value="changes"
-              hide-details
-            />
-          </v-col>
-        </v-row>
-        <v-row>
-          <v-col
-            cols="auto"
-            align-self="center"
+      <v-card-text class="backup-controls">
+        <div class="backup-options">
+          <v-checkbox
+            v-model="exclude"
+            value="stats"
+            :label="$t('main.backup.exclStats')"
+            hide-details
+            density="compact"
+          />
+          <v-checkbox
+            v-model="exclude"
+            value="changes"
+            :label="$t('main.backup.exclChanges')"
+            hide-details
+            density="compact"
+          />
+        </div>
+        <div class="backup-actions">
+          <v-btn
+            color="primary"
+            @click="backup"
           >
-            <v-btn
-              color="primary"
-              hide-details
-              @click="backup()"
-            >
-              {{ $t('main.backup.backup') }}
-            </v-btn>
-          </v-col>
-          <v-spacer />
-          <v-col
-            cols="auto"
-            align-self="center"
+            {{ $t('main.backup.backup') }}
+          </v-btn>
+          <v-btn
+            color="primary"
+            @click="restore"
           >
-            <v-btn
-              color="primary"
-              hide-details
-              @click="restore()"
-            >
-              {{ $t('main.backup.restore') }}
-            </v-btn>
-          </v-col>
-        </v-row>
-        <v-row>
-          <v-divider />
-          <v-col
-            cols="auto"
-            align-self="center"
+            {{ $t('main.backup.restore') }}
+          </v-btn>
+        </div>
+        <v-divider />
+        <div>
+          <v-btn
+            color="primary"
+            @click="config"
           >
-            <v-btn
-              color="primary"
-              hide-details
-              @click="config()"
-            >
-              {{ $t('main.backup.sbConfig') }}
-            </v-btn>
-          </v-col>
-        </v-row>
+            {{ $t('main.backup.sbConfig') }}
+          </v-btn>
+        </div>
       </v-card-text>
     </v-card>
   </v-dialog>

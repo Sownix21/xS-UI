@@ -129,6 +129,7 @@ export default {
       sbConfig: "下载 Sing-Box 配置",
     },
     stats: {
+      activeIPs: "活跃 IP",
       title: "使用量与统计",
       totalUsage: "总用量",
     },
@@ -155,7 +156,15 @@ export default {
     key: "键",
     value: "值",
   },
+  linkEffect: {
+    migrateLink: "按名称生成的旧链接在手动禁用前仍然有效。",
+    rotateLink: "原有订阅链接和用户面板链接将立即失效。",
+    disableLegacy: "只有令牌链接会继续有效。",
+  },
   actions: {
+    migrateLink: "迁移订阅链接",
+    rotateLink: "轮换令牌",
+    disableLegacy: "禁用旧链接",
     action: "操作",
     add: "添加",
     addbulk: "批量添加",
@@ -227,6 +236,9 @@ export default {
     },
   },
   setting: {
+    listenerBeforeRestart: "重启后，请在新地址打开设置，并在三分钟内确认。",
+    listenerDeadline: "请在 {time} 前确认，否则面板将恢复原地址。",
+    keepAddress: "保留此地址",
     maintenance: "维护中",
     maintenanceOnHint: "内核已停止：在重新启动之前客户端无法连接",
     maintenanceConfirm: "停止内核？所有客户端都会断开，并且在你重新启动之前无法连接。",
@@ -276,6 +288,11 @@ export default {
     clashUdp: "默认启用 UDP",
   },
   client: {
+    subscriberPage: "用户面板",
+    copyPage: "复制面板链接",
+    resetCycle: "重置周期",
+    calendarMonth: "自然月",
+    billingDay: "账单日（1–31）",
     ipLimit: "并发 IP 上限",
     connectionLimit: "并发连接上限",
     limitHint: "0 表示无限制",

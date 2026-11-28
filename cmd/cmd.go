@@ -1,13 +1,16 @@
 package cmd
 
 import (
+	"bufio"
 	"flag"
 	"fmt"
 	"os"
 	"runtime/debug"
+	"strings"
 
 	"github.com/Sownix21/xS-UI/cmd/migration"
 	"github.com/Sownix21/xS-UI/config"
+	"golang.org/x/term"
 )
 
 func ParseCmd() {
@@ -20,6 +23,7 @@ func ParseCmd() {
 
 	var username string
 	var password string
+	var passwordStdin, interactive bool
 	var port int
 	var path string
 	var subPort int
@@ -42,6 +46,8 @@ func ParseCmd() {
 	adminCmd.BoolVar(&reset, "reset", false, "reset first admin credentials")
 	adminCmd.BoolVar(&assumeYes, "yes", false, "skip the confirmation prompt for -reset")
 	adminCmd.StringVar(&username, "username", "", "set login username")
+	adminCmd.BoolVar(&interactive, "interactive", false, "prompt for username and password")
+	adminCmd.BoolVar(&passwordStdin, "password-stdin", false, "read the login password from one line of standard input")
 	adminCmd.StringVar(&password, "password", "", "set login password")
 
 	oldUsage := flag.Usage
@@ -91,7 +97,42 @@ func ParseCmd() {
 		case reset:
 			resetAdmin(assumeYes)
 		default:
-			updateAdmin(username, password)
+			if interactive {
+				if passwordStdin || password != "" || username != "" {
+					fmt.Fprintln(os.Stderr, "interactive mode accepts no credentials as arguments")
+					os.Exit(1)
+				}
+				fmt.Print("Admin username [admin]: ")
+				line, err := bufio.NewReader(os.Stdin).ReadString('\n')
+				if err != nil {
+					fmt.Fprintln(os.Stderr, err)
+					os.Exit(1)
+				}
+				username = strings.TrimSpace(line)
+				if username == "" {
+					username = "admin"
+				}
+				fmt.Print("Admin password: ")
+				secret, err := term.ReadPassword(int(os.Stdin.Fd()))
+				fmt.Println()
+				if err != nil || len(secret) == 0 {
+					fmt.Fprintln(os.Stderr, "could not read a non-empty password")
+					os.Exit(1)
+				}
+				password = string(secret)
+			}
+			if passwordStdin {
+				scanner := bufio.NewScanner(os.Stdin)
+				if password != "" || !scanner.Scan() || scanner.Text() == "" {
+					fmt.Fprintln(os.Stderr, "expected a non-empty password on stdin only")
+					os.Exit(1)
+				}
+				password = scanner.Text()
+			}
+			if err := updateAdmin(username, password); err != nil {
+				fmt.Fprintln(os.Stderr, err)
+				os.Exit(1)
+			}
 			showAdmin()
 		}
 

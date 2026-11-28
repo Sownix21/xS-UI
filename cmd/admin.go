@@ -57,22 +57,14 @@ func resetAdmin(assumeYes bool) {
 	fmt.Printf("Change them now: %q admin -username <user> -password <pass>\n", os.Args[0])
 }
 
-func updateAdmin(username string, password string) {
-	err := database.InitDB(config.GetDBPath())
-	if err != nil {
-		fmt.Println(err)
-		return
+func updateAdmin(username, password string) error {
+	if err := database.InitDB(config.GetDBPath()); err != nil {
+		return err
 	}
-
-	if username != "" || password != "" {
-		userService := service.UserService{}
-		err := userService.UpdateFirstUser(username, password)
-		if err != nil {
-			fmt.Println("reset admin credentials failed:", err)
-		} else {
-			fmt.Println("reset admin credentials success")
-		}
+	if username == "" && password == "" {
+		return nil
 	}
+	return (&service.UserService{}).UpdateFirstUser(username, password)
 }
 
 func showAdmin() {

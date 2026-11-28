@@ -82,41 +82,14 @@ before_show_menu() {
     show_menu
 }
 
-# latest_tag prints the newest published release tag, resolved the same
-# way install.sh resolves it.
-latest_tag() {
-    curl -Ls "https://api.github.com/repos/Sownix21/xS-UI/releases/latest" | grep '"tag_name":' | sed -E 's/.*"([^"]+)".*/\1/'
-}
-
-# run_installer runs install.sh taken from a release tag, never from the
-# floating main branch. install.sh verifies the archive it downloads
-# against that release's SHA256SUMS; fetching the installer itself from
-# main would skip the whole chain -- whatever lands on main, reviewed or
-# not, would run as root on every machine that picks Install or Update,
-# with no release in between. With no argument the latest tag is used;
-# an explicit tag installs that release. The script is staged in a temp
-# file and syntax-checked first, so a failed or truncated download is
-# never executed.
-run_installer() {
-    local tag="$1" installer rc
-    if [[ -z "$tag" ]]; then
-        tag=$(latest_tag)
-    fi
-    if [[ -z "$tag" ]]; then
-        LOGE "Failed to get the release version, Please check whether the machine can connect Github"
-        return 1
-    fi
-    installer=$(mktemp)
-    if ! curl -fLs -o "$installer" "https://raw.githubusercontent.com/Sownix21/xS-UI/${tag}/install.sh" || [[ ! -s "$installer" ]] || ! bash -n "$installer"; then
-        rm -f "$installer"
-        LOGE "Failed to download the installer for ${tag}, Please check whether the machine can connect Github"
-        return 1
-    fi
-    bash "$installer" "$tag"
-    rc=$?
-    rm -f "$installer"
-    return $rc
-}
+# Use the installer embedded in the installed binary, including after an in-panel upgrade.
+run_installer() (
+    local installer
+    installer=$(mktemp) || return 1
+    trap 'rm -f "$installer"' EXIT
+    /usr/local/xS-SUI/xS-SUI installer-script > "$installer" || return 1
+    bash -n "$installer" && bash "$installer" "$@"
+)
 
 install() {
     if run_installer; then
@@ -203,7 +176,7 @@ set_admin() {
     if [[ -z "$config_account" || -z "$config_password" ]]; then
         LOGE "Username and password can not be empty."
     else
-        /usr/local/xS-SUI/xS-SUI admin -username "${config_account}" -password "${config_password}"
+        printf '%s\n' "${config_password}" | /usr/local/xS-SUI/xS-SUI admin -username "${config_account}" -password-stdin
     fi
     before_show_menu
 }
@@ -355,30 +328,11 @@ show_log() {
 }
 
 update_shell() {
-    # Certificate verification stays on: this file is about to be installed as
-    # /usr/bin/xS-SUI and run as root.
-    # The file comes from the latest release tag, not the floating main
-    # branch, and it is staged in a temp file first: wget straight onto
-    # /usr/bin/xS-SUI leaves a truncated root script behind when a transfer
-    # dies halfway, and the rename is what makes the swap atomic.
-    local tag tmp
-    tag=$(latest_tag)
-    if [[ -z "$tag" ]]; then
-        echo ""
-        LOGE "Failed to get the release version, Please check whether the machine can connect Github"
-        before_show_menu
-        return 0
+    if run_installer --console-only; then
+        LOGI "Console updated. Run xS-SUI again."
+        exit 0
     fi
-    tmp=$(mktemp /usr/bin/.xS-SUI.XXXXXX)
-    if ! wget -q -O "$tmp" "https://github.com/Sownix21/xS-UI/raw/${tag}/xS-SUI.sh" || ! bash -n "$tmp"; then
-        rm -f "$tmp"
-        echo ""
-        LOGE "Failed to download script, Please check whether the machine can connect Github"
-        before_show_menu
-    else
-        chmod 755 "$tmp" && mv "$tmp" /usr/bin/xS-SUI
-        LOGI "Upgrade script succeeded, Please rerun the script" && exit 0
-    fi
+    before_show_menu
 }
 
 check_status() {

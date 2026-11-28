@@ -499,7 +499,7 @@ async def check_api_failures_and_request_count():
         regular_user = localize_outgoing_text("en", format_client(record, is_admin=False, user_id=10))
         assert "Remark:" not in regular_user and "Last Online:" not in regular_user
         assert format_client_timestamp(0) is None
-        getter.assert_awaited_once_with("apiv2/clients", {"id": 7})
+        getter.assert_awaited_once_with("apiv2/clients", {"id": 7, "subscription": "1"})
 
 asyncio.run(check_api_failures_and_request_count())
 """

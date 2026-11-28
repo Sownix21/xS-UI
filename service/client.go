@@ -2,6 +2,7 @@ package service
 
 import (
 	"bytes"
+	"crypto/rand"
 	"encoding/json"
 	"strings"
 	"time"
@@ -21,6 +22,7 @@ type ClientService struct{}
 // Older API clients omit these fields on a full edit. Only an explicit zero
 // clears an existing limit.
 type limitFields struct {
+	MonthDay    *int    `json:"resetMonthDay"`
 	IPs         *uint32 `json:"ipLimit"`
 	Connections *uint32 `json:"connectionLimit"`
 }
@@ -76,6 +78,9 @@ func (s *ClientService) validateClientName(tx *gorm.DB, client *model.Client) er
 	if count > 0 {
 		return common.NewErrorf("client name %q is already in use", name)
 	}
+	if client.ResetMonthDay < 0 || client.ResetMonthDay > 31 {
+		return common.NewError("billing day must be between 1 and 31, or zero for a fixed interval")
+	}
 	client.Name = name
 	return nil
 }
@@ -114,11 +119,21 @@ func (s *ClientService) Save(tx *gorm.DB, act string, data json.RawMessage, host
 			// Preserve managed timestamps (immutable createdAt, stats-managed onlineAt)
 			s.preserveServerOwnedFields(tx, &client)
 		} else {
+			if client.Id != 0 {
+				return nil, common.NewError("new client cannot specify an id")
+			}
+			client.NextReset = initialReset(client.ResetMonthDay, client.NextReset)
+			client.PortalKey = rand.Text()
+			client.SubscriptionToken = rand.Text()
+			client.LegacyLinkDisabled = true
 			client.CreatedAt = time.Now().Unix()
 			err = json.Unmarshal(client.Inbounds, &inboundIds)
 			if err != nil {
 				return nil, err
 			}
+		}
+		if err = prepareMonthlyReset(tx, &client); err != nil {
+			return nil, err
 		}
 		err = tx.Save(&client).Error
 		if err != nil {
@@ -145,6 +160,13 @@ func (s *ClientService) Save(tx *gorm.DB, act string, data json.RawMessage, host
 			if err = setConfigIdentity(client); err != nil {
 				return nil, err
 			}
+			if client.Id != 0 {
+				return nil, common.NewError("new client cannot specify an id")
+			}
+			client.NextReset = initialReset(client.ResetMonthDay, client.NextReset)
+			client.PortalKey = rand.Text()
+			client.SubscriptionToken = rand.Text()
+			client.LegacyLinkDisabled = true
 			client.CreatedAt = now
 			var ids []uint
 			if err = json.Unmarshal(client.Inbounds, &ids); err != nil {
@@ -155,6 +177,11 @@ func (s *ClientService) Save(tx *gorm.DB, act string, data json.RawMessage, host
 		err = s.updateLinksWithFixedInbounds(tx, clients, hostname)
 		if err != nil {
 			return nil, err
+		}
+		for _, client := range clients {
+			if err = prepareMonthlyReset(tx, client); err != nil {
+				return nil, err
+			}
 		}
 		err = tx.Save(clients).Error
 		if err != nil {
@@ -197,9 +224,35 @@ func (s *ClientService) Save(tx *gorm.DB, act string, data json.RawMessage, host
 				return nil, err
 			}
 		}
+		for _, client := range clients {
+			if err = prepareMonthlyReset(tx, client); err != nil {
+				return nil, err
+			}
+		}
 		err = tx.Save(clients).Error
 		if err != nil {
 			return nil, err
+		}
+	case "migrateLink", "rotateLink", "disableLegacy":
+		var id uint
+		if err := json.Unmarshal(data, &id); err != nil {
+			return nil, err
+		}
+		q := tx.Model(&model.Client{}).Where("id = ?", id)
+		var result *gorm.DB
+		switch act {
+		case "migrateLink":
+			result = q.Where("subscription_token = ''").Update("subscription_token", rand.Text())
+		case "rotateLink":
+			result = q.Where("subscription_token <> ''").Updates(map[string]any{"subscription_token": rand.Text(), "legacy_link_disabled": true, "portal_key": rand.Text()})
+		case "disableLegacy":
+			result = q.Where("subscription_token <> '' AND legacy_link_disabled = false").Update("legacy_link_disabled", true)
+		}
+		if result.Error != nil {
+			return nil, result.Error
+		}
+		if result.RowsAffected != 1 {
+			return nil, common.NewError("subscription link state has changed; reload the client")
 		}
 	case "delbulk":
 		var ids []uint
@@ -606,7 +659,10 @@ func (s *ClientService) resetClients(tx *gorm.DB, dt int64) ([]uint, bool, error
 		return nil, false, err
 	}
 	for _, client := range resetClients {
-		client.NextReset = dt + (int64(client.ResetDays) * 86400)
+		client.NextReset, err = nextClientReset(tx, client, dt)
+		if err != nil {
+			return nil, false, err
+		}
 		client.DelayStart = false
 		changes = append(changes, model.Changes{
 			DateTime: dt,
@@ -621,12 +677,15 @@ func (s *ClientService) resetClients(tx *gorm.DB, dt int64) ([]uint, bool, error
 	// reset_days > 0 is a backstop: at zero, NextReset becomes dt + 0 == dt, so
 	// the row matches every minute and the volume quota is never reached.
 	err = tx.Model(model.Client{}).
-		Where("delay_start = false AND auto_reset = true AND reset_days > 0 AND next_reset < ?", dt).Find(&resetClients).Error
+		Where("delay_start = false AND auto_reset = true AND (reset_days > 0 OR reset_month_day > 0) AND next_reset <= ?", dt).Find(&resetClients).Error
 	if err != nil {
 		return nil, false, err
 	}
 	for _, client := range resetClients {
-		client.NextReset = dt + (int64(client.ResetDays) * 86400)
+		client.NextReset, err = nextClientReset(tx, client, dt)
+		if err != nil {
+			return nil, false, err
+		}
 		client.TotalUp += client.Up
 		client.TotalDown += client.Down
 		client.Up = 0
@@ -752,6 +811,19 @@ func (s *ClientService) findInboundsChanges(tx *gorm.DB, client *model.Client, f
 	err = tx.Model(model.Client{}).Where("id = ?", client.Id).First(&oldClient).Error
 	if err != nil {
 		return nil, err
+	}
+	client.PortalKey = oldClient.PortalKey
+	client.SubscriptionToken = oldClient.SubscriptionToken
+	client.LegacyLinkDisabled = oldClient.LegacyLinkDisabled
+	if fields.MonthDay == nil {
+		client.ResetMonthDay = oldClient.ResetMonthDay
+	}
+	if client.AutoReset && client.ResetMonthDay == oldClient.ResetMonthDay && client.ResetMonthDay > 0 && oldClient.AutoReset {
+		client.NextReset = oldClient.NextReset
+	} else if client.ResetMonthDay > 0 {
+		client.NextReset = 0
+	} else if oldClient.ResetMonthDay > 0 && client.AutoReset && !client.DelayStart {
+		client.NextReset = time.Now().Unix() + int64(max(1, client.ResetDays))*86400
 	}
 	if fields.IPs == nil {
 		client.IPLimit = oldClient.IPLimit

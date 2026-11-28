@@ -1,6 +1,7 @@
 package app
 
 import (
+	"encoding/json"
 	"fmt"
 	"net"
 	"net/http"
@@ -11,6 +12,7 @@ import (
 	"github.com/Sownix21/xS-UI/database"
 	"github.com/Sownix21/xS-UI/database/model"
 	"github.com/Sownix21/xS-UI/internal/testutil"
+	"gorm.io/gorm"
 )
 
 func TestDomainRestartAndListenerRecovery(t *testing.T) {
@@ -86,6 +88,21 @@ func TestDomainRestartAndListenerRecovery(t *testing.T) {
 		t.Fatal("occupied port accepted")
 	}
 	check("panel.example", http.StatusUnauthorized)
+	patch, err := json.Marshal(map[string]string{
+		"webDomain": "trial.example",
+		"subPort":   fmt.Sprint(busy.Addr().(*net.TCPAddr).Port),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := db.Transaction(func(tx *gorm.DB) error { return a.SettingService.Save(tx, patch) }); err != nil {
+		t.Fatal(err)
+	}
+	if err := a.RestartApp(); err == nil {
+		t.Fatal("occupied subscription port accepted")
+	}
+	check("panel.example", http.StatusUnauthorized)
+	check("trial.example", http.StatusForbidden)
 	if err := a.configService.SetMaintenance(false); err != nil {
 		t.Fatal(err)
 	}

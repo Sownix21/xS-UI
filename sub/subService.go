@@ -79,7 +79,16 @@ func dropDisabledLinks(raw json.RawMessage) (json.RawMessage, error) {
 func (j *SubService) getClientBySubId(subId string) (*model.Client, error) {
 	db := database.GetDB()
 	client := &model.Client{}
-	err := db.Model(model.Client{}).Where("enable = true and name = ?", subId).First(client).Error
+	q := db.Where("enable = true")
+	if token, ok := strings.CutPrefix(subId, "/t/"); ok {
+		if token == "" {
+			return nil, fmt.Errorf("missing token")
+		}
+		q = q.Where("subscription_token = ?", token)
+	} else {
+		q = q.Where("legacy_link_disabled = false AND name = ?", subId)
+	}
+	err := q.First(client).Error
 	if err != nil {
 		return nil, err
 	}

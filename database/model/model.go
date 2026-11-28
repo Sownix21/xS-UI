@@ -1,6 +1,10 @@
 package model
 
-import "encoding/json"
+import (
+	"encoding/json"
+	"net/url"
+	"strings"
+)
 
 type Setting struct {
 	Id    uint   `json:"id" form:"id" gorm:"primaryKey;autoIncrement"`
@@ -25,22 +29,25 @@ type User struct {
 type Client struct {
 	Id     uint `json:"id" form:"id" gorm:"primaryKey;autoIncrement"`
 	Enable bool `json:"enable" form:"enable"`
-	// Name is the join key on every hot path: the stats job and every
-	// subscription fetch resolve a client by it. Uniqueness stays in
-	// ClientService.validateClientName -- a unique index would need existing
-	// duplicates renamed, and a name is the subscription ID, so renaming one
-	// breaks that user's link.
-	Name     string          `json:"name" form:"name" gorm:"index"`
-	Config   json.RawMessage `json:"config,omitempty" form:"config"`
-	Inbounds json.RawMessage `json:"inbounds" form:"inbounds"`
-	Links    json.RawMessage `json:"links,omitempty" form:"links"`
-	Volume   int64           `json:"volume" form:"volume"`
-	Expiry   int64           `json:"expiry" form:"expiry"`
-	Down     int64           `json:"down" form:"down"`
-	Up       int64           `json:"up" form:"up"`
-	Desc     string          `json:"desc" form:"desc"`
-	Group    string          `json:"group" form:"group"`
-	Remark   string          `json:"remark" form:"remark"`
+	// Name remains the traffic identity and the address of legacy subscriptions.
+	Name               string          `json:"name" form:"name" gorm:"index"`
+	PortalKey          string          `json:"-" gorm:"default:'';not null;uniqueIndex:idx_client_portal_key,where:portal_key <> ''"`
+	PortalURL          string          `json:"portalURL,omitempty" gorm:"-"`
+	SubscriptionToken  string          `json:"-" gorm:"default:'';not null;uniqueIndex:idx_client_sub_token,where:subscription_token <> ''"`
+	LegacyLinkDisabled bool            `json:"-" gorm:"default:false;not null"`
+	SubscriptionURL    string          `json:"subscriptionURL,omitempty" gorm:"-"`
+	SubscriptionMode   string          `json:"subscriptionMode,omitempty" gorm:"-"`
+	ResetMonthDay      int             `json:"resetMonthDay" gorm:"default:0;not null"`
+	Config             json.RawMessage `json:"config,omitempty" form:"config"`
+	Inbounds           json.RawMessage `json:"inbounds" form:"inbounds"`
+	Links              json.RawMessage `json:"links,omitempty" form:"links"`
+	Volume             int64           `json:"volume" form:"volume"`
+	Expiry             int64           `json:"expiry" form:"expiry"`
+	Down               int64           `json:"down" form:"down"`
+	Up                 int64           `json:"up" form:"up"`
+	Desc               string          `json:"desc" form:"desc"`
+	Group              string          `json:"group" form:"group"`
+	Remark             string          `json:"remark" form:"remark"`
 
 	IPLimit         uint32 `json:"ipLimit" gorm:"default:0;not null"`
 	ConnectionLimit uint32 `json:"connectionLimit" gorm:"default:0;not null"`
@@ -56,6 +63,14 @@ type Client struct {
 	NextReset  int64 `json:"nextReset" form:"nextReset" gorm:"default:0;not null"`
 	TotalUp    int64 `json:"totalUp" form:"totalUp" gorm:"default:0;not null"`
 	TotalDown  int64 `json:"totalDown" form:"totalDown" gorm:"default:0;not null"`
+}
+
+func (c *Client) SubscriptionAddress(base string) string {
+	path := url.PathEscape(c.Name)
+	if c.SubscriptionToken != "" {
+		path = "t/" + c.SubscriptionToken
+	}
+	return strings.TrimRight(base, "/") + "/" + path
 }
 
 type Stats struct {

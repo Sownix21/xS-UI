@@ -1,6 +1,7 @@
 package api
 
 import (
+	"github.com/Sownix21/xS-UI/service"
 	"strings"
 
 	"github.com/Sownix21/xS-UI/util/common"
@@ -42,6 +43,8 @@ func (a *APIHandler) postHandler(c *gin.Context) {
 		a.ApiService.ChangePass(c)
 	case "save":
 		a.ApiService.Save(c, loginUser)
+	case "confirmListener":
+		jsonMsg(c, "confirmListener", service.ConfirmListenerTrial(c.PostForm("id")))
 	case "restartApp":
 		a.ApiService.RestartApp(c)
 	case "restartSb":
@@ -89,6 +92,9 @@ func (a *APIHandler) getHandler(c *gin.Context) {
 		return
 	case "users":
 		a.ApiService.GetUsers(c)
+	case "listenerTrial":
+		trial, err := service.CurrentListenerTrial()
+		jsonObj(c, trial, err)
 	case "settings":
 		a.ApiService.GetSettings(c)
 	case "stats":

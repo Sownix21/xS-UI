@@ -1453,7 +1453,7 @@ def build_admin_tools_settings_text() -> str:
 
     web_panel_status_key = (
         "web_panel_enabled"
-        if WEB_PANEL_ENABLED and WEB_PANEL_BASE_URL
+        if os.getenv("XSUI_PUBLIC_HOST") or (WEB_PANEL_ENABLED and WEB_PANEL_BASE_URL)
         else "web_panel_pending"
         if WEB_PANEL_ENABLED
         else "web_panel_disabled"
@@ -1499,10 +1499,10 @@ def build_admin_tools_settings_keyboard():
         [InlineKeyboardButton("🕐 Set Administrative Timezone", callback_data='settings_timezone')],
         [InlineKeyboardButton(tr(ADMIN_TELEGRAM_ID, "connection_guides_title"), callback_data='settings_connection_guides')],
 
-        [InlineKeyboardButton(
+        *([ [InlineKeyboardButton(
             tr(ADMIN_TELEGRAM_ID, "disable_web_panel" if WEB_PANEL_ENABLED else "enable_web_panel"),
             callback_data='settings_web_panel',
-        )],
+        )] ] if not os.getenv('XSUI_PUBLIC_HOST') else []),
         [InlineKeyboardButton("💾 Backup & Restore", callback_data='settings_backup_restore')],
         [InlineKeyboardButton("🔙 Back To Settings", callback_data='admin_settings')],
     ])
@@ -2178,7 +2178,7 @@ async def usage(update: Update, context: ContextTypes.DEFAULT_TYPE):
         is_admin_user = (tg_id == ADMIN_TELEGRAM_ID)
         usage_msg, client = await get_client_usage_record(client_id, is_admin_user, tg_id)
         username = client.get("name", "Unknown") if client else "Unknown"
-        web_panel_url = web_panel_url_for(username)
+        web_panel_url = client.get("portalURL") if client and client.get("portalURL") else web_panel_url_for(username)
 
         await update.message.reply_text(usage_msg, reply_markup=subscription_keyboard(tg_id, client_id, web_panel_url))
     else:
@@ -2211,7 +2211,7 @@ async def get_client_usage_record(
     user_id: int | None = None,
 ) -> tuple[str, dict | None]:
     try:
-        data = await api_client.get('apiv2/clients', {'id': client_id})
+        data = await api_client.get('apiv2/clients', {'id': client_id, 'subscription': '1'})
         if not data:
             return "❌ Server unresponsive. Try Again Later.", None
         clients = sui_clients(data)
@@ -4065,7 +4065,7 @@ async def button_callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
                 is_admin_user = (user_id == ADMIN_TELEGRAM_ID)
                 new_usage_msg, client = await get_client_usage_record(client_id, is_admin_user, user_id)
                 username = client.get("name", "Unknown") if client else "Unknown"
-                web_panel_url = web_panel_url_for(username)
+                web_panel_url = client.get("portalURL") if client and client.get("portalURL") else web_panel_url_for(username)
 
                 new_reply_markup = subscription_keyboard(user_id, client_id, web_panel_url)
 
@@ -4089,7 +4089,7 @@ async def button_callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
                         is_admin_user = (user_id == ADMIN_TELEGRAM_ID)
                         usage_msg, client = await get_client_usage_record(client_id, is_admin_user, user_id)
                         username = client.get("name", "Unknown") if client else "Unknown"
-                        web_panel_url = web_panel_url_for(username)
+                        web_panel_url = client.get("portalURL") if client and client.get("portalURL") else web_panel_url_for(username)
 
                         await query.edit_message_text(
                             usage_msg,
@@ -4137,7 +4137,7 @@ async def button_callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
                 await localized_query_answer(query, "❌ You don't have access to this subscription.", show_alert=True)
                 return
 
-            data_obj = await api_client.get('apiv2/clients', {'id': client_id})
+            data_obj = await api_client.get('apiv2/clients', {'id': client_id, 'subscription': '1'})
             if not data_obj:
                 await query.edit_message_text("❌ Server Unresponsive")
                 return
@@ -4150,13 +4150,12 @@ async def button_callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
                 await query.edit_message_text("❌ User Not Found")
                 return
             name = clients[0].get("name", "Unknown")
-            base_url = await get_subscription_base_url()
-
-            main_url, json_url, clash_url = build_subscription_urls(
-                base_url,
-                name,
-
-            )
+            main_url = clients[0].get("subscriptionURL")
+            if main_url:
+                json_url, clash_url = f"{main_url}?format=json", f"{main_url}?format=clash"
+            else:
+                # Legacy standalone panels provide only the client name.
+                main_url, json_url, clash_url = build_subscription_urls(await get_subscription_base_url(), name)
             msg = (
                 f"{tr(user_id, 'subscription_links')}\n\n"
                 f"🌐 {tr(user_id, 'subscription_url_label')}:\n<code>{html.escape(main_url)}</code>\n\n"
@@ -4175,7 +4174,7 @@ async def button_callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
             is_admin_user = (user_id == ADMIN_TELEGRAM_ID)
             usage_msg, client = await get_client_usage_record(client_id, is_admin_user, user_id)
             username = client.get("name", "Unknown") if client else "Unknown"
-            web_panel_url = web_panel_url_for(username)
+            web_panel_url = client.get("portalURL") if client and client.get("portalURL") else web_panel_url_for(username)
 
             await query.edit_message_text(
                 usage_msg,

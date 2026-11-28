@@ -39,7 +39,7 @@
       </v-btn>
     </v-col>
   </v-row>
-  <v-row>
+  <v-row class="resource-grid">
     <v-col
       v-for="item in <any[]>users"
       :key="item.id"
@@ -49,6 +49,7 @@
       lg="2"
     >
       <v-card
+        class="resource-card"
         rounded="xl"
         elevation="5"
         :title="item.username"

@@ -1,0 +1,468 @@
+<!doctype html>
+<html lang="en">
+
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>xS-UI · Subscription</title>
+  <style>
+    :root {
+      font: 16px/1.5 system-ui, sans-serif;
+      color: #183b30;
+      background: #edf2ee;
+      --muted: #45675b;
+      --pane: #ffffffa8;
+      --edge: #79978a52;
+      --mint: #24785c;
+      --tint: #91c0a64d
+    }
+
+    @media(prefers-color-scheme:dark) {
+      :root {
+        background: #121f19;
+        color: #edf7ef;
+        --muted: #aec5b7;
+        --pane: #263c319e;
+        --edge: #b4d3bd38;
+        --mint: #94dfad;
+        --tint: #65937833
+      }
+    }
+
+    * {
+      box-sizing: border-box
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: radial-gradient(ellipse at 88% 0, var(--tint), transparent 65%)
+    }
+
+    main {
+      max-width: 920px;
+      margin: auto;
+      padding: clamp(14px, 4vw, 46px)
+    }
+
+    header,
+    .row,
+    nav,
+    .actions {
+      display: flex;
+      align-items: center;
+      gap: .45rem;
+      flex-wrap: wrap
+    }
+
+    header,
+    .row {
+      justify-content: space-between
+    }
+
+    header {
+      padding-bottom: 1.5rem
+    }
+
+    header b {
+      font-size: 1.35rem;
+      letter-spacing: -.05em
+    }
+
+    button,
+    input {
+      font: inherit;
+      color: inherit
+    }
+
+    button {
+      border-radius: 5rem;
+      border: 1px solid var(--edge);
+      background: transparent;
+      padding: .42rem .8rem;
+      cursor: pointer
+    }
+
+    button:hover,
+    button[aria-pressed=true] {
+      background: var(--tint)
+    }
+
+    button:active {
+      transform: scale(.97)
+    }
+
+    .actions a {
+      color: var(--mint);
+      text-underline-offset: .2em
+    }
+
+    button:focus-visible,
+    .actions a:focus-visible {
+      outline: 2px solid var(--mint)
+    }
+
+    .panel {
+      background: var(--pane);
+      border: 1px solid var(--edge);
+      border-radius: 24px;
+      padding: clamp(18px, 3vw, 30px);
+      backdrop-filter: blur(14px);
+      margin-bottom: 1rem
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
+      gap: 1rem;
+      align-items: start
+    }
+
+    h1 {
+      font-size: clamp(2.2rem, 7vw, 4.5rem);
+      overflow-wrap: anywhere;
+      line-height: 1.05;
+      letter-spacing: -.05em;
+      margin: .3em 0
+    }
+
+    h2 {
+      font-size: 1.05rem;
+      margin: 0 0 .8rem
+    }
+
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(115px, 1fr));
+      gap: 1rem
+    }
+
+    .stats small,
+    small {
+      display: block;
+      color: var(--muted)
+    }
+
+    .stats b {
+      font-size: 1.15rem;
+      font-variant-numeric: tabular-nums
+    }
+
+    progress {
+      width: 100%;
+      height: 8px;
+      border: 0;
+      border-radius: 1rem;
+      overflow: hidden;
+      margin: 1rem 0;
+      accent-color: var(--mint)
+    }
+
+    progress::-webkit-progress-bar {
+      background: var(--tint)
+    }
+
+    progress::-webkit-progress-value {
+      background: var(--mint);
+      border-radius: inherit
+    }
+
+    .row {
+      border-top: 1px solid var(--edge);
+      padding: .8rem 0
+    }
+
+    .row>span {
+      flex: 1;
+      min-width: 8rem;
+      overflow-wrap: anywhere
+    }
+
+    .actions {
+      font-size: .85rem
+    }
+
+    dialog {
+      background: Canvas;
+      color: CanvasText;
+      border: 1px solid var(--edge);
+      border-radius: 18px;
+      max-width: 92vw;
+      text-align: center
+    }
+
+    dialog::backdrop {
+      background: #071710aa
+    }
+
+    dialog img {
+      width: min(65vw, 300px)
+    }
+
+    dialog button {
+      display: block;
+      margin: .6rem auto
+    }
+
+    #feedback {
+      color: var(--muted)
+    }
+
+    @media(prefers-reduced-motion:no-preference) {
+      .panel {
+        animation: enter .36s ease-out backwards
+      }
+
+      .grid .panel {
+        animation-delay: .07s
+      }
+
+      button {
+        transition: background .15s, transform .15s
+      }
+
+      @keyframes enter {
+        from {
+          opacity: 0;
+          transform: translateY(7px)
+        }
+      }
+    }
+
+  </style>
+</head>
+
+<body>
+  <main>
+    <header><b>xS-UI</b>
+      <nav aria-label="Language"><button lang="en">EN</button><button lang="fa">فارسی</button><button lang="ru">RU</button><button lang="zh">中文</button></nav>
+    </header>
+    <section class="panel">
+      <h1 id="name"></h1><small id="status"></small><progress id="meter" max="100" value="0"></progress>
+      <div class="stats" id="stats"></div>
+    </section>
+    <div class="grid" id="groups"></div>
+    <p role="status" id="feedback"></p>
+    <dialog>
+      <h2 id="dialogTitle"></h2><img hidden alt="QR"><input readonly hidden><button autofocus aria-label="Close">×</button>
+    </dialog>
+  </main>
+  <script nonce="{{.Nonce}}">
+    const data = {{.Data}};
+    const TEXT = {
+      fa: {
+        total: "حجم کل",
+        used: "مصرف شده",
+        remaining: "حجم باقی‌مانده",
+        subscriptions: "اشتراک‌ها",
+        configs: "کانفیگ‌ها",
+        copied: "کپی شد",
+        unlimited: "نامحدود",
+        never: "دائمی",
+        qr: "اسکن کد QR",
+        apps: [
+          "V2Ray / Universal",
+          "Sing-box JSON",
+          "Clash Meta",
+          "Sing-box One-Tap"
+        ]
+      },
+      en: {
+        total: "Total quota",
+        used: "Used data",
+        remaining: "Remaining",
+        subscriptions: "Subscriptions",
+        configs: "Configs",
+        copied: "Copied",
+        unlimited: "Unlimited",
+        never: "Never",
+        qr: "Scan QR code",
+        apps: [
+          "V2Ray / Universal",
+          "Sing-box JSON",
+          "Clash Meta",
+          "Sing-box One-Tap"
+        ]
+      },
+      ru: {
+        total: "Общий объём",
+        used: "Использовано",
+        remaining: "Осталось",
+        subscriptions: "Подписки",
+        configs: "Конфигурации",
+        copied: "Скопировано",
+        unlimited: "Без ограничений",
+        never: "Бессрочно",
+        qr: "Сканировать QR-код",
+        apps: [
+          "V2Ray / Universal",
+          "Sing-box JSON",
+          "Clash Meta",
+          "Sing-box One-Tap"
+        ]
+      },
+      zh: {
+        total: "总流量",
+        used: "已使用",
+        remaining: "剩余流量",
+        subscriptions: "订阅",
+        configs: "配置",
+        copied: "已复制",
+        unlimited: "无限制",
+        never: "永久",
+        qr: "扫描二维码",
+        apps: [
+          "V2Ray / Universal",
+          "Sing-box JSON",
+          "Clash Meta",
+          "Sing-box One-Tap"
+        ]
+      }
+    };
+
+    const byId = id => document.getElementById(id);
+    const dialog = document.querySelector('dialog'),
+      img = dialog.querySelector('img'),
+      field = dialog.querySelector('input');
+    dialog.querySelector('button').onclick = () => dialog.close();
+    let language = navigator.language.split('-')[0];
+    if (!Object.hasOwn(TEXT, language)) language = 'en';
+    const el = (tag, text) => {
+      const node = document.createElement(tag);
+      node.textContent = text;
+      return node
+    };
+
+    function size(value) {
+      let n = Number(value) || 0;
+      const units = ['B', 'KiB', 'MiB', 'GiB', 'TiB', 'PiB'];
+      let i = 0;
+      while (n >= 1024 && i < units.length - 1) {
+        n /= 1024;
+        i++
+      }
+      return new Intl.NumberFormat(language, {
+        maximumFractionDigits: 1
+      }).format(n) + ' ' + units[i]
+    }
+    async function copy(value) {
+      try {
+        await navigator.clipboard.writeText(value);
+        byId('feedback').textContent = TEXT[language].copied
+      } catch {
+        byId('dialogTitle').textContent = '';
+        img.hidden = true;
+        field.hidden = false;
+        field.value = value;
+        dialog.showModal();
+        field.select()
+      }
+    }
+
+    function qr(i) {
+      field.hidden = true;
+      img.hidden = false;
+      img.src = '?qr=' + i;
+      byId('dialogTitle').textContent = TEXT[language].qr;
+      dialog.showModal()
+    }
+
+    function group(title, entries, start) {
+      if (!entries.length) return;
+      const section = el('section', '');
+      section.className = 'panel';
+      section.append(el('h2', title));
+      entries.forEach(([label, uri], i) => {
+        const row = el('div', '');
+        row.className = 'row';
+        const actions = el('div', '');
+        actions.className = 'actions';
+        const copyButton = el('button', ({
+            en: 'Copy',
+            fa: 'کپی',
+            ru: 'Копировать',
+            zh: '复制'
+          })[language]),
+          qrButton = el('button', 'QR');
+        copyButton.onclick = () => copy(uri);
+        qrButton.onclick = () => qr(start + i);
+        if (uri.startsWith('sing-box://import-remote-profile?url=')) {
+          const openLink = el('a', ({
+            en: 'Open app',
+            fa: 'باز کردن برنامه',
+            ru: 'Открыть',
+            zh: '打开应用'
+          })[language])
+          openLink.href = uri;
+          actions.append(openLink)
+        }
+        actions.append(copyButton, qrButton);
+        row.append(el('span', label), actions);
+        section.append(row)
+      });
+      byId('groups').append(section)
+    }
+
+    function render() {
+      const t = TEXT[language],
+        s = data.stats,
+        used = s.upload + s.download;
+      document.documentElement.lang = language;
+      document.documentElement.dir = language === 'fa' ? 'rtl' : 'ltr';
+      document.title = data.name + ' · xS-UI';
+      byId('name').textContent = data.name;
+      byId('status').textContent = data.active ? '' : ({
+        en: 'Inactive subscription',
+        fa: 'اشتراک غیرفعال',
+        ru: 'Подписка неактивна',
+        zh: '订阅已停用'
+      })[language];
+      document.querySelectorAll('nav button').forEach(b => {
+        b.setAttribute('aria-pressed', String(b.lang === language));
+        b.onclick = () => {
+          language = b.lang;
+          render()
+        }
+      });
+      byId('meter').value = s.total ? Math.min(100, used / s.total * 100) : 0;
+      byId('meter').setAttribute('aria-label', t.used);
+      const expiry = s.expire ? new Intl.DateTimeFormat(language, {
+        dateStyle: 'medium',
+        timeStyle: 'short'
+      }).format(new Date(s.expire * 1000)) : t.never;
+      const expiresLabel = ({
+        en: 'Expires',
+        fa: 'انقضا',
+        ru: 'Истекает',
+        zh: '到期时间'
+      })[language];
+      byId('stats').replaceChildren();
+      for (const [k, v] of [
+          [t.used, size(used)],
+          [t.remaining, s.total ? size(Math.max(0, s.total - used)) : t.unlimited],
+          [t.total, s.total ? size(s.total) : t.unlimited],
+          [expiresLabel, expiry]
+        ]) {
+        const cell = el('div', '');
+        cell.append(el('small', k), el('b', v));
+        byId('stats').append(cell)
+      }
+      byId('groups').replaceChildren();
+      const apps = data.apps || [],
+        configs = data.links || [];
+      group(t.subscriptions, apps.map((u, i) => [t.apps[i], u]), 0);
+      group(t.configs, configs.map(u => {
+        let name = u.split('://')[0];
+        try {
+          name = decodeURIComponent(new URL(u).hash.slice(1)) || name
+        } catch {}
+        return [name, u]
+      }), apps.length)
+    }
+    render();
+
+  </script>
+</body>
+
+</html>

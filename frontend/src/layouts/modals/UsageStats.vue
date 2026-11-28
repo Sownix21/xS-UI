@@ -13,7 +13,6 @@
       <v-card-title>
         <v-row>
           <v-col>{{ $t('main.stats.title') }}</v-col>
-          <v-spacer />
           <v-col cols="auto">
             <v-icon
               v-tooltip:top="$t('actions.update')"

@@ -24,6 +24,10 @@ export interface Client {
   connectionLimit?: number
   delayStart?: boolean
   autoReset?: boolean
+  subscriptionURL?: string
+  portalURL?: string
+  subscriptionMode?: string
+  resetMonthDay?: number
   resetDays?: number
   nextReset?: number
   totalUp?: number

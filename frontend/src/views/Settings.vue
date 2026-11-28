@@ -65,6 +65,17 @@
         </v-col>
       </v-row>
       <v-alert
+        v-if="trial?.id"
+        type="warning"
+        variant="tonal"
+        class="mb-4"
+      >
+        {{ $t('setting.listenerDeadline', { time: new Date(trial.expiresAt * 1000).toLocaleTimeString() }) }}
+        <v-btn @click="confirmTrial">
+          {{ $t('setting.keepAddress') }}
+        </v-btn>
+      </v-alert>
+      <v-alert
         v-if="maintenance"
         type="warning"
         variant="tonal"
@@ -447,6 +458,13 @@ const settings = ref({
 // The panel settings, exactly as the block above spells them out.
 type PanelSettings = typeof settings.value
 
+const trial = ref<{ id: string; expiresAt: number }>()
+async function confirmTrial() {
+  if (!trial.value?.id) return
+  const result = await HttpUtils.post('api/confirmListener', { id: trial.value.id })
+  if (result.success) trial.value = undefined
+}
+
 onMounted(async () => {
   loading.value = true
   try {
@@ -454,6 +472,8 @@ onMounted(async () => {
     if (msg.success && msg.obj) {
       originalListener = { ...msg.obj }
       setData(msg.obj)
+      const pending = await HttpUtils.get<{ id: string; expiresAt: number }>('api/listenerTrial', {})
+      if (pending.success) trial.value = pending.obj
     }
   } finally { loading.value = false }
 })
@@ -506,6 +526,8 @@ const restartApp = async () => {
   loading.value = true
   try {
     const url = restartURL(settings.value, originalListener, window.location.href)
+    if (originalListener && (['webListen', 'webPort', 'webDomain', 'webPath', 'webCertFile', 'webKeyFile', 'webURI'] as const)
+      .some(key => originalListener?.[key] !== settings.value[key]) && !confirm(i18n.global.t('setting.listenerBeforeRestart'))) return
     const msg = await HttpUtils.post('api/restartApp', {}, { timeout: 15000 })
     if (msg.success) {
       await sleep(3500)

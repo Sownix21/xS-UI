@@ -126,7 +126,7 @@
         v-for="i in reloadItems"
         :key="i"
         class="metric-card"
-        :class="{ 'metric-wide': !i.startsWith('g-') }"
+        :class="{ 'metric-wide': i.startsWith('h-'), 'metric-info': i.startsWith('i-') }"
       >
         <v-card-title class="metric-heading">
           <v-icon

@@ -434,9 +434,14 @@ func (s *SettingService) GetFinalSubURI(host string) (string, error) {
 	if (*allSetting)["subDomain"] != "" {
 		host = (*allSetting)["subDomain"]
 	}
-	port := ":" + (*allSetting)["subPort"]
+	if strings.Contains(host, ":") && !strings.HasPrefix(host, "[") {
+		host = "[" + host + "]"
+	}
+	port := (*allSetting)["subPort"]
 	if (port == "80" && protocol == "http") || (port == "443" && protocol == "https") {
 		port = ""
+	} else if port != "" {
+		port = ":" + port
 	}
 	return protocol + "://" + host + port + (*allSetting)["subPath"], nil
 }
@@ -465,6 +470,10 @@ func (s *SettingService) Save(tx *gorm.DB, data json.RawMessage) error {
 	var err error
 	var settings map[string]string
 	err = json.Unmarshal(data, &settings)
+	if err != nil {
+		return err
+	}
+	before, err := listenerValues(tx)
 	if err != nil {
 		return err
 	}
@@ -617,7 +626,7 @@ func (s *SettingService) Save(tx *gorm.DB, data json.RawMessage) error {
 			}
 		}
 	}
-	return nil
+	return stageListenerChanges(tx, before)
 }
 
 func (s *SettingService) GetSubJsonExt() (string, error) {

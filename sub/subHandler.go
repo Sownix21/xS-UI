@@ -23,6 +23,9 @@ func NewSubHandler(g *gin.RouterGroup) {
 }
 
 func (s *SubHandler) initRouter(g *gin.RouterGroup) {
+	g.GET("/p/:key", s.portal)
+	g.GET("/t/:token", s.subs)
+	g.HEAD("/t/:token", s.subHeaders)
 	g.GET("/:subid", s.subs)
 	g.HEAD("/:subid", s.subHeaders)
 }
@@ -32,6 +35,9 @@ func (s *SubHandler) subs(c *gin.Context) {
 	var result *string
 	var err error
 	subId := c.Param("subid")
+	if token := c.Param("token"); token != "" {
+		subId = "/t/" + token
+	}
 	format, isFormat := c.GetQuery("format")
 	if !isFormat {
 		c.Writer.Header().Add("Vary", "User-Agent")
@@ -60,6 +66,9 @@ func (s *SubHandler) subs(c *gin.Context) {
 
 func (s *SubHandler) subHeaders(c *gin.Context) {
 	subId := c.Param("subid")
+	if token := c.Param("token"); token != "" {
+		subId = "/t/" + token
+	}
 	client, err := s.SubService.getClientBySubId(subId)
 	if err != nil {
 		logger.Error(err)

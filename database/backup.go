@@ -67,15 +67,25 @@ func GetDb(exclude string) ([]byte, error) {
 		return nil, err
 	}
 
-	for _, t := range schema() {
-		if excluded[t.name] {
-			continue
+	err = db.Transaction(func(snapshot *gorm.DB) error {
+		for _, t := range schema() {
+			if excluded[t.name] {
+				continue
+			}
+			source := snapshot
+			if t.name == "settings" {
+				source = snapshot.Where("key <> ?", "_webListenerTrial")
+			}
+			if err := t.copyRows(source, backupDb); err != nil {
+				return common.NewErrorf("backing up %s: %v", t.name, err)
+			}
 		}
-		if err := t.copyRows(db, backupDb); err != nil {
-			return nil, common.NewErrorf("backing up %s: %v", t.name, err)
-		}
-	}
 
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
 	// Fold the WAL in, or the bytes read below miss whatever is still in it.
 	if err = backupDb.Exec("PRAGMA wal_checkpoint(TRUNCATE);").Error; err != nil {
 		return nil, err
@@ -86,6 +96,16 @@ func GetDb(exclude string) ([]byte, error) {
 }
 
 func ImportDB(file multipart.File) error {
+	if err := restoreDatabase(file); err != nil {
+		return err
+	}
+	if err := SendSighup(); err != nil {
+		return common.NewErrorf("Error restarting app: %v", err)
+	}
+	return nil
+}
+
+func restoreDatabase(file multipart.File) error {
 	// Check if the file is a SQLite database
 	isValidDb, err := IsSQLiteDB(file)
 	if err != nil {
@@ -137,7 +157,7 @@ func ImportDB(file multipart.File) error {
 	removeSidecars(dbPath)
 
 	// Keep the pre-import database, timestamped, so a bad import is recoverable.
-	fallbackPath := fmt.Sprintf("%s.backup-%s", dbPath, time.Now().Format("20060102-150405"))
+	fallbackPath := fmt.Sprintf("%s.backup-%s", dbPath, time.Now().Format("20060102-150405.000000000"))
 	if err = os.Rename(dbPath, fallbackPath); err != nil {
 		reopen(dbPath)
 		return common.NewErrorf("Error backing up current db file: %v", err)
@@ -161,11 +181,6 @@ func ImportDB(file multipart.File) error {
 	}
 
 	logger.Info("database imported; previous database kept at ", fallbackPath)
-
-	// Restart app
-	if err = SendSighup(); err != nil {
-		return common.NewErrorf("Error restarting app: %v", err)
-	}
 
 	return nil
 }
