@@ -197,10 +197,15 @@ jobs:
       - name: Build cronet lib and set toolchain env (CC, CXX, CGO_LDFLAGS, PATH)
         if: matrix.naive
         run: |
-          set -e
+          set -euo pipefail
           cd ~/cronet-go
-          go run ./cmd/build-naive --target=linux/${{ matrix.arch }} --libc=musl download-toolchain
-          go run ./cmd/build-naive --target=linux/${{ matrix.arch }} --libc=musl env | while IFS= read -r line; do
+          toolchain=(go run ./cmd/build-naive --target=linux/${{ matrix.arch }} --libc=musl)
+          if ! "${toolchain[@]}" download-toolchain; then
+            # The pinned OpenWrt SDK is also served by OpenWrt's infrastructure mirror.
+            sed -i 's|https://downloads.openwrt.org/|https://mirror-03.infra.openwrt.org/|g' naiveproxy/src/get-openwrt.sh
+            "${toolchain[@]}" download-toolchain
+          fi
+          "${toolchain[@]}" env | while IFS= read -r line; do
             line="${line#export }"
             [[ -z "$line" ]] && continue
             echo "$line" >> $GITHUB_ENV
