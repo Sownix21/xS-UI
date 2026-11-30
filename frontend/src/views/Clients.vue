@@ -304,6 +304,7 @@
               :model-value="percent(item)"
               :color="percentColor(item)"
               :aria-label="$t('stats.volume')"
+              location="bottom"
             />
           </div>
         </template>
