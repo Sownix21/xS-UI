@@ -3,10 +3,39 @@ package service
 import (
 	"archive/tar"
 	"compress/gzip"
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"testing"
 )
+
+func TestForkReleaseLookup(t *testing.T) {
+	const forkRelease = "https://github.com/Sownix21/xS-UI/releases/tag/v1.0.1"
+	for _, tc := range []struct {
+		name, url, wantTag string
+		status             int
+		wantErr            bool
+	}{
+		{"no published release", "", "", 404, false},
+		{"fork release", forkRelease, "v1.0.1", 200, false},
+		{"upstream release", "https://github.com/alireza0/s-ui/releases/tag/v1.6.9", "", 200, true},
+		{"rate limited", "", "", 403, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				w.WriteHeader(tc.status)
+				_ = json.NewEncoder(w).Encode(map[string]string{"tag_name": "v1.0.1", "html_url": tc.url})
+			}))
+			defer server.Close()
+			tag, url, err := fetchLatestRelease(server.URL)
+			if tag != tc.wantTag || (err != nil) != tc.wantErr || (tc.wantTag != "" && url != forkRelease) {
+				t.Fatalf("release lookup returned (%q, %q, %v)", tag, url, err)
+			}
+		})
+	}
+}
 
 func TestIsNewerVersion(t *testing.T) {
 	cases := []struct {

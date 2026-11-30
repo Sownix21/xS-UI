@@ -475,6 +475,10 @@ export default {
       ifName: "Имя интерфейса",
       excludeMptcp: "Исключить MPTCP",
       fallbackRuleIndex: "Индекс правила iproute2 fallback",
+      udp_mapping: "Сопоставление UDP NAT",
+      udp_filtering: "Фильтрация UDP NAT",
+      routeAddr: "Маршрутизируемые адреса",
+      routeExcludeAddr: "Исключённые из маршрутизации адреса",
     },
     vless: {
       flow: "Поток",
@@ -560,7 +564,10 @@ export default {
     anytls: {
       idleInterval: "Интервал проверки неактивных сессий",
       idleTimeout: "Тайм-аут неактивной сессии",
-      minIdle: "Минимум неактивных сессий"
+      minIdle: "Минимум неактивных сессий",
+      paddingDefault: "По умолчанию",
+      paddingRandom: "Случайная",
+      paddingCustom: "Своя"
     },
   },
   in: {
@@ -607,6 +614,7 @@ export default {
     idleTimeout: "Таймаут бездействия",
     pingTimeout: "Таймаут пинга",
     grpcServiceName: "Имя службы",
+    grpcServiceNameSlash: "Содержит «/»: большинство клиентов (Xray, sing-box) не подключатся. Используйте буквы, цифры, - _ .",
     grpcPws: "Разрешить без потока",
   },
   mux: {
@@ -646,6 +654,7 @@ export default {
     rulesetMatchSrc: "Набор правил для соответствия источника IPcidr",
     preferredBy: "Предпочтительный исходящий",
     interfaceAddr: "Адрес интерфейса",
+    process: "Процесс",
     options: "Параметры правила",
     domainRules: "Домен/IP",
     srcIpRules: "Источник IP",

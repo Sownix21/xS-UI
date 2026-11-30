@@ -211,6 +211,21 @@ describe('components write through to the object their parent owns', () => {
   })
 })
 
+it('edits the supported TUN NAT fields independently and clears them to the core default', async () => {
+  const component = (await import('./protocols/Tun.vue')).default
+  const data = { type: 'tun', stack: 'system', udp_mapping: 'address_dependent' }
+  const wrapper = mount(component as Component, { props: { data }, global: { plugins: [vuetify, i18n] } })
+  const selects = wrapper.findAllComponents({ name: 'VSelect' })
+  const mapping = selects.find(select => select.props('label') === i18n.global.t('types.tun.udp_mapping'))!
+  const filtering = selects.find(select => select.props('label') === i18n.global.t('types.tun.udp_filtering'))!
+  filtering.vm.$emit('update:modelValue', 'address_and_port_dependent')
+  expect(data).toMatchObject({ udp_mapping: 'address_dependent', udp_filtering: 'address_and_port_dependent' })
+  mapping.vm.$emit('update:modelValue', null)
+  expect(data).not.toHaveProperty('udp_mapping')
+  expect(data).not.toHaveProperty('endpoint_independent_nat')
+  wrapper.unmount()
+})
+
 // Regression: the key accessors look the peer up in the endpoint's key store by
 // public key. The getters allowed for a miss, the setters did not, so editing a
 // peer the store does not know threw on keys[-1]. Vue turns that into a handled

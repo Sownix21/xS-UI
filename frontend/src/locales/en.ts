@@ -475,6 +475,10 @@ export default {
       ifName: "Interface Name",
       excludeMptcp: "Exclude MPTCP",
       fallbackRuleIndex: "iproute2 Fallback Rule Index",
+      udp_mapping: "UDP NAT mapping",
+      udp_filtering: "UDP NAT filtering",
+      routeAddr: "Route Addresses",
+      routeExcludeAddr: "Route Exclude Addresses",
     },
     vless: {
       flow: "Flow",
@@ -555,6 +559,9 @@ export default {
       idleInterval: "Idle Session Check Interval",
       idleTimeout: "Idle Session Timeout",
       minIdle: "Minimum Idle Session",
+      paddingDefault: "Default",
+      paddingRandom: "Random",
+      paddingCustom: "Custom",
     },
     naive: {
       insecureConcurrency: "Insecure Concurrency",
@@ -607,6 +614,7 @@ export default {
     idleTimeout: "Idle Timeout",
     pingTimeout: "Ping Timeout",
     grpcServiceName: "Service Name",
+    grpcServiceNameSlash: "Contains \"/\": most clients (Xray, sing-box) will not connect. Use letters, digits, - _ .",
     grpcPws: "Permit Without Stream",
   },
   mux: {
@@ -646,6 +654,7 @@ export default {
     rulesetMatchSrc: "Ruleset IPcidr Match Source",
     preferredBy: "Preferred By (Outbound)",
     interfaceAddr: "Interface Address",
+    process: "Process",
     options: "Rule Options",
     domainRules: "Domain/IP",
     srcIpRules: "Source IP",

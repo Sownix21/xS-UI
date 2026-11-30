@@ -475,6 +475,10 @@ export default {
       ifName: "Tên Giao diện",
       excludeMptcp: "Loại trừ MPTCP",
       fallbackRuleIndex: "Chỉ số quy tắc dự phòng iproute2",
+      udp_mapping: "Ánh xạ NAT UDP",
+      udp_filtering: "Lọc NAT UDP",
+      routeAddr: "Địa chỉ định tuyến",
+      routeExcludeAddr: "Địa chỉ loại trừ định tuyến",
     },
     vless: {
       flow: "Luồng",
@@ -560,7 +564,10 @@ export default {
     anytls: {
       idleInterval: "Khoảng kiểm tra phiên nhàn rỗi",
       idleTimeout: "Thời gian chờ phiên nhàn rỗi",
-      minIdle: "Số phiên nhàn rỗi tối thiểu"
+      minIdle: "Số phiên nhàn rỗi tối thiểu",
+      paddingDefault: "Mặc định",
+      paddingRandom: "Ngẫu nhiên",
+      paddingCustom: "Tùy chỉnh"
     },
   },
   in: {
@@ -607,6 +614,7 @@ export default {
     idleTimeout: "Thời gian Chờ Chờ đợi",
     pingTimeout: "Thời gian Chờ Ping",
     grpcServiceName: "Tên Dịch vụ",
+    grpcServiceNameSlash: "Chứa \"/\": hầu hết client (Xray, sing-box) sẽ không kết nối được. Chỉ dùng chữ, số và - _ .",
     grpcPws: "Cho phép mà không Có Luồng",
   },
   mux: {
@@ -646,6 +654,7 @@ export default {
     rulesetMatchSrc: "Bộ quy tắc IPcidr Phù hợp Nguồn",
     preferredBy: "Ưu tiên theo đầu ra",
     interfaceAddr: "Địa chỉ giao diện",
+    process: "Tiến trình",
     options: "Tùy chọn Quy tắc",
     domainRules: "Tên miền/IP",
     srcIpRules: "IP Nguồn",

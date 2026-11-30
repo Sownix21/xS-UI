@@ -61,7 +61,7 @@ func (s *UpdateService) CheckUpdate() UpdateInfo {
 
 	current := config.GetVersion()
 	info := UpdateInfo{Current: current, Method: updateMethod()}
-	tag, url, err := fetchLatestRelease()
+	tag, url, err := fetchLatestRelease(latestReleaseURL)
 	updateCache.ttl = updateCheckTTL
 	if err != nil {
 		logger.Warning("unable to check for a new release:", err)
@@ -77,8 +77,8 @@ func (s *UpdateService) CheckUpdate() UpdateInfo {
 	return info
 }
 
-func fetchLatestRelease() (string, string, error) {
-	req, err := http.NewRequest("GET", latestReleaseURL, nil)
+func fetchLatestRelease(endpoint string) (string, string, error) {
+	req, err := http.NewRequest("GET", endpoint, nil)
 	if err != nil {
 		return "", "", err
 	}
@@ -91,6 +91,10 @@ func fetchLatestRelease() (string, string, error) {
 		return "", "", err
 	}
 	defer resp.Body.Close()
+	// GitHub returns 404 until this repository has a published stable release.
+	if resp.StatusCode == http.StatusNotFound {
+		return "", "", nil
+	}
 	if resp.StatusCode != http.StatusOK {
 		return "", "", common.NewErrorf("release check: unexpected status code %d", resp.StatusCode)
 	}
@@ -107,7 +111,7 @@ func fetchLatestRelease() (string, string, error) {
 	// The panel renders this URL as a link the operator is invited to
 	// click while logged in, and Vue's href binding does not filter
 	// schemes, so only the expected GitHub URL is handed on.
-	if !strings.HasPrefix(release.HtmlURL, "https://github.com/") {
+	if !strings.HasPrefix(release.HtmlURL, "https://github.com/Sownix21/xS-UI/releases/tag/") {
 		return "", "", common.NewError("release check: unexpected URL in the answer")
 	}
 	return release.TagName, release.HtmlURL, nil

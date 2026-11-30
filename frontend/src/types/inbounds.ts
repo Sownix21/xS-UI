@@ -166,6 +166,8 @@ export interface Tun extends InboundBasics {
   mtu?: number
   udp_timeout?: string
   stack?: string
+  udp_mapping?: string
+  udp_filtering?: string
   auto_route?: boolean
   strict_route?: boolean
   auto_redirect?: boolean
@@ -173,8 +175,8 @@ export interface Tun extends InboundBasics {
   auto_redirect_iproute2_fallback_rule_index?: number
   // auto_redirect_input_mark?: string
   // auto_redirect_output_mark?: string
-  // route_address?: string[]
-  // route_exclude_address?: string[]
+  route_address?: string[]
+  route_exclude_address?: string[]
   // include_interface?: string[]
   // exclude_interface?: string[]
   // include_uid?: string[]
@@ -254,17 +256,8 @@ const defaultValues: Record<InType, Inbound> = {
   tuic: <TUIC>{ type: InTypes.TUIC, congestion_control: "cubic", tls_id: 0 },
   hysteria2: <Hysteria2>{ type: InTypes.Hysteria2, tls_id: 0 },
   vless: <VLESS>{ type: InTypes.VLESS, tls_id: 0, transport: {} },
-  anytls: <AnyTls>{ type: InTypes.AnyTls, tls_id: 0, padding_scheme: [
-    "stop=8",
-    "0=30-30",
-    "1=100-400",
-    "2=400-500,c,500-1000,c,500-1000,c,500-1000,c,500-1000",
-    "3=9-9,500-1000",
-    "4=500-1000",
-    "5=500-1000",
-    "6=500-1000",
-    "7=500-1000"
-  ]},
+  // No padding_scheme: empty means the core default, which follows the library.
+  anytls: <AnyTls>{ type: InTypes.AnyTls, tls_id: 0 },
   tun: <Tun>{ type: InTypes.Tun, mtu: 9000, stack: 'system', udp_timeout: '5m', auto_route: false },
   redirect: <Redirect>{ type: InTypes.Redirect },
   tproxy: <TProxy>{ type: InTypes.TProxy },

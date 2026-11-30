@@ -475,6 +475,10 @@ export default {
       ifName: "نام اینترفیس",
       excludeMptcp: "حذف MPTCP",
       fallbackRuleIndex: "شاخص قوانین fallback در iproute2",
+      udp_mapping: "نگاشت NAT برای UDP",
+      udp_filtering: "فیلتر NAT برای UDP",
+      routeAddr: "آدرس‌های مسیریابی",
+      routeExcludeAddr: "آدرس‌های مستثنی از مسیریابی",
     },
     vless: {
       flow: "جریان",
@@ -561,6 +565,9 @@ export default {
       idleInterval: "فاصله بررسی جلسه غیرفعال",
       idleTimeout: "زمان پایان جلسه غیرفعال",
       minIdle: "حداقل جلسات غیرفعال",
+      paddingDefault: "پیش‌فرض",
+      paddingRandom: "تصادفی",
+      paddingCustom: "سفارشی",
     },
   },
   in: {
@@ -607,6 +614,7 @@ export default {
     idleTimeout: "مهلت بیکاری",
     pingTimeout: "مهلت پینگ",
     grpcServiceName: "نام سرویس",
+    grpcServiceNameSlash: "شامل «/» است: بیشتر کلاینت‌ها (Xray و sing-box) وصل نمی‌شوند. فقط از حروف، اعداد و - _ . استفاده کنید",
     grpcPws: "حفظ ارتباط بدون دیتا",
   },
   mux: {
@@ -646,6 +654,7 @@ export default {
     rulesetMatchSrc: "تطابق آدرس‌های مبدا با مجموعه قوانین",
     preferredBy: "ترجیح داده شده توسط",
     interfaceAddr: "آدرس رابط شبکه",
+    process: "پروسه",
     options: "گزینه‌های قوانین",
     domainRules: "دامنه/آدرس",
     srcIpRules: "آدرس مبدا",

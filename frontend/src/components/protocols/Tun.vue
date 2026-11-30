@@ -71,6 +71,25 @@
     </v-row>
     <v-row>
       <v-col
+        v-for="field in natFields"
+        :key="field"
+        cols="12"
+        sm="6"
+      >
+        <v-select
+          :model-value="data[field]"
+          :items="natModes"
+          :label="$t('types.tun.' + field)"
+          placeholder="endpoint_independent"
+          persistent-placeholder
+          clearable
+          hide-details
+          @update:model-value="setNatMode(field, $event)"
+        />
+      </v-col>
+    </v-row>
+    <v-row>
+      <v-col
         cols="12"
         sm="6"
         md="4"
@@ -136,6 +155,30 @@
         />
       </v-col>
     </v-row>
+    <v-row v-if="autoRoute">
+      <v-col
+        cols="12"
+        sm="6"
+      >
+        <v-text-field
+          v-model="routeAddrs"
+          :label="$t('types.tun.routeAddr') + ' ' + $t('commaSeparated')"
+          placeholder="0.0.0.0/1,128.0.0.0/1"
+          hide-details
+        />
+      </v-col>
+      <v-col
+        cols="12"
+        sm="6"
+      >
+        <v-text-field
+          v-model="routeExcludeAddrs"
+          :label="$t('types.tun.routeExcludeAddr') + ' ' + $t('commaSeparated')"
+          placeholder="192.168.0.0/16"
+          hide-details
+        />
+      </v-col>
+    </v-row>
   </v-card>
 </template>
 
@@ -150,11 +193,15 @@ interface TunData {
   mtu?: number
   udp_timeout?: string
   stack?: string
+  udp_mapping?: string
+  udp_filtering?: string
   auto_route?: boolean
   strict_route?: boolean
   auto_redirect?: boolean
   exclude_mptcp?: boolean
   auto_redirect_iproute2_fallback_rule_index?: number
+  route_address?: string[]
+  route_exclude_address?: string[]
 }
 
 // The parent owns the object and this component edits it in place, so it is a
@@ -171,6 +218,29 @@ const addrs = computed({
   set: (v:string) => { data.value.address = v.length > 0 ? v.split(',') : undefined },
 })
 
+function parsePrefixes(value: string | null) {
+  const prefixes = (value ?? '').split(',').map(prefix => prefix.trim()).filter(Boolean)
+  return prefixes.length ? prefixes : undefined
+}
+
+const routeAddrs = computed({
+  get: (): string | undefined => data.value.route_address?.join(','),
+  set: (v: string) => { data.value.route_address = parsePrefixes(v) },
+})
+
+const routeExcludeAddrs = computed({
+  get: (): string | undefined => data.value.route_exclude_address?.join(','),
+  set: (v: string) => { data.value.route_exclude_address = parsePrefixes(v) },
+})
+
+const natFields = ['udp_mapping', 'udp_filtering'] as const
+const natModes = ['endpoint_independent', 'address_dependent', 'address_and_port_dependent']
+
+function setNatMode(field: typeof natFields[number], mode: string | null) {
+  if (mode) data.value[field] = mode
+  else delete data.value[field]
+}
+
 const udpTimeout = computed({
   get: (): number => data.value.udp_timeout ? parseInt(data.value.udp_timeout.replace('m','')) : 5,
   set: (v:number) => { data.value.udp_timeout = v > 0 ? v + 'm' : '5m' },
@@ -182,6 +252,10 @@ const autoRoute = computed({
     data.value.auto_route = v
     data.value.auto_redirect = v ? false : undefined
     data.value.strict_route = v ? false : undefined
+    if (!v) {
+      delete data.value.route_address
+      delete data.value.route_exclude_address
+    }
   },
 })
 
