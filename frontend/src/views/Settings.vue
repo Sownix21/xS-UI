@@ -94,7 +94,8 @@
               <v-text-field
                 v-model="settings.webListen"
                 :label="$t('setting.addr')"
-                hide-details
+                :hint="$t('setting.listenHint')"
+                persistent-hint
               />
             </v-col>
             <v-col
@@ -129,7 +130,8 @@
               <v-text-field
                 v-model="settings.webDomain"
                 :label="$t('setting.domain')"
-                hide-details
+                :hint="$t('setting.domainHint')"
+                persistent-hint
               />
             </v-col>
             <v-col
@@ -283,7 +285,8 @@
               <v-text-field
                 v-model="settings.subListen"
                 :label="$t('setting.addr')"
-                hide-details
+                :hint="$t('setting.listenHint')"
+                persistent-hint
               />
             </v-col>
             <v-col
@@ -333,7 +336,8 @@
               <v-text-field
                 v-model="settings.subDomain"
                 :label="$t('setting.domain')"
-                hide-details
+                :hint="$t('setting.domainHint')"
+                persistent-hint
               />
             </v-col>
             <v-col

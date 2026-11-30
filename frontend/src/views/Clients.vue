@@ -233,7 +233,10 @@
         @update:items-per-page="setItemPerPage($event)"
       >
         <template #item.name="{ item }">
-          <span class="client-identity">
+          <span
+            class="client-identity"
+            dir="ltr"
+          >
             <span
               v-tooltip:top="usageHint(item)"
               tabindex="0"
@@ -287,22 +290,22 @@
         <template #item.volume="{ item }">
           <div
             v-tooltip:top="'↓' + HumanReadable.sizeFormat(item.down) + ' - ' + HumanReadable.sizeFormat(item.up) + '↑'"
-            class="text-start"
+            class="client-quota"
           >
             <v-chip
               size="small"
               :color="item.volume==0 ? 'success' : item.volume<=(item.up + item.down)? 'error': ''"
-              label
+              rounded="pill"
             >
               {{ HumanReadable.sizeFormat(item.up + item.down) + ' / ' + (item.volume == 0 ? $t('unlimited') : HumanReadable.sizeFormat(item.volume)) }}
             </v-chip>
+            <v-progress-linear
+              v-if="item.volume>0"
+              :model-value="percent(item)"
+              :color="percentColor(item)"
+              :aria-label="$t('stats.volume')"
+            />
           </div>
-          <v-progress-linear
-            v-if="item.volume>0"
-            :model-value="percent(item)"
-            :color="percentColor(item)"
-            bottom
-          />
         </template>
         <template #item.expiry="{ item }">
           <div class="text-start">
@@ -523,7 +526,7 @@ const usageHint = (item: Client) => {
 
 const rejections = computed(() => new Map(Object.entries(Data().onlines.ipRejections ?? {})))
 const headers = [
-  { title: i18n.global.t('client.name'), key: 'name' },
+  { title: i18n.global.t('client.name'), key: 'name', headerProps: { class: 'client-name-column' }, cellProps: { class: 'client-name-column' } },
   { title: i18n.global.t('enable'), key: 'enable' },
   { title: i18n.global.t('client.desc'), key: 'desc' },
   { title: i18n.global.t('client.group'), key: 'group' },

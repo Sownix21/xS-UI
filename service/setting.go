@@ -1,6 +1,7 @@
 package service
 
 import (
+	"context"
 	"crypto/tls"
 	"encoding/json"
 	"golang.org/x/net/idna"
@@ -494,6 +495,21 @@ func (s *SettingService) Save(tx *gorm.DB, data json.RawMessage) error {
 		obj = normalizeSettingValue(obj)
 
 		switch key {
+		case "webListen", "subListen":
+			if obj != "" {
+				// Use a spare port so the running listener can stay online during validation.
+				// This also supports local hostnames and scoped IPv6 just like the real listener.
+				ctx, cancel := context.WithTimeout(tx.Statement.Context, 3*time.Second)
+				var lc net.ListenConfig
+				probe, bindErr := lc.Listen(ctx, "tcp", net.JoinHostPort(obj, "0"))
+				cancel()
+				if bindErr != nil {
+					return common.NewErrorf("%s: cannot bind to %q on this server. Use a local interface address or leave it blank for all interfaces. Enter the public hostname in Domain. (%v)", key, obj, bindErr)
+				}
+				if err := probe.Close(); err != nil {
+					return err
+				}
+			}
 		case "subDashboardTheme":
 			switch obj {
 			case "glass", "cyberpunk", "neon", "stealth", "vintage", "technological", "coastal":
