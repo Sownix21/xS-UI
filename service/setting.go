@@ -747,7 +747,7 @@ func (s *SettingService) Save(tx *gorm.DB, data json.RawMessage) error {
 			if values[0] == "" {
 				set, missing = pair[1], pair[0]
 			}
-			return errors.New("TLS needs both a certificate and a key: ", set,
+			return common.NewError("TLS needs both a certificate and a key: ", set,
 				" is set but ", missing, " is empty. Set both to serve HTTPS, or clear both to serve HTTP.")
 		}
 		if values[0] != "" {
