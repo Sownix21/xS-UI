@@ -22,7 +22,7 @@ func TestSubscriptionLifecycle(t *testing.T) {
 			t.Fatal(action, err)
 		}
 	}
-	legacy := createClient(t, db, &model.Client{Name: "legacy", Enable: true, PortalKey: "prior-page"})
+	legacy := createClient(t, db, &model.Client{Name: "legacy", Enable: true, PortalKey: "prior-page", LegacyPortalKey: "old-page"})
 	id, _ := json.Marshal(legacy.Id)
 	save("migrateLink", string(id))
 	migrated := reload(t, db, legacy.Id)
@@ -37,7 +37,7 @@ func TestSubscriptionLifecycle(t *testing.T) {
 	save("disableLegacy", string(id))
 	save("rotateLink", string(id))
 	rotated := reload(t, db, legacy.Id)
-	if !rotated.LegacyLinkDisabled || rotated.SubscriptionToken == migrated.SubscriptionToken || rotated.PortalKey == migrated.PortalKey {
+	if rotated.LegacyPortalKey != "" || !rotated.LegacyLinkDisabled || rotated.SubscriptionToken == migrated.SubscriptionToken || rotated.PortalKey == migrated.PortalKey {
 		t.Fatal("rotation did not revoke links")
 	}
 	save("new", `{"enable":true,"name":"new-client","inbounds":[],"config":{},"links":[]}`)

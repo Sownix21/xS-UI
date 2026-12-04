@@ -7,13 +7,16 @@
   .account h1 { font-style: italic; font-weight: 500; }
   .account .stats { border-top: 1px solid var(--edge); padding-top: 1rem; }
   button { border-radius: 4px; }
+  .ledger {background:var(--pane);padding:clamp(1rem,3vw,2rem);border:1px solid var(--edge);}
+.ledger header {display:block;text-align:center;padding:1rem 0;} .ledger-totals {padding:1rem 0;border-bottom:3px double var(--edge);text-align:center;}
+.ledger-totals progress {height:3px;margin:.6rem 0 0;} .ledger .grid {margin-top:1.5rem;}
+.ledger .grid .panel {border:0;background:transparent;padding:0 .8rem;} .ledger h2 {font-size:1.6rem;font-style:italic;} .ledger button {border-style:dotted;}
+@media(min-width:720px){.ledger .grid .panel+.panel {border-inline-start:1px solid var(--edge);}}
 </style>
 {{end}}
 
-{{define "account"}}
-<section class="panel account" data-theme="vintage">
-  {{template "identity"}}
-  {{template "readouts"}}
-  {{template "quota"}}
-</section>
+{{define "layout"}}
+<article class="ledger" data-theme="vintage">
+  <header class="account">{{template "identity"}}</header>
+  <section class="ledger-totals">{{template "readouts"}}{{template "quota"}}</section>{{template "links"}}</article>
 {{end}}

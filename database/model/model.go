@@ -32,6 +32,7 @@ type Client struct {
 	// Name remains the traffic identity and the address of legacy subscriptions.
 	Name               string          `json:"name" form:"name" gorm:"index"`
 	PortalKey          string          `json:"-" gorm:"default:'';not null;uniqueIndex:idx_client_portal_key,where:portal_key <> ''"`
+	LegacyPortalKey    string          `json:"-" gorm:"default:'';not null;uniqueIndex:idx_client_legacy_portal,where:legacy_portal_key <> ''"`
 	PortalURL          string          `json:"portalURL,omitempty" gorm:"-"`
 	SubscriptionToken  string          `json:"-" gorm:"default:'';not null;uniqueIndex:idx_client_sub_token,where:subscription_token <> ''"`
 	LegacyLinkDisabled bool            `json:"-" gorm:"default:false;not null"`

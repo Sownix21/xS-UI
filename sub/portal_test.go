@@ -16,7 +16,7 @@ func TestSubscriberPageAccess(t *testing.T) {
 	antiProbingSeedClients(t)
 	db := database.GetDB()
 	client := db.Model(&model.Client{}).Where("name = ?", "regression-real")
-	if err := client.Updates(map[string]any{"portal_key": "private-page", "subscription_token": "private-sub", "legacy_link_disabled": true}).Error; err != nil {
+	if err := client.Updates(map[string]any{"portal_key": "private-page", "legacy_portal_key": "previous-page", "subscription_token": "private-sub", "legacy_link_disabled": true}).Error; err != nil {
 		t.Fatal(err)
 	}
 	router, base := antiProbingSubEngine(t)
@@ -29,6 +29,9 @@ func TestSubscriberPageAccess(t *testing.T) {
 		if r := request("GET", "p/"+key); r.Code != 404 {
 			t.Fatalf("wrong page credential: %d", r.Code)
 		}
+	}
+	if r := request("GET", "p/previous-page"); r.Code != 200 {
+		t.Fatalf("legacy dashboard link: %d", r.Code)
 	}
 	r := request("GET", "p/private-page")
 	if r.Code != 200 || !strings.Contains(r.Body.String(), "private-sub") || !strings.Contains(r.Header().Get("Cache-Control"), "no-store") || r.Header().Get("Referrer-Policy") != "no-referrer" {
@@ -46,11 +49,11 @@ func TestSubscriberPageAccess(t *testing.T) {
 		}
 		resp := request("GET", "p/private-page")
 		html := resp.Body.String()
-		if resp.Code != 200 || !strings.Contains(html, "data-theme=\""+theme+"\"") || strings.Contains(html, "happ://add/") || strings.Contains(html, "sing-box://import-remote-profile") {
+		if resp.Code != 200 || !strings.Contains(html, "data-theme=\""+theme+"\"") || strings.Contains(html, "ghostlane://add/") || strings.Contains(html, "happ://add/") || strings.Contains(html, "sing-box://import-remote-profile") {
 			t.Fatalf("invalid %s theme response: %d", theme, resp.Code)
 		}
 	}
-	for _, key := range []string{"singbox", "happ"} {
+	for _, key := range []string{"singbox", "happ", "ghostlane"} {
 		qr := request("GET", "p/private-page?qr="+key)
 		if qr.Code != 200 || qr.Header().Get("Content-Type") != "image/png" {
 			t.Fatalf("invalid %s QR", key)

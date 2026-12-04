@@ -38,7 +38,6 @@ from telegram.helpers import escape_markdown
 from telegram.request import HTTPXRequest
 from telegram.warnings import PTBUserWarning
 
-from .panel_api import PanelAPI
 from .backup import BackupTooLargeError, stream_response_to_file, validate_sqlite_database
 from .backup_bundle import MAX_BUNDLE_BYTES, build_bundle, load_bundle, restore_bundle, write_bundle
 from .config import Settings, validate_display_name
@@ -693,7 +692,6 @@ class APIClient:
         return None
 
 api_client = APIClient(SUI_HOST, SUI_TOKEN)
-panel_api = PanelAPI(sys.modules[__name__])
 
 async def create_or_edit_client(action: str, client_data: dict) -> dict:
     await api_client.ensure_session()
@@ -2101,7 +2099,6 @@ def get_main_menu_keyboard(is_admin=False, user_id: int | None = None):
             [InlineKeyboardButton(tr(uid, "links"), callback_data='manage_links'), InlineKeyboardButton(tr(uid, "broadcast"), callback_data='broadcast_message')],
             [InlineKeyboardButton(tr(uid, "inactive_users"), callback_data='check_inactive_users'), InlineKeyboardButton(tr(uid, "delete_user"), callback_data='delete_user_prompt')],
             [InlineKeyboardButton(tr(uid, "create_user"), callback_data='create_user_prompt'), InlineKeyboardButton(tr(uid, "edit_user"), callback_data='edit_user_prompt')],
-            [InlineKeyboardButton("xS-UI · API v2", callback_data="panel_menu")],
             [InlineKeyboardButton(tr(uid, "refresh"), callback_data='refresh_sub')],
             [InlineKeyboardButton(tr(uid, "settings"), callback_data='admin_settings')]
         ])
@@ -3702,9 +3699,7 @@ async def button_callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
         return
     metrics.record_command(user_id, f"button_{data}")
     try:
-        if data.startswith('panel_'):
-            await panel_api.callback(update, context)
-        elif data == 'language_settings':
+        if data == 'language_settings':
             await query.edit_message_text(tr(user_id, "choose_language"), reply_markup=language_keyboard())
         elif data.startswith('lang_set_'):
             language = data.removeprefix('lang_set_')
@@ -6434,7 +6429,6 @@ async def main():
     app.add_handler(CommandHandler("start", start))
     app.add_handler(CommandHandler("usage", usage))
     app.add_handler(CommandHandler("metrics", metrics_command))
-    app.add_handler(CommandHandler("panel", rate_limited(admin_only=True)(panel_api.command)))
     app.add_handler(CommandHandler("assign", assign))
     app.add_handler(CommandHandler("unlink", unlink_command))
     app.add_handler(CommandHandler("unblock", unblock_command))

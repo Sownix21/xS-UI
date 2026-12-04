@@ -2,8 +2,6 @@ package service
 
 import (
 	"bytes"
-	"crypto/rand"
-	"encoding/base64"
 	"encoding/json"
 	"strings"
 	"time"
@@ -19,21 +17,6 @@ import (
 )
 
 type ClientService struct{}
-
-// Sample 32-character alphanumeric tokens uniformly, requiring all three character classes.
-func newSubscriptionToken() string {
-	var entropy [24]byte
-	for {
-		rand.Read(entropy[:])
-		token := base64.RawStdEncoding.EncodeToString(entropy[:])
-		if !strings.ContainsAny(token, "+/") &&
-			strings.ContainsAny(token, "abcdefghijklmnopqrstuvwxyz") &&
-			strings.ContainsAny(token, "ABCDEFGHIJKLMNOPQRSTUVWXYZ") &&
-			strings.ContainsAny(token, "0123456789") {
-			return token
-		}
-	}
-}
 
 // Older API clients omit these fields on a full edit. Only an explicit zero
 // clears an existing limit.
@@ -139,8 +122,8 @@ func (s *ClientService) Save(tx *gorm.DB, act string, data json.RawMessage, host
 				return nil, common.NewError("new client cannot specify an id")
 			}
 			client.NextReset = initialReset(client.ResetMonthDay, client.NextReset)
-			client.PortalKey = rand.Text()
-			client.SubscriptionToken = newSubscriptionToken()
+			client.PortalKey = model.NewAccessToken()
+			client.SubscriptionToken = model.NewAccessToken()
 			client.LegacyLinkDisabled = true
 			client.CreatedAt = time.Now().Unix()
 			err = json.Unmarshal(client.Inbounds, &inboundIds)
@@ -180,8 +163,8 @@ func (s *ClientService) Save(tx *gorm.DB, act string, data json.RawMessage, host
 				return nil, common.NewError("new client cannot specify an id")
 			}
 			client.NextReset = initialReset(client.ResetMonthDay, client.NextReset)
-			client.PortalKey = rand.Text()
-			client.SubscriptionToken = newSubscriptionToken()
+			client.PortalKey = model.NewAccessToken()
+			client.SubscriptionToken = model.NewAccessToken()
 			client.LegacyLinkDisabled = true
 			client.CreatedAt = now
 			var ids []uint
@@ -258,9 +241,9 @@ func (s *ClientService) Save(tx *gorm.DB, act string, data json.RawMessage, host
 		var result *gorm.DB
 		switch act {
 		case "migrateLink":
-			result = q.Where("subscription_token = ''").Update("subscription_token", newSubscriptionToken())
+			result = q.Where("subscription_token = ''").Update("subscription_token", model.NewAccessToken())
 		case "rotateLink":
-			result = q.Where("subscription_token <> ''").Updates(map[string]any{"subscription_token": newSubscriptionToken(), "legacy_link_disabled": true, "portal_key": rand.Text()})
+			result = q.Where("subscription_token <> ''").Updates(map[string]any{"subscription_token": model.NewAccessToken(), "legacy_link_disabled": true, "portal_key": model.NewAccessToken(), "legacy_portal_key": ""})
 		case "disableLegacy":
 			result = q.Where("subscription_token <> '' AND legacy_link_disabled = false").Update("legacy_link_disabled", true)
 		}
@@ -829,6 +812,7 @@ func (s *ClientService) findInboundsChanges(tx *gorm.DB, client *model.Client, f
 		return nil, err
 	}
 	client.PortalKey = oldClient.PortalKey
+	client.LegacyPortalKey = oldClient.LegacyPortalKey
 	client.SubscriptionToken = oldClient.SubscriptionToken
 	client.LegacyLinkDisabled = oldClient.LegacyLinkDisabled
 	if fields.MonthDay == nil {

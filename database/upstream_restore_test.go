@@ -3,6 +3,7 @@ package database
 import (
 	"os"
 	"path/filepath"
+	"regexp"
 	"testing"
 
 	"github.com/Sownix21/xS-UI/config"
@@ -39,6 +40,7 @@ func TestRestoreUpstreamAndPanelBackups(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, sql := range []string{
+		"DROP INDEX idx_client_legacy_portal", "ALTER TABLE clients DROP COLUMN legacy_portal_key",
 		"DROP INDEX idx_client_sub_token", "DROP INDEX idx_client_portal_key",
 		"ALTER TABLE clients DROP COLUMN subscription_token", "ALTER TABLE clients DROP COLUMN portal_key",
 		"ALTER TABLE clients DROP COLUMN legacy_link_disabled", "ALTER TABLE clients DROP COLUMN reset_month_day",
@@ -56,7 +58,7 @@ func TestRestoreUpstreamAndPanelBackups(t *testing.T) {
 			t.Fatal(err)
 		}
 		defer f.Close()
-		if err := restoreDatabase(f); err != nil {
+		if _, err := importDB(f); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -80,7 +82,7 @@ func TestRestoreUpstreamAndPanelBackups(t *testing.T) {
 		return client
 	}
 	client := check()
-	if err := db.Model(&client).Update("subscription_token", "stored-token").Error; err != nil {
+	if err := db.Model(&client).Updates(map[string]any{"subscription_token": "stored-token", "portal_key": "ABCDEFGHIJKLMNOPQRSTUVWXYZ"}).Error; err != nil {
 		t.Fatal(err)
 	}
 	backup, err = GetDb("stats,changes")
@@ -92,7 +94,12 @@ func TestRestoreUpstreamAndPanelBackups(t *testing.T) {
 	}
 	apply(path)
 	after := check()
-	if client.PortalKey != after.PortalKey || after.SubscriptionToken != "stored-token" {
+	for _, pattern := range []string{"^[A-Za-z0-9]{32}$", "[a-z]", "[A-Z]", "[0-9]"} {
+		if !regexp.MustCompile(pattern).MatchString(after.PortalKey) {
+			t.Fatalf("invalid canonical dashboard key for %s", pattern)
+		}
+	}
+	if after.LegacyPortalKey != "ABCDEFGHIJKLMNOPQRSTUVWXYZ" || after.SubscriptionToken != "stored-token" {
 		t.Fatal("restore changed issued URLs")
 	}
 	testutil.CloseDB(t, db)

@@ -1,7 +1,6 @@
 package database
 
 import (
-	"crypto/rand"
 	"encoding/json"
 	"log"
 	"os"
@@ -125,12 +124,14 @@ func InitDB(dbPath string) error {
 	}
 	// Existing subscriptions keep their names, while dashboards always have private URLs.
 	err = db.Transaction(func(tx *gorm.DB) error {
-		var ids []uint
-		if err := tx.Model(&model.Client{}).Where("portal_key = ''").Pluck("id", &ids).Error; err != nil {
+		var clients []model.Client
+		// rand.Text produced 26-character uppercase base32 keys. Keep the old URL as
+		// an alias until the administrator explicitly rotates the client's links.
+		if err := tx.Select("id", "portal_key").Where("portal_key = '' OR (length(portal_key) = 26 AND portal_key NOT GLOB '*[^A-Z2-7]*')").Find(&clients).Error; err != nil {
 			return err
 		}
-		for _, id := range ids {
-			if err := tx.Model(&model.Client{}).Where("id = ?", id).Update("portal_key", rand.Text()).Error; err != nil {
+		for _, client := range clients {
+			if err := tx.Model(&client).Updates(map[string]any{"portal_key": model.NewAccessToken(), "legacy_portal_key": client.PortalKey}).Error; err != nil {
 				return err
 			}
 		}

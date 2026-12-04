@@ -1,6 +1,7 @@
 package app
 
 import (
+	"errors"
 	"fmt"
 	"github.com/Sownix21/xS-UI/database/model"
 	"gorm.io/gorm"
@@ -162,6 +163,8 @@ func (a *APP) initLog() {
 	}
 }
 
+var ErrListenerRestored = errors.New("previous listener configuration restored")
+
 func (a *APP) RestartApp() error {
 	previous := a.activeSettings
 	a.Stop()
@@ -178,7 +181,7 @@ func (a *APP) RestartApp() error {
 			return restoreErr
 		} else if restored {
 			if recoveryErr := start(); recoveryErr == nil {
-				return fmt.Errorf("previous listener configuration restored: %w", err)
+				return fmt.Errorf("%w: %w", ErrListenerRestored, err)
 			} else if previous == nil {
 				return fmt.Errorf("restart: %v; recovery: %w", err, recoveryErr)
 			}
@@ -202,7 +205,7 @@ func (a *APP) RestartApp() error {
 		if restoreErr != nil {
 			return fmt.Errorf("restart: %v; recovery: %w", err, restoreErr)
 		}
-		return fmt.Errorf("previous listener configuration restored: %w", err)
+		return fmt.Errorf("%w: %w", ErrListenerRestored, err)
 	}
 	return nil
 }

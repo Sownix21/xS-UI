@@ -51,7 +51,7 @@ func TestSourceDistribution(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer z.Close()
-	for _, name := range []string{"__main__.py", "xsui_bot/__init__.py", "xsui_bot/bot.py", "xsui_bot/panel_api.py", "LICENSE"} {
+	for _, name := range []string{"__main__.py", "xsui_bot/__init__.py", "xsui_bot/bot.py", "xsui_bot/admin_tools.py", "LICENSE"} {
 		f, err := z.Open(name)
 		if err != nil {
 			t.Fatalf("missing %s: %v", name, err)

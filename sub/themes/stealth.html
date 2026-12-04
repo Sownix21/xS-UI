@@ -6,13 +6,18 @@
   .account h1 { font-weight: 480; font-size: clamp(2rem, 5vw, 3.6rem); }
   .stats { border-top: 1px solid var(--edge); padding-top: 1rem; }
   progress { height: 3px; }
+  .briefing {max-width:48rem;margin:auto;} .briefing header {padding:.4rem 0;}
+.briefing-body {display:grid;gap:1.6rem;} .briefing .grid,.briefing .stats {grid-template-columns:1fr;} .briefing .grid .panel {padding:0;border:0;border-radius:0;background:none;}
+.briefing .row {padding:.5rem 0;} .briefing .stats {padding:.8rem 0;}
+@media(min-width:640px){.briefing-body {grid-template-columns:minmax(0,3fr) minmax(0,1fr);} .briefing aside {border-inline-start:1px solid var(--edge);padding-inline-start:1.2rem;}}
 </style>
 {{end}}
 
-{{define "account"}}
-<section class="panel account" data-theme="stealth">
-  {{template "identity"}}
-  {{template "quota"}}
-  {{template "readouts"}}
-</section>
+{{define "layout"}}
+<article class="briefing" data-theme="stealth">
+  <header class="account">
+  <div>{{template "identity"}}</div>
+  </header>{{template "quota"}}<div class="briefing-body">{{template "links"}}<aside>{{template "readouts"}}</aside>
+  </div>
+  </article>
 {{end}}

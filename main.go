@@ -2,6 +2,7 @@ package main
 
 import (
 	_ "embed"
+	"errors"
 	"log"
 	"os"
 	"os/signal"
@@ -19,14 +20,14 @@ import (
 var installerScript []byte
 
 func runApp() {
-	app := app.NewApp()
+	panel := app.NewApp()
 
-	err := app.Init()
+	err := panel.Init()
 	if err != nil {
 		log.Fatal(err)
 	}
 
-	err = app.Start()
+	err = panel.Start()
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -37,31 +38,35 @@ func runApp() {
 	defer signal.Stop(sigCh)
 	for {
 		var timeout <-chan time.Time
-		if app.TrialDeadline > 0 {
-			timeout = time.After(time.Until(time.Unix(app.TrialDeadline, 0)))
+		if panel.TrialDeadline > 0 {
+			timeout = time.After(time.Until(time.Unix(panel.TrialDeadline, 0)))
 		}
 		select {
 		case <-timeout:
 			restored, err := service.RestoreListenerTrial(false)
 			if err != nil {
 				logger.Error("listener rollback:", err)
-				app.TrialDeadline = time.Now().Unix() + 1
+				panel.TrialDeadline = time.Now().Unix() + 1
 				continue
 			}
-			app.TrialDeadline = 0
+			panel.TrialDeadline = 0
 			if !restored {
 				continue
 			}
 			logger.Warning("listener confirmation expired; restoring previous address")
 		case sig := <-sigCh:
 			if sig != syscall.SIGHUP {
-				app.Stop()
+				panel.Stop()
 				return
 			}
 		case <-service.PanelRestarts():
 		}
-		if err := app.RestartApp(); err != nil {
-			logger.Error("panel restart failed: ", err)
+		if err := panel.RestartApp(); err != nil {
+			if !errors.Is(err, app.ErrListenerRestored) {
+				panel.Stop()
+				log.Fatal("panel restart failed: ", err)
+			}
+			logger.Warning("panel restart: ", err)
 		}
 	}
 }

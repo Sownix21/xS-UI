@@ -528,7 +528,7 @@ const setData = (data: PanelSettings) => {
 const save = async () => {
   loading.value = true
   try {
-    const msg = await HttpUtils.post<{ settings: PanelSettings }>('api/save', { object: 'settings', action: 'set', data: JSON.stringify(settings.value) }, { timeout: 45000 })
+    const msg = await HttpUtils.post<{ settings: PanelSettings }>('api/save', { object: 'settings', action: 'set', data: JSON.stringify(FindDiff.changed(settings.value, oldSettings.value)) }, { timeout: 45000 })
     if (msg.success) {
       push.success({
         title: i18n.global.t('success'),

@@ -1,11 +1,15 @@
 {{define "skin"}}
-<!-- Use the panel glass palette. -->
+<style>
+  .glass-deck .account { display:grid; gap:1.5rem; align-items:center; background:linear-gradient(120deg,var(--pane),var(--tint)); }
+.glass-identity { text-align:center; } .glass-balance { padding:1.2rem; border-radius:18px; background:var(--pane); }
+@media(min-width:720px){ .glass-deck .account {grid-template-columns:2fr 3fr;} }
+</style>
 {{end}}
 
-{{define "account"}}
-<section class="panel account" data-theme="glass">
-  {{template "identity"}}
-  {{template "quota"}}
-  {{template "readouts"}}
-</section>
+{{define "layout"}}
+<div class="glass-deck">
+  <section class="panel account" data-theme="glass">
+  <div class="glass-identity">{{template "identity"}}</div>
+  <div class="glass-balance">{{template "readouts"}}{{template "quota"}}</div>
+  </section>{{template "links"}}</div>
 {{end}}

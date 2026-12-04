@@ -38,8 +38,9 @@ var portalViews = func() map[string]*template.Template {
 
 // Scan-only positions follow the three copyable subscription formats in the portal.
 const (
-	singBoxQRIndex = 3
-	happQRIndex    = 4
+	singBoxQRIndex   = 3
+	happQRIndex      = 4
+	ghostlaneQRIndex = 5
 )
 
 func (s *SubHandler) portal(c *gin.Context) {
@@ -50,7 +51,7 @@ func (s *SubHandler) portal(c *gin.Context) {
 	nonce := rand.Text()
 	c.Header("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; script-src 'nonce-"+nonce+"'; img-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'")
 	var client model.Client
-	if key := c.Param("key"); key == "" || database.GetDB().Where("portal_key = ?", key).Take(&client).Error != nil {
+	if key := c.Param("key"); key == "" || database.GetDB().Where("portal_key = ? OR legacy_portal_key = ?", key, key).Take(&client).Error != nil {
 		c.Status(404)
 		return
 	}
@@ -73,6 +74,7 @@ func (s *SubHandler) portal(c *gin.Context) {
 			address + "?format=clash",
 			"sing-box://import-remote-profile?url=" + url.QueryEscape(address+"?format=json") + "#" + url.PathEscape(client.Name),
 			"happ://add/" + address + "?format=happ",
+			"ghostlane://add/" + address,
 		}
 		links, err := dropDisabledLinks(client.Links)
 		if err != nil {
@@ -86,6 +88,8 @@ func (s *SubHandler) portal(c *gin.Context) {
 		switch raw {
 		case "singbox":
 			i, err = singBoxQRIndex, nil
+		case "ghostlane":
+			i, err = ghostlaneQRIndex, nil
 		case "happ":
 			i, err = happQRIndex, nil
 		}
@@ -114,7 +118,7 @@ func (s *SubHandler) portal(c *gin.Context) {
 	}
 	// Deep links stay in the image response. Only copyable links enter the page.
 	if active {
-		appLinks[singBoxQRIndex], appLinks[happQRIndex] = "", ""
+		clear(appLinks[singBoxQRIndex:])
 	}
 	if err := view.Execute(c.Writer, gin.H{"Nonce": nonce, "Data": gin.H{"name": client.Name, "apps": appLinks, "links": configs,
 		"stats": gin.H{"upload": client.Up, "download": client.Down, "total": client.Volume, "expire": client.Expiry, "ipLimit": client.IPLimit, "connectionLimit": client.ConnectionLimit, "nextReset": client.NextReset}, "active": active}}); err != nil {

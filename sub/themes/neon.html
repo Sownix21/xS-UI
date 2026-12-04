@@ -5,13 +5,19 @@
   .account { text-align: center; box-shadow: 0 0 32px #ce7bff22, inset 0 1px #a3f6eb; }
   .account h1 { text-shadow: 0 0 .5em #e897fa66; }
   .stats { padding-top: .8rem; }
+  .neon-stage .account {background:radial-gradient(ellipse at center,#502d60,transparent 68%);border:0;box-shadow:none;}
+.neon-sign {display:inline-block;max-width:100%;padding:.8rem 2rem;border:1px solid #e89dff;border-radius:2.5rem;box-shadow:0 0 18px #dd82fb55,inset 0 0 20px #d387fc33;}
+.neon-stage progress {display:block;max-width:18rem;margin:1.4rem auto 0;}
+.neon-levels .stats {margin:1rem 0 2rem;text-align:center;}
+.neon-levels .stats>div {padding:.7rem;border-bottom:2px solid var(--mint);}
+.neon-stage .grid {grid-template-columns:1fr;} .neon-stage .grid section {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr));gap:.65rem;}
+.neon-stage h2 {grid-column:1/-1;} .neon-stage .row {flex-direction:column;align-items:flex-start;justify-content:flex-start;border:1px solid var(--edge);border-radius:16px;padding:.8rem;} .neon-stage .row>span{min-width:0;}
 </style>
 {{end}}
 
-{{define "account"}}
-<section class="panel account" data-theme="neon">
-  {{template "identity"}}
-  {{template "readouts"}}
-  {{template "quota"}}
-</section>
+{{define "layout"}}
+<div class="neon-stage" data-theme="neon">
+  <section class="panel account">
+  <div class="neon-sign">{{template "identity"}}</div>{{template "quota"}}</section>
+  <div class="neon-levels">{{template "readouts"}}</div>{{template "links"}}</div>
 {{end}}

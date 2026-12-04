@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/tls"
 	"encoding/json"
+	"fmt"
 	"golang.org/x/net/idna"
 	"net"
 	"net/url"
@@ -234,6 +235,35 @@ func (s *SettingService) GetWebDomain() (string, error) {
 	return s.getString("webDomain")
 }
 
+func normalizeListenerDomain(key, value string) (string, error) {
+	host := normalizeSettingValue(value)
+	if host == "" {
+		return "", nil
+	}
+	if strings.HasPrefix(host, "[") && strings.HasSuffix(host, "]") {
+		host = host[1 : len(host)-1]
+		if ip := net.ParseIP(host); ip != nil {
+			return ip.String(), nil
+		}
+		return "", common.NewError(key, " requires a valid bracketed IP address")
+	}
+	if ip := net.ParseIP(host); ip != nil {
+		return ip.String(), nil
+	}
+	host, err := idna.Lookup.ToASCII(host)
+	if err != nil || host == "" || strings.ContainsAny(host, "/:#?@[]") || strings.Contains(host, "..") || strings.HasPrefix(host, ".") {
+		return "", common.NewError(key, " requires a hostname or IP address without a scheme, path, or port")
+	}
+	return strings.TrimSuffix(strings.ToLower(host), "."), nil
+}
+func (s *SettingService) SetWebDomain(webDomain string) error {
+	host, err := normalizeListenerDomain("webDomain", webDomain)
+	if err != nil {
+		return err
+	}
+	return s.setString("webDomain", host)
+}
+
 func (s *SettingService) GetPort() (int, error) {
 	return s.getInt("webPort")
 }
@@ -248,6 +278,54 @@ func (s *SettingService) GetCertFile() (string, error) {
 
 func (s *SettingService) GetKeyFile() (string, error) {
 	return s.getString("webKeyFile")
+}
+
+// SetWebCert changes the panel's certificate and key paths; an empty argument
+// keeps the stored value. The pair has to end up both set or both empty, and a
+// set pair has to load: the web server refuses to start otherwise, and this is
+// what an admin reaches for when the panel is already down.
+func (s *SettingService) SetWebCert(certFile, keyFile string) error {
+	cert, err := s.GetCertFile()
+	if err != nil {
+		return err
+	}
+	key, err := s.GetKeyFile()
+	if err != nil {
+		return err
+	}
+	if certFile != "" {
+		if err := s.fileExists(certFile); err != nil {
+			return fmt.Errorf("cert file %s does not exist", certFile)
+		}
+		cert = certFile
+	}
+	if keyFile != "" {
+		if err := s.fileExists(keyFile); err != nil {
+			return fmt.Errorf("key file %s does not exist", keyFile)
+		}
+		key = keyFile
+	}
+	if (cert == "") != (key == "") {
+		return common.NewError("TLS needs both a certificate and a key: set both, or clear both to serve HTTP")
+	}
+	if cert != "" {
+		if _, err := tls.LoadX509KeyPair(cert, key); err != nil {
+			return fmt.Errorf("certificate and key do not load: %v", err)
+		}
+	}
+	return s.setWebCert(cert, key)
+}
+
+// ClearWebCert empties both paths, so the panel serves HTTP from its next start.
+func (s *SettingService) ClearWebCert() error {
+	return s.setWebCert("", "")
+}
+
+func (s *SettingService) setWebCert(cert, key string) error {
+	if err := s.setString("webCertFile", cert); err != nil {
+		return err
+	}
+	return s.setString("webKeyFile", key)
 }
 
 func (s *SettingService) GetWebPath() (string, error) {
@@ -517,16 +595,9 @@ func (s *SettingService) Save(tx *gorm.DB, data json.RawMessage) error {
 				return common.NewError("unknown subscriber dashboard theme")
 			}
 		case "webDomain", "subDomain":
-			if obj != "" {
-				if ip := net.ParseIP(strings.TrimSuffix(strings.TrimPrefix(obj, "["), "]")); ip != nil {
-					obj = ip.String()
-				} else {
-					host, e := idna.Lookup.ToASCII(obj)
-					if e != nil || strings.ContainsAny(host, "/:#?@[]") || strings.Contains(host, "..") || strings.HasPrefix(host, ".") {
-						return common.NewError(key, " requires a hostname or IP address without a scheme, path, or port")
-					}
-					obj = strings.TrimSuffix(strings.ToLower(host), ".")
-				}
+			obj, err = normalizeListenerDomain(key, obj)
+			if err != nil {
+				return err
 			}
 		case "webPort", "subPort":
 			port, e := strconv.Atoi(obj)

@@ -5,12 +5,16 @@
   .panel, button { border-radius: 6px; }
   .account .stats > div { border-inline-start: 2px solid var(--mint); padding-inline-start: .7rem; }
   .account h1, .stats b { font-family: ui-monospace, monospace; }
+  .console {display:grid;gap:1px;padding:1px;background:var(--edge);border:1px solid var(--edge);}
+.console>.instrument,.console>.telemetry,.console .grid .panel {background:var(--pane);margin:0;padding:1.2rem;border:0;border-radius:0;}
+.console .grid {gap:1px;} .console .stats {grid-template-columns:repeat(2,minmax(0,1fr));} .console .stats>div {border-inline-start:2px solid var(--mint);padding-inline-start:.6rem;}
+.console .row {font-variant-numeric:tabular-nums;} .console progress {height:12px;border-radius:0;}
+@media(min-width:680px){.console {grid-template-columns:repeat(2,minmax(0,1fr));} .console .grid {grid-column:1/-1;} .console .instrument {align-content:center;}}
 </style>
 {{end}}
 
-{{define "account"}}
-<section class="panel account" data-theme="technological">
-  <div class="instrument">{{template "identity"}}{{template "quota"}}</div>
-  {{template "readouts"}}
-</section>
+{{define "layout"}}
+<div class="console" data-theme="technological">
+  <section class="instrument account">{{template "identity"}}{{template "quota"}}</section>
+  <section class="telemetry">{{template "readouts"}}</section>{{template "links"}}</div>
 {{end}}

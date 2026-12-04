@@ -237,7 +237,9 @@
 .limit-indicator { inline-size: 6px; block-size: 6px; border-radius: 50%; background: rgba(var(--v-theme-on-surface), .23); flex: none; }
 .limit-indicator--lit { background: rgb(var(--v-theme-error)); box-shadow: 0 0 0 3px rgba(var(--v-theme-error), .15); }
 .clients-table.v-table > .v-table__wrapper > table > :is(thead,tbody) > tr:not(.v-data-table__tr--mobile) > :is(td,th) {
-  padding-inline: clamp(4px, .45vw, 8px);
+  padding-inline: 10px;
+  white-space: nowrap;
+  overflow-wrap: normal;
 }
 .clients-table td { overflow-wrap: anywhere; }
 .clients-table .v-chip { padding-inline: 6px; }
@@ -286,8 +288,16 @@
 .clients-table tr:not(.v-data-table__tr--mobile) td .text-start { text-align:center !important; }
 .clients-table tr:not(.v-data-table__tr--mobile) td .v-selection-control { justify-content:center; }
 .clients-table th .v-data-table-header__content { justify-content: center; position: relative; }
-.clients-table tr:not(.v-data-table__tr--mobile) > .client-name-column { text-align: left; }
-.clients-table th.client-name-column .v-data-table-header__content { direction: ltr; justify-content: flex-start; }
+.clients-table.v-table > .v-table__wrapper > table > tbody > tr:not(.v-data-table__tr--mobile) > td.client-name-column {
+  text-align: left;
+  padding-left: 18px;
+}
+.clients-table thead th:has(.v-data-table__td-sort-select) { padding: 8px 12px; border-bottom: 0; }
+.clients-table .v-data-table__td-sort-select .v-field {
+  border: 1px solid var(--edge); border-radius: 14px; padding-inline: 12px;
+}
+.clients-table .v-data-table__td-sort-select.v-input--focused .v-field { border-color: rgb(var(--v-theme-primary)); }
+.clients-table .v-data-table__td-sort-select :is(.v-field__outline,.v-input__details) { display: none; }
 .client-quota { position: relative; display: inline-flex; vertical-align: middle; overflow: hidden; border-radius: 12px; max-width: 100%; }
 .client-quota:has(> .v-progress-linear) { padding-bottom: 4px; }
 .client-quota > .v-progress-linear { position: absolute; inset: auto 0 0; width: 100%; transform: none; }

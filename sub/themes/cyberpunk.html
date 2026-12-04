@@ -5,13 +5,16 @@
   .panel { border-radius: 4px 24px 4px 4px; border-inline-start: 4px solid var(--mint); }
   .account { border-top: 5px solid #eb84bd; }
   .account header { padding: 0; }
+  .terminal { display:grid; gap:1rem; align-items:start; } .terminal .grid {grid-template-columns:1fr;}
+.terminal .account {border-radius:0; background:linear-gradient(155deg,#3c2342,#211b2e 70%);}
+.terminal .account h1 {font-size:clamp(2rem,4vw,3.4rem);}
+.terminal .stats {grid-template-columns:1fr;} .terminal .stats>div {display:flex; justify-content:space-between; gap:.8rem; border-top:1px dashed var(--edge); padding-top:.5rem;}
+.terminal button {border-radius:2px; box-shadow:2px 2px var(--edge);}
+@media(min-width:700px){.terminal {grid-template-columns:minmax(0,1fr) minmax(0,1.7fr);} .terminal aside {position:sticky;top:1rem;}}
 </style>
 {{end}}
 
-{{define "account"}}
-<section class="panel account" data-theme="cyberpunk">
-  <header>{{template "identity"}}</header>
-  {{template "quota"}}
-  {{template "readouts"}}
-</section>
+{{define "layout"}}
+<div class="terminal">
+  <aside class="panel account" data-theme="cyberpunk">{{template "identity"}}{{template "quota"}}{{template "readouts"}}</aside>{{template "links"}}</div>
 {{end}}

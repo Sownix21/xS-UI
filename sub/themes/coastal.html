@@ -5,13 +5,18 @@
   .account { border-radius: 32px 8px 32px 8px; }
   .account h1 { font-family: Georgia, serif; font-weight: 500; }
   .stats { padding: 1rem; background: #d9ece773; border-radius: 16px; }
+  .boarding-pass {display:grid;align-items:center;gap:1rem;margin-bottom:2rem;background:var(--pane);padding:clamp(1.2rem,4vw,2.5rem);box-shadow:0 8px 32px #22565214;}
+.boarding-pass .stub {border-block-start:1px dashed var(--edge);} .boarding-pass .stats {background:none;padding:0;}
+.shoreline .grid {grid-template-columns:1fr;} .shoreline .grid section {border-radius:2rem 2rem .6rem 2rem;} .shoreline .grid section:nth-child(even) {border-radius:2rem .6rem 2rem 2rem;}
+@media(min-width:700px){.boarding-pass {grid-template-columns:1fr 1.4fr;} .boarding-pass .stub {border:0;border-inline-start:1px dashed var(--edge);padding-inline-start:1.4rem;}
+.shoreline .grid section {margin-inline-end:12%;} .shoreline .grid section:nth-child(even) {margin-inline:12% 0;}}
 </style>
 {{end}}
 
-{{define "account"}}
-<section class="panel account" data-theme="coastal">
-  {{template "identity"}}
-  {{template "quota"}}
-  {{template "readouts"}}
-</section>
+{{define "layout"}}
+<div class="shoreline" data-theme="coastal">
+  <section class="account boarding-pass">
+  <div>{{template "identity"}}</div>
+  <div class="stub">{{template "quota"}}{{template "readouts"}}</div>
+  </section>{{template "links"}}</div>
 {{end}}
