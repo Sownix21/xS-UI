@@ -26,6 +26,7 @@ export interface Onlines {
 // only when something actually changed since the last one, which is why every
 // field here is optional and setNewData tests for presence before assigning.
 export interface LoadedData {
+  configStamp?: string
   revision?: string
   onlines?: Onlines
   maintenance?: boolean
@@ -61,6 +62,7 @@ type Tagged = Inbound | Outbound | Srv | Endpoint
 const Data = defineStore('Data', {
   state: () => ({
     revision: '',
+    configStamp: '',
     lastLoad: 0,
     reloadItems: localStorage.getItem("reloadItems")?.split(',').filter(Boolean) ?? ['g-cpu', 'g-mem', 'g-dsk', 'g-swp', 'h-net', 'i-sbd'],
     subURI: "",
@@ -113,7 +115,10 @@ const Data = defineStore('Data', {
       // which the old test discarded, so the panel kept showing it as on until
       // the page was reloaded.
       if (Object.hasOwn(data, 'enableTraffic')) this.enableTraffic = data.enableTraffic ?? false
-      if (data.config) this.config = data.config
+      if (data.config) {
+        this.config = data.config
+        this.configStamp = data.configStamp ?? ''
+      }
       if (Object.hasOwn(data, 'clients')) this.clients = data.clients ?? []
       if (Object.hasOwn(data, 'inbounds')) this.inbounds = data.inbounds ?? []
       if (Object.hasOwn(data, 'outbounds')) this.outbounds = data.outbounds ?? []
@@ -142,9 +147,14 @@ const Data = defineStore('Data', {
         object: object,
         action: action,
         data: JSON.stringify(data, null, 2),
-        initUsers: initUsers?.join(',') ?? undefined
+        initUsers: initUsers?.join(',') ?? undefined,
+        configBase: object === 'config' ? this.configStamp : undefined
       }
       const msg = await HttpUtils.post<LoadedData>('api/save', postData)
+      if (!msg.success && object === 'config') {
+        this.lastLoad = 0
+        this.revision = ''
+      }
       if (msg.success) {
         const objectName = ['tls', 'config'].includes(object) ? object : object.substring(0, object.length - 1)
         push.success({

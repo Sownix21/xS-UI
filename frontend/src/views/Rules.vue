@@ -506,9 +506,11 @@ const stateChange = computed(() => FindDiff.deepCompare(appConfig.value, oldConf
 
 const saveConfig = async () => {
   loading.value = true
-  const success = await Data().save("config", "set", appConfig.value)
-  if (success) {
-    oldConfig.value = JSON.parse(JSON.stringify(Data().config))
+  try {
+    if (await Data().save("config", "set", appConfig.value)) {
+      oldConfig.value = JSON.parse(JSON.stringify(Data().config))
+    }
+  } finally {
     loading.value = false
   }
 }

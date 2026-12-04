@@ -113,6 +113,7 @@ func (a *ApiService) getData(c *gin.Context) (interface{}, error) {
 		if err != nil {
 			return "", err
 		}
+		data["configStamp"] = service.ConfigStamp(config)
 		data["config"] = json.RawMessage(config)
 		data["clients"] = clients
 		data["tls"] = tlsConfigs
@@ -198,6 +199,7 @@ func (a *ApiService) LoadPartialData(c *gin.Context, objs []string) error {
 			if err != nil {
 				return err
 			}
+			data["configStamp"] = service.ConfigStamp(config)
 			data[obj] = json.RawMessage(config)
 		case "settings":
 			settings, err := a.SettingService.GetAllSetting()
@@ -389,7 +391,7 @@ func (a *ApiService) Save(c *gin.Context, loginUser string) {
 	act := c.Request.FormValue("action")
 	data := c.Request.FormValue("data")
 	initUsers := c.Request.FormValue("initUsers")
-	objs, err := a.ConfigService.Save(obj, act, json.RawMessage(data), initUsers, loginUser, hostname)
+	objs, err := a.ConfigService.Save(obj, act, json.RawMessage(data), initUsers, loginUser, hostname, c.Request.FormValue("configBase"))
 	if err != nil {
 		jsonMsg(c, "save", err)
 		return
@@ -462,6 +464,7 @@ func (a *ApiService) ImportDb(c *gin.Context) {
 		jsonMsg(c, "", err)
 		return
 	}
+	a.ConfigService.InvalidateLoadedConfig()
 	if cleared == nil {
 		cleared = []string{}
 	}

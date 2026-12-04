@@ -374,7 +374,7 @@ func (s *ConfigService) CheckOutbound(tag string, link string) core.CheckOutboun
 	return corePtr.CheckOutbound(tag, link)
 }
 
-func (s *ConfigService) Save(obj string, act string, data json.RawMessage, initUsers string, loginUser string, hostname string) (result []string, err error) {
+func (s *ConfigService) Save(obj string, act string, data json.RawMessage, initUsers string, loginUser string, hostname string, configBase ...string) (result []string, err error) {
 	var objs []string = []string{obj}
 	// Set when the config object changed. The restart waits for the commit, or
 	// a later rollback leaves the core running a config that was never saved.
@@ -475,6 +475,11 @@ func (s *ConfigService) Save(obj string, act string, data json.RawMessage, initU
 	case "endpoints":
 		err = s.EndpointService.Save(tx, act, data)
 	case "config":
+		if len(configBase) > 0 {
+			if err = s.SettingService.checkConfigBase(tx, configBase[0]); err != nil {
+				return nil, err
+			}
+		}
 		candidate, buildErr := s.buildConfig(tx, string(data))
 		if buildErr != nil {
 			return nil, buildErr
@@ -523,6 +528,9 @@ func (s *ConfigService) Save(obj string, act string, data json.RawMessage, initU
 	return objs, nil
 }
 
+// InvalidateLoadedConfig makes open panels reload after the database is replaced.
+func (s *ConfigService) InvalidateLoadedConfig() { markConfigChanged(time.Now().Unix()) }
+
 func markConfigChanged(at int64) {
 	lastUpdate.Store(at)
 	configRevision.Add(1)
@@ -542,14 +550,8 @@ func (s *ConfigService) CheckChanges(lu string) (bool, error) {
 	if err != nil {
 		return false, err
 	}
-	if lastUpdate.Load() == 0 {
-		db := database.GetDB()
-		var count int64
-		err := db.Model(model.Changes{}).Where("date_time > ?", intLu).Count(&count).Error
-		if err == nil {
-			lastUpdate.CompareAndSwap(0, time.Now().Unix())
-		}
-		return count > 0, err
+	if lastUpdate.CompareAndSwap(0, time.Now().Unix()) {
+		return true, nil
 	}
 	return lastUpdate.Load() > intLu, nil
 }
