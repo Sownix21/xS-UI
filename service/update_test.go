@@ -85,9 +85,9 @@ func TestExtractReleaseIgnoresOtherPaths(t *testing.T) {
 	for name, body := range map[string]string{
 		"xS-UI/xS-UI":         "bin",
 		"xS-UI/xS-UI.sh":      "sh",
-		"../xS-UI":             "evil",
-		"xS-UI/../../x":        "evil",
-		"other/xS-UI.sh":       "evil",
+		"../xS-UI":            "evil",
+		"xS-UI/../../x":       "evil",
+		"other/xS-UI.sh":      "evil",
 		"xS-UI/xS-UI.service": "unit",
 	} {
 		tw.WriteHeader(&tar.Header{Name: name, Mode: 0644, Size: int64(len(body)), Typeflag: tar.TypeReg})
