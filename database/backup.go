@@ -16,6 +16,7 @@ import (
 	"github.com/Sownix21/xS-UI/cmd/migration"
 	"github.com/Sownix21/xS-UI/config"
 	"github.com/Sownix21/xS-UI/database/model"
+	"github.com/Sownix21/xS-UI/internal/botstate"
 	"github.com/Sownix21/xS-UI/logger"
 	"github.com/Sownix21/xS-UI/util/common"
 
@@ -87,6 +88,31 @@ func GetDb(exclude string) ([]byte, error) {
 	})
 	if err != nil {
 		return nil, err
+	}
+	// Embed worker state in the exported database only. An imported but unapplied
+	// snapshot takes precedence over the files belonging to the previous installation.
+	if !excluded["telegram_configs"] {
+		var row model.TelegramConfig
+		result := backupDb.Where("id = ?", 1).Limit(1).Find(&row)
+		if result.Error != nil {
+			return nil, result.Error
+		}
+		if len(row.WorkerState) == 0 {
+			state, err := botstate.Capture(filepath.Join(config.GetDBFolderPath(), "telegram", "data"))
+			if err != nil {
+				return nil, err
+			}
+			if result.RowsAffected != 0 || string(state) != "{}" {
+				if result.RowsAffected == 0 {
+					row.ID = 1
+					row.Payload = []byte("{}")
+				}
+				row.WorkerState = state
+				if err = backupDb.Save(&row).Error; err != nil {
+					return nil, err
+				}
+			}
+		}
 	}
 	// Fold the WAL in, or the bytes read below miss whatever is still in it.
 	if err = backupDb.Exec("PRAGMA wal_checkpoint(TRUNCATE);").Error; err != nil {
@@ -198,7 +224,7 @@ func importDB(file multipart.File) ([]string, error) {
 	return cleared, nil
 }
 
-// validateImport rejects a SQLite file that is not an xS-SUI database, before it
+// validateImport rejects a SQLite file that is not an xS-UI database, before it
 // can replace the live one.
 func validateImport(path string) error {
 	candidate, err := gorm.Open(sqlite.Open(path), &gorm.Config{Logger: gormlogger.Discard})
@@ -215,7 +241,7 @@ func validateImport(path string) error {
 	// and inbounds it is not a panel backup whatever else it holds.
 	for _, required := range []string{"settings", "clients", "inbounds"} {
 		if !candidate.Migrator().HasTable(required) {
-			return common.NewErrorf("Not an xS-SUI database: table %q is missing", required)
+			return common.NewErrorf("Not an xS-UI database: table %q is missing", required)
 		}
 	}
 

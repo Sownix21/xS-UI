@@ -1,5 +1,6 @@
 FROM --platform=$BUILDPLATFORM node:26-alpine AS front-builder
-WORKDIR /app
+WORKDIR /app/frontend
+COPY sub/material /app/sub/material
 COPY frontend/ ./
 RUN npm ci && npm run build
 
@@ -38,13 +39,13 @@ RUN CRONET_DIR=$(go list -m -f '{{.Dir}}' github.com/sagernet/cronet-go/lib/linu
     chmod 755 ./libcronet.so
 
 COPY . .
-COPY --from=front-builder /app/dist/ /app/web/html/
+COPY --from=front-builder /app/frontend/dist/ /app/web/html/
 
 RUN if [ "$TARGETARCH" = "arm" ]; then export GOARM=7; [ "$TARGETVARIANT" = "v6" ] && export GOARM=6; fi; \
     . ./build-tags.sh && \
     TAGS=$(tags_for docker) && \
     LDFLAGS=$(ldflags_for docker) && \
-    go build -ldflags="$LDFLAGS" -tags "$TAGS" -o xS-SUI main.go
+    go build -ldflags="$LDFLAGS" -tags "$TAGS" -o xS-UI main.go
 
 FROM alpine:3
 LABEL org.opencontainers.image.authors="Sownix21"
@@ -58,14 +59,14 @@ RUN set -ex && apk upgrade --no-cache --scripts=no apk-tools && \
     apk del .bot-build && rm /tmp/telegram-requirements.txt && \
     addgroup -S -g 10001 xsui && \
     adduser -S -u 10001 -G xsui -h /app -s /sbin/nologin xsui
-COPY --from=backend-builder /app/xS-SUI /app/libcronet.so /app/
+COPY --from=backend-builder /app/xS-UI /app/libcronet.so /app/
 COPY entrypoint.sh /app/
 
 # Asks the binary, which reads the port the operator actually configured. A
 # check with the port written in here goes red the moment they change it in the
 # panel, and an orchestrator then kills a container that was working.
 HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
-    CMD ["./xS-SUI", "healthcheck"]
+    CMD ["./xS-UI", "healthcheck"]
 
 # The container still starts as root by default: a TUN inbound needs
 # CAP_NET_ADMIN in the process's permitted set, and a panel port below 1024

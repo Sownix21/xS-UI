@@ -1,7 +1,7 @@
-# Threat model: xS-SUI
+# Threat model: xS-UI
 
 ## What this project does and where untrusted input enters
-xS-SUI is a self-hosted web panel that manages an embedded sing-box proxy core (inbounds, outbounds, endpoints, TLS, clients, traffic limits). One Go binary (`xS-SUI`) serves three things:
+xS-UI is a self-hosted web panel that manages an embedded sing-box proxy core (inbounds, outbounds, endpoints, TLS, clients, traffic limits). One Go binary (`xS-UI`) serves three things:
 
 - **Admin panel** (`web/`, `api/apiHandler.go`): a Vue SPA (`frontend/`) plus a session-cookie JSON API under `<base>/api`. Login, password change, config save, DB import/export, token management, self-update. Reachable from the Internet in most deployments; anyone can reach the login form.
 - **Token API** (`api/apiV2Handler.go`, `<base>/apiv2`): the same actions, authenticated by an API token header instead of a session.
@@ -13,7 +13,7 @@ Untrusted input:
 - Remote content the panel fetches: external subscription URLs (`util/subToJson.go`), link/sub conversion (`linkConvert`, `subConvert`), GitHub release metadata and downloads for self-update (`service/update.go`, `service/upgrade.go`), Cloudflare WARP API responses (`service/warp.go`).
 - An uploaded database file (`importdb`, `database/backup.go`) is operator-supplied but should still never lead to code execution or file writes outside the DB folder.
 
-Trusted: the operator with a valid admin session or API token is trusted to configure the proxy (they can already point sing-box anywhere). Local shell access to the host, and the CLI (`cmd/`, `xS-SUI.sh`, `install.sh`), are out of the attacker's reach and out of scope.
+Trusted: the operator with a valid admin session or API token is trusted to configure the proxy (they can already point sing-box anywhere). Local shell access to the host, and the CLI (`cmd/`, `xS-UI.sh`, `install.sh`), are out of the attacker's reach and out of scope.
 
 ## Components that matter most / least
 Most important:
@@ -28,12 +28,12 @@ Less important but in scope:
 - Stats and cron jobs (`cronjob/`).
 
 Out of scope:
-- sing-box itself and other third-party Go modules; report only how xS-SUI misuses them.
-- npm/Go dependency CVEs without a reachable path in xS-SUI.
+- sing-box itself and other third-party Go modules; report only how xS-UI misuses them.
+- npm/Go dependency CVEs without a reachable path in xS-UI.
 - Issues that require an already-authenticated admin to attack themselves (e.g. an admin putting a bad outbound in their own config).
 
 ## How to exercise it
-- The image has the binary at `/src/xS-SUI`. Run it with a scratch DB: `XSUI_DB_FOLDER=/tmp/xS-SUI-db /src/xS-SUI` (first run creates the DB and default admin; `/src/xS-SUI admin -h` and `/src/xS-SUI setting -h` show how to set credentials, ports and paths).
+- The image has the binary at `/src/xS-UI`. Run it with a scratch DB: `XSUI_DB_FOLDER=/tmp/xS-UI-db /src/xS-UI` (first run creates the DB and default admin; `/src/xS-UI admin -h` and `/src/xS-UI setting -h` show how to set credentials, ports and paths).
 - The panel defaults to port 2095 and the subscription server to 2096; both are plain HTTP unless TLS is configured.
 - Tests: `. ./build-tags.sh && go test -tags "$(tags_for test)" ./...` from `/src`. End-to-end API tests live in `api/login_e2e_test.go` and `api/apiv2_e2e_test.go`; subscription hardening tests in `sub/hardening_test.go` and `sub/anti_probing_test.go` are good templates for reproducers.
 - Frontend: `cd /src/frontend && npm test` (vitest).
@@ -47,7 +47,7 @@ Out of scope:
 A finding without a working reproducer against the built binary or a test should be rated one level lower.
 
 ## Reports and patches
-- Please include a Go test (in the style of the existing `*_test.go` files) or a `curl` sequence against a freshly started `xS-SUI` as the reproducer.
+- Please include a Go test (in the style of the existing `*_test.go` files) or a `curl` sequence against a freshly started `xS-UI` as the reproducer.
 - Keep patches minimal and `gofmt`-clean; build tags belong in `build-tags.sh`, not inline.
 
 ## Anything to leave alone

@@ -16,7 +16,9 @@ func TestClientLimitEdits(t *testing.T) {
 		edit             map[string]any
 		wantIP, wantConn uint32
 	}{
-		{"editbulk", map[string]any{}, 2, 8},
+		{"editbulk", map[string]any{"connectionLimit": 12}, 2, 12},
+		{"editbulk", map[string]any{"ipLimit": 3, "connectionLimit": 8}, 3, 8},
+		{"editbulk", map[string]any{}, 3, 8},
 		{"edit", map[string]any{"ipLimit": 0}, 0, 8},
 		{"edit", map[string]any{"connectionLimit": 0}, 0, 0},
 	} {

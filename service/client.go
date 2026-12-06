@@ -89,6 +89,36 @@ func (s *ClientService) Save(tx *gorm.DB, act string, data json.RawMessage, host
 	var inboundIds []uint
 
 	switch act {
+	case "setLimits":
+		var patch struct {
+			IDs []uint `json:"ids"`
+			limitFields
+		}
+		if err := json.Unmarshal(data, &patch); err != nil {
+			return nil, err
+		}
+		updates := map[string]any{}
+		if patch.IPs != nil {
+			updates["ip_limit"] = *patch.IPs
+		}
+		if patch.Connections != nil {
+			updates["connection_limit"] = *patch.Connections
+		}
+		if len(patch.IDs) == 0 || len(updates) == 0 {
+			return nil, common.NewError("select clients and at least one limit")
+		}
+		// The caller's transaction covers every batch. A missing client aborts them all.
+		for len(patch.IDs) > 0 {
+			n := min(500, len(patch.IDs))
+			result := tx.Model(&model.Client{}).Where("id IN ?", patch.IDs[:n]).Updates(updates)
+			if result.Error != nil {
+				return nil, result.Error
+			}
+			if result.RowsAffected != int64(n) {
+				return nil, common.NewError("client selection changed; reload and try again")
+			}
+			patch.IDs = patch.IDs[n:]
+		}
 	case "new", "edit":
 		var client model.Client
 		err = json.Unmarshal(data, &client)

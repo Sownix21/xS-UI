@@ -67,11 +67,13 @@ export default {
     confirm: "Tải và cài phiên bản mới rồi khởi động lại bảng điều khiển? Người dùng sẽ bị ngắt kết nối vài giây.",
     systemdHint: "Phiên bản mới được tải từ GitHub, kiểm tra bằng checksum đã công bố rồi cài đặt. Sau đó bảng điều khiển khởi động lại.",
     restarting: "Đang cài đặt và khởi động lại. Trang sẽ tự tải lại khi bảng điều khiển hoạt động trở lại.",
-    timeout: "Bảng điều khiển không khởi động lại được. Kiểm tra trên máy chủ: systemctl status xS-SUI",
+    timeout: "Bảng điều khiển không khởi động lại được. Kiểm tra trên máy chủ: systemctl status xS-UI",
     dockerHint: "Bảng điều khiển chạy trong Docker và không thể tự thay image. Hãy kéo image mới và tạo lại container từ máy chủ:",
     manualHint: "Bản cài này không thể cập nhật từ bảng điều khiển. Chạy lệnh sau trên máy chủ:",
   },
   theme: {
+    appearance: "Giao diện bảng điều khiển",
+    classic: "Cổ điển",
     light: "Nhật",
     dark: "Xanh",
     system: "Phòng bán",
@@ -324,6 +326,8 @@ export default {
     nextReset: "Đặt lại lần sau",
   },
   bulk: {
+    connectionLimits: "Giới hạn kết nối",
+    limitHint: "Để trống để giữ nguyên. 0 là không giới hạn.",
     order: "Sắp xếp",
     random: "Ngẫu nhiên",
     changeLimits: "Thay đổi giới hạn",

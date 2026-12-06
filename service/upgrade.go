@@ -29,7 +29,7 @@ const (
 	releaseDownloadURL = "https://github.com/Sownix21/xS-UI/releases/download/"
 	// The unit install.sh writes. Upgrading in place only makes sense for the
 	// installation that unit runs; anything else was set up by hand.
-	systemdUnit = "xS-SUI.service"
+	systemdUnit = "xS-UI.service"
 	// Well above the size of a release archive, so a broken or hostile answer
 	// cannot fill the disk.
 	maxArchiveSize = 512 << 20
@@ -65,7 +65,7 @@ func updateMethod() string {
 	return UpdateManual
 }
 
-// runsAsSystemdUnit reports whether this process lives in xS-SUI.service's
+// runsAsSystemdUnit reports whether this process lives in xS-UI.service's
 // cgroup, which is the one the restart below acts on.
 func runsAsSystemdUnit() bool {
 	f, err := os.Open("/proc/self/cgroup")
@@ -152,7 +152,7 @@ func (s *UpdateService) upgradeTo(tag string) error {
 	}
 	defer os.RemoveAll(stage)
 
-	archiveName := "xS-SUI-linux-" + arch + ".tar.gz"
+	archiveName := "xS-UI-linux-" + arch + ".tar.gz"
 	base := releaseDownloadURL + tag + "/"
 	sums, err := downloadText(base + "SHA256SUMS")
 	if err != nil {
@@ -178,7 +178,7 @@ func (s *UpdateService) upgradeTo(tag string) error {
 	if err := extractRelease(archive, stage); err != nil {
 		return common.NewError("unable to extract ", archiveName, ": ", err)
 	}
-	newBin := filepath.Join(stage, "xS-SUI")
+	newBin := filepath.Join(stage, "xS-UI")
 	if err := checkBinary(newBin, strings.TrimPrefix(tag, "v")); err != nil {
 		return err
 	}
@@ -190,8 +190,8 @@ func (s *UpdateService) upgradeTo(tag string) error {
 	}
 	// The same files install.sh refreshes. Neither is needed to come back up,
 	// so a failure is reported and the update goes on.
-	if err := replaceFile(filepath.Join(stage, "xS-SUI.sh"), "/usr/bin/xS-SUI", 0755); err != nil {
-		logger.Warning("update: unable to replace /usr/bin/xS-SUI:", err)
+	if err := replaceFile(filepath.Join(stage, "xS-UI.sh"), "/usr/bin/xS-UI", 0755); err != nil {
+		logger.Warning("update: unable to replace /usr/bin/xS-UI:", err)
 	}
 	if err := replaceFile(filepath.Join(stage, systemdUnit), "/etc/systemd/system/"+systemdUnit, 0644); err != nil {
 		logger.Warning("update: unable to replace the systemd unit:", err)
@@ -290,7 +290,7 @@ func checksumFor(sums, name string) string {
 	return ""
 }
 
-// extractRelease takes the three files a release ships from its xS-SUI/
+// extractRelease takes the three files a release ships from its xS-UI/
 // directory and ignores everything else, so no entry name can reach a path
 // outside dst.
 func extractRelease(archive, dst string) error {
@@ -305,7 +305,7 @@ func extractRelease(archive, dst string) error {
 	}
 	defer gz.Close()
 
-	wanted := map[string]os.FileMode{"xS-SUI": 0755, "xS-SUI.sh": 0755, systemdUnit: 0644}
+	wanted := map[string]os.FileMode{"xS-UI": 0755, "xS-UI.sh": 0755, systemdUnit: 0644}
 	found := make(map[string]bool)
 	tr := tar.NewReader(gz)
 	for {
@@ -321,7 +321,7 @@ func extractRelease(archive, dst string) error {
 		}
 		dir, name := path.Split(strings.TrimPrefix(path.Clean(hdr.Name), "./"))
 		mode, ok := wanted[name]
-		if dir != "xS-SUI/" || !ok {
+		if dir != "xS-UI/" || !ok {
 			continue
 		}
 		out, err := os.OpenFile(filepath.Join(dst, name), os.O_CREATE|os.O_WRONLY|os.O_TRUNC, mode)
@@ -337,8 +337,8 @@ func extractRelease(archive, dst string) error {
 		}
 		found[name] = true
 	}
-	if !found["xS-SUI"] {
-		return common.NewError("no xS-SUI/xS-SUI in the archive")
+	if !found["xS-UI"] {
+		return common.NewError("no xS-UI/xS-UI in the archive")
 	}
 	return nil
 }
@@ -381,16 +381,16 @@ func replaceFile(src, dst string, mode os.FileMode) error {
 // would be killed with the rest of the service's cgroup on the stop. The pause
 // lets the answer to this request reach the panel first.
 func scheduleRestart(exe string) error {
-	script := "sleep 2; systemctl daemon-reload; systemctl stop xS-SUI && \"$1\" migrate && systemctl start xS-SUI"
+	script := "sleep 2; systemctl daemon-reload; systemctl stop xS-UI && \"$1\" migrate && systemctl start xS-UI"
 	args := []string{
 		"--no-block", "--collect",
-		"--unit", "xS-SUI-update-" + time.Now().Format("20060102150405"),
-		"--description", "xS-SUI panel update",
+		"--unit", "xS-UI-update-" + time.Now().Format("20060102150405"),
+		"--description", "xS-UI panel update",
 	}
 	if dbFolder := config.Env("DB_FOLDER"); dbFolder != "" {
 		args = append(args, "--setenv", "XSUI_DB_FOLDER="+dbFolder)
 	}
-	args = append(args, "/bin/sh", "-c", script, "xS-SUI-update", exe)
+	args = append(args, "/bin/sh", "-c", script, "xS-UI-update", exe)
 	out, err := exec.Command("systemd-run", args...).CombinedOutput()
 	if err != nil {
 		return common.NewError("unable to schedule the restart: ", err, " ", strings.TrimSpace(string(out)))

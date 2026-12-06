@@ -16,6 +16,7 @@ import (
 
 	"github.com/Sownix21/xS-UI/api"
 	"github.com/Sownix21/xS-UI/config"
+	"github.com/Sownix21/xS-UI/database"
 	"github.com/Sownix21/xS-UI/logger"
 	"github.com/Sownix21/xS-UI/middleware"
 	"github.com/Sownix21/xS-UI/network"
@@ -52,7 +53,7 @@ type Server struct {
 func NewServer() *Server {
 	ctx, cancel := context.WithCancel(context.Background())
 	return &Server{
-		bot:    telegram.New(filepath.Join(config.GetDBFolderPath(), "telegram"), api.TelegramAPI),
+		bot:    telegram.NewPanel(filepath.Join(config.GetDBFolderPath(), "telegram"), api.TelegramAPI, database.GetDB),
 		ctx:    ctx,
 		cancel: cancel,
 	}

@@ -9,7 +9,7 @@ import (
 )
 
 // The CLI never initialises the logger, so a password check that logged from
-// inside the service panicked on a nil logger: `xS-SUI admin -reset -yes` sets
+// inside the service panicked on a nil logger: `xS-UI admin -reset -yes` sets
 // "admin", which is weak, and took the process down.
 func TestAdminCommandsWithWeakPasswordsDoNotPanic(t *testing.T) {
 	t.Setenv("XSUI_DB_FOLDER", t.TempDir())

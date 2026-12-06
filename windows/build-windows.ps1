@@ -1,4 +1,4 @@
-# PowerShell script for building xS-SUI on Windows
+# PowerShell script for building xS-UI on Windows
 param(
     [string]$Architecture = "amd64",
     [switch]$NoCGO,
@@ -15,7 +15,7 @@ if ($Help) {
     exit 0
 }
 
-Write-Host "Building xS-SUI for Windows ($Architecture)..." -ForegroundColor Green
+Write-Host "Building xS-UI for Windows ($Architecture)..." -ForegroundColor Green
 
 # Check if Go is installed
 try {
@@ -96,7 +96,7 @@ if ($NoCGO) {
 }
 
 # Build command
-$buildCmd = "go build -ldflags `"-w -s`" -tags `"with_quic,with_grpc,with_utls,with_acme,with_gvisor,with_tailscale`" -o xS-SUI.exe main.go"
+$buildCmd = "go build -ldflags `"-w -s`" -tags `"with_quic,with_grpc,with_utls,with_acme,with_gvisor,with_tailscale`" -o xS-UI.exe main.go"
 
 try {
     Invoke-Expression $buildCmd
@@ -126,11 +126,11 @@ try {
 }
 
 Write-Host "Build completed successfully!" -ForegroundColor Green
-Write-Host "Output: xS-SUI.exe" -ForegroundColor Green
+Write-Host "Output: xS-UI.exe" -ForegroundColor Green
 
 # Show file info
-if (Test-Path "xS-SUI.exe") {
-    $fileInfo = Get-Item "xS-SUI.exe"
+if (Test-Path "xS-UI.exe") {
+    $fileInfo = Get-Item "xS-UI.exe"
     Write-Host "File size: $([math]::Round($fileInfo.Length / 1MB, 2)) MB" -ForegroundColor Cyan
     Write-Host "Created: $($fileInfo.CreationTime)" -ForegroundColor Cyan
 }

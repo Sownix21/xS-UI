@@ -221,6 +221,7 @@ CONNECTION_GUIDE_EDIT_TITLE, CONNECTION_GUIDE_EDIT_ITEM, CONNECTION_GUIDE_APPEND
 CREATE_USER_REMARK, CREATE_USER_LIFECYCLE, CREATE_USER_RESET_DAYS = range(28, 31)
 EDIT_USER_REMARK, EDIT_USER_LIFECYCLE, EDIT_USER_RESET_DAYS = range(31, 34)
 SETTINGS_MONTHLY_PRICE = 34
+CLIENT_LIMITS = 35
 
 ADMIN_TIMEZONES = {
     "UTC": ("UTC", "UTC / Global"),
@@ -2450,6 +2451,7 @@ async def create_user_start(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if update.effective_user.id != ADMIN_TELEGRAM_ID:
         await update.message.reply_text("❌ Admin Only")
         return ConversationHandler.END
+    context.user_data.pop("pending_limits", None)
     await update.message.reply_text(
         "👤 Create New User\n\n"
         "Please Enter a Usename:\n"
@@ -2709,6 +2711,10 @@ async def create_user_group(update: Update, context: ContextTypes.DEFAULT_TYPE):
 def lifecycle_keyboard(prefix: str, include_keep: bool = False, user_id: int | None = None) -> InlineKeyboardMarkup:
     uid = ADMIN_TELEGRAM_ID if user_id is None else user_id
     rows = []
+    rows.append([InlineKeyboardButton(
+        f"{tr(uid, 'active_ip_limit')} / {tr(uid, 'connection_limit')}",
+        callback_data=f'{prefix}_lifecycle_limits',
+    )])
     if include_keep:
         rows.append([InlineKeyboardButton(tr(uid, "lifecycle_keep"), callback_data=f'{prefix}_lifecycle_keep')])
     rows.extend([
@@ -2720,6 +2726,18 @@ def lifecycle_keyboard(prefix: str, include_keep: bool = False, user_id: int | N
         [InlineKeyboardButton("❌ Abort", callback_data=f'{prefix}_cancel')],
     ])
     return InlineKeyboardMarkup(rows)
+
+
+async def client_limits_input(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    uid = update.effective_user.id
+    parts = update.message.text.split()
+    if len(parts) != 2 or any(len(p) > 10 or not p.isascii() or not p.isdecimal() or int(p) > 4294967295 for p in parts):
+        await update.message.reply_text(tr(uid, 'limits_prompt'))
+        return CLIENT_LIMITS
+    context.user_data['pending_limits'] = dict(zip(('ipLimit', 'connectionLimit'), map(int, parts)))
+    flow = context.user_data['limits_flow']
+    await update.message.reply_text(tr(uid, 'lifecycle_create_help'), reply_markup=lifecycle_keyboard(flow, flow == 'edit', uid))
+    return EDIT_USER_LIFECYCLE if flow == 'edit' else CREATE_USER_LIFECYCLE
 
 
 def lifecycle_fields(policy: str, days: int, now_timestamp: int | None = None) -> dict[str, int | bool]:
@@ -2781,6 +2799,11 @@ async def create_user_lifecycle(update: Update, context: ContextTypes.DEFAULT_TY
         await query.edit_message_text("❌ Operation Aborted.")
         context.user_data.clear()
         return ConversationHandler.END
+    if query.data == 'create_lifecycle_limits':
+        context.user_data['limits_flow'] = 'create'
+        current = context.user_data.get('pending_limits', {})
+        await query.edit_message_text(tr(query.from_user.id, "limits_prompt") + f"\n{current.get('ipLimit', 0)} {current.get('connectionLimit', 0)}")
+        return CLIENT_LIMITS
     policy = query.data.removeprefix('create_lifecycle_')
     if policy == 'regular':
         fields = lifecycle_fields('regular', 0)
@@ -2873,6 +2896,7 @@ async def finish_create_user(message, context: ContextTypes.DEFAULT_TYPE):
         next_reset=next_reset,
         month_day=context.user_data.get("new_client_month_day", 0),
     )
+    client_data.update(context.user_data.get("pending_limits", {}))
     result = await create_or_edit_client("new", client_data)
     if result and result.get('success'):
         global clients_cache, clients_cache_time
@@ -2979,6 +3003,7 @@ async def edit_user_start(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if update.effective_user.id != ADMIN_TELEGRAM_ID:
         await update.message.reply_text("❌ Admin Only")
         return ConversationHandler.END
+    context.user_data.pop("pending_limits", None)
     await update.message.reply_text(
         "📝 Edit User\n\n"
         "Please Input The User's Client ID :\n\n"
@@ -3405,6 +3430,11 @@ async def edit_user_lifecycle(update: Update, context: ContextTypes.DEFAULT_TYPE
         await query.edit_message_text("❌ Operation Aborted.")
         context.user_data.clear()
         return ConversationHandler.END
+    if query.data == 'edit_lifecycle_limits':
+        context.user_data['limits_flow'] = 'edit'
+        current = context.user_data.get('pending_limits', context.user_data['original_client_data'])
+        await query.edit_message_text(tr(query.from_user.id, "limits_prompt") + f"\n{current.get('ipLimit', 0)} {current.get('connectionLimit', 0)}")
+        return CLIENT_LIMITS
     policy = query.data.removeprefix('edit_lifecycle_')
     if policy == 'keep':
         return await prompt_edit_enable(query, context)
@@ -3553,6 +3583,7 @@ async def edit_user_regen(update: Update, context: ContextTypes.DEFAULT_TYPE):
         month_day=context.user_data.get("edited_client_month_day"),
     )
 
+    edited_data_for_api.update(context.user_data.get("pending_limits", {}))
     result = await create_or_edit_client("edit", edited_data_for_api)
     if result and result.get('success'):
         global clients_cache, clients_cache_time
@@ -6378,6 +6409,7 @@ async def main():
             CREATE_USER_DESC: [MessageHandler(filters.TEXT & ~filters.COMMAND, create_user_desc), CallbackQueryHandler(create_user_desc)],
             CREATE_USER_GROUP: [MessageHandler(filters.TEXT & ~filters.COMMAND, create_user_group), CallbackQueryHandler(create_user_group)],
             CREATE_USER_REMARK: [MessageHandler(filters.TEXT & ~filters.COMMAND, create_user_remark), CallbackQueryHandler(create_user_remark)],
+            CLIENT_LIMITS: [MessageHandler(filters.TEXT & ~filters.COMMAND, client_limits_input)],
             CREATE_USER_LIFECYCLE: [CallbackQueryHandler(create_user_lifecycle)],
             CREATE_USER_RESET_DAYS: [MessageHandler(filters.TEXT & ~filters.COMMAND, create_user_reset_days)],
             EDIT_USER_GET_ID: [MessageHandler(filters.TEXT & ~filters.COMMAND, edit_user_get_id)],

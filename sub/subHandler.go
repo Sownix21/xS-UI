@@ -2,6 +2,7 @@ package sub
 
 import (
 	"fmt"
+	"net/http"
 	"strings"
 
 	"github.com/Sownix21/xS-UI/logger"
@@ -23,6 +24,9 @@ func NewSubHandler(g *gin.RouterGroup) {
 }
 
 func (s *SubHandler) initRouter(g *gin.RouterGroup) {
+	for _, file := range []string{"portal.js", "material.js", "optics.js", "day.webp", "night.webp", "LICENSE"} {
+		g.GET("/_xs-material/"+file, func(c *gin.Context) { c.FileFromFS("material/"+file, http.FS(liquidAssets)) })
+	}
 	g.GET("/p/:key", s.portal)
 	g.GET("/t/:token", s.subs)
 	g.HEAD("/t/:token", s.subHeaders)

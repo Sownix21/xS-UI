@@ -133,7 +133,7 @@ jobs:
 
       # Per platform: every target compiles its own objects. Keyed on what
       # decides the dependency objects, which are most of the build; a stale
-      # copy of xS-SUI's own packages costs only their recompile.
+      # copy of xS-UI's own packages costs only their recompile.
       - name: Restore Go build cache
         id: go-build-cache
         uses: actions/cache/restore@v6
@@ -269,7 +269,7 @@ jobs:
           path: ${{ steps.go-env.outputs.modcache }}
           key: ${{ steps.go-mod-cache.outputs.cache-primary-key }}
 
-      - name: Build xS-SUI
+      - name: Build xS-UI
         run: |
           set -e
           . ./build-tags.sh
@@ -281,13 +281,13 @@ jobs:
           fi
           TAGS=$(tags_for "$PROFILE")
           LDFLAGS=$(ldflags_for "$PROFILE")
-          mkdir xS-SUI
-          go build -ldflags="$LDFLAGS -linkmode external -extldflags '-static'" -tags "$TAGS" -o xS-SUI/xS-SUI main.go
-          file xS-SUI/xS-SUI
-          ldd xS-SUI/xS-SUI 2>/dev/null || echo "Static binary confirmed"
+          mkdir xS-UI
+          go build -ldflags="$LDFLAGS -linkmode external -extldflags '-static'" -tags "$TAGS" -o xS-UI/xS-UI main.go
+          file xS-UI/xS-UI
+          ldd xS-UI/xS-UI 2>/dev/null || echo "Static binary confirmed"
 
-          cp xS-SUI.service xS-SUI/
-          cp xS-SUI.sh xS-SUI/
+          cp xS-UI.service xS-UI/
+          cp xS-UI.sh xS-UI/
 
       # Only main saves: a tag's cache is scoped to that tag and no later run
       # could read it.
@@ -299,13 +299,13 @@ jobs:
           key: ${{ steps.go-build-cache.outputs.cache-primary-key }}
 
       - name: Package
-        run: tar -zcvf xS-SUI-linux-${{ matrix.platform }}.tar.gz xS-SUI
+        run: tar -zcvf xS-UI-linux-${{ matrix.platform }}.tar.gz xS-UI
 
       - name: Upload artifact
         uses: actions/upload-artifact@v7
         with:
-          name: xS-SUI-linux-${{ matrix.platform }}
-          path: ./xS-SUI-linux-${{ matrix.platform }}.tar.gz
+          name: xS-UI-linux-${{ matrix.platform }}
+          path: ./xS-UI-linux-${{ matrix.platform }}.tar.gz
           retention-days: 30
 
   build-windows:
@@ -378,7 +378,7 @@ jobs:
           Add-Content $env:GITHUB_PATH (Join-Path $env:RUNNER_TEMP "$name/bin")
           Add-Content $env:GITHUB_ENV 'CC=aarch64-w64-mingw32-clang'
 
-      - name: Build xS-SUI
+      - name: Build xS-UI
         shell: bash
         run: |
           export CGO_ENABLED=1
@@ -392,12 +392,12 @@ jobs:
           . ./build-tags.sh
           TAGS=$(tags_for windows)
           LDFLAGS=$(ldflags_for windows)
-          go build -ldflags="$LDFLAGS" -tags "$TAGS" -o xS-SUI.exe main.go
-          file xS-SUI.exe
+          go build -ldflags="$LDFLAGS" -tags "$TAGS" -o xS-UI.exe main.go
+          file xS-UI.exe
           
-          mkdir xS-SUI-windows
-          cp xS-SUI.exe xS-SUI-windows/
-          cp -r windows/* xS-SUI-windows/
+          mkdir xS-UI-windows
+          cp xS-UI.exe xS-UI-windows/
+          cp -r windows/* xS-UI-windows/
 
       - name: Save Go module cache
         if: runner.os == 'Windows' && steps.go-mod-cache.outputs.cache-hit != 'true'
@@ -419,14 +419,14 @@ jobs:
           $module = 'github.com/sagernet/cronet-go/lib/windows_${{ matrix.arch }}'
           $library = go mod download -json $module | ConvertFrom-Json
           if ($LASTEXITCODE -ne 0 -or !$library.Dir) { throw 'Cannot locate pinned cronet module' }
-          Copy-Item (Join-Path $library.Dir 'libcronet.dll') xS-SUI-windows/
-          Compress-Archive -LiteralPath xS-SUI-windows -DestinationPath 'xS-SUI-windows-${{ matrix.arch }}.zip'
+          Copy-Item (Join-Path $library.Dir 'libcronet.dll') xS-UI-windows/
+          Compress-Archive -LiteralPath xS-UI-windows -DestinationPath 'xS-UI-windows-${{ matrix.arch }}.zip'
 
       - name: Upload files to Artifacts
         uses: actions/upload-artifact@v7
         with:
-          name: xS-SUI-windows-${{ matrix.arch }}
-          path: ./xS-SUI-windows-${{ matrix.arch }}.zip
+          name: xS-UI-windows-${{ matrix.arch }}
+          path: ./xS-UI-windows-${{ matrix.arch }}.zip
           retention-days: 30
 
   # One place that touches the release, reached only once every build has
@@ -452,7 +452,7 @@ jobs:
       - name: Download build artifacts
         uses: actions/download-artifact@v8
         with:
-          pattern: xS-SUI-*
+          pattern: xS-UI-*
           merge-multiple: true
           path: dist
 

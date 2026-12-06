@@ -1,12 +1,20 @@
 <template>
   <v-app class="panel-shell">
+    <button
+      v-if="!isMobile && !displayDrawer"
+      class="navigation-edge"
+      :aria-label="$t('a11y.menu')"
+      @mouseenter="displayDrawer = true"
+      @click="displayDrawer = true"
+    />
     <drawer
       :is-mobile="isMobile"
       :display-drawer="displayDrawer"
+      @mouseleave="!isMobile && (displayDrawer = false)"
+      @keydown.esc="displayDrawer = false"
       @toggle-drawer="toggleDrawer"
     />
     <default-bar
-      :is-mobile="isMobile"
       @toggle-drawer="toggleDrawer"
     />
     <default-view />
@@ -33,10 +41,15 @@ const toggleDrawer = () => {
 
 const isMobile = computed((): boolean => smAndDown.value)
 
-// keep the drawer open on desktop and closed on mobile
-watch(smAndDown, (v) => { displayDrawer.value = !v }, { immediate: true })
+// Reset the overlay when crossing the mobile breakpoint.
+watch(smAndDown, () => { displayDrawer.value = false })
 
 const { updateVisible } = storeToRefs(Data())
 
 onMounted(() => { Data().checkUpdate() })
 </script>
+
+<style scoped>
+.navigation-edge { position:fixed; inset-block:0; inset-inline-start:0; width:8px; z-index:1008; appearance:none; background:transparent; border:0; padding:0; }
+.navigation-edge:focus-visible { outline:2px solid currentColor; }
+</style>

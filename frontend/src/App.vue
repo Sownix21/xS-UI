@@ -12,13 +12,16 @@
     <br>
     {{ $t('loading') }}
   </v-overlay>
+  <LiquidMaterial v-if="appearance === 'liquid'" />
   <Message />
   <router-view />
 </template>
 
 <script lang="ts" setup>
+import { defineAsyncComponent, inject, ref, type Ref } from 'vue'
+import { appearance } from '@/components/liquid/appearance'
 import Message from '@/components/message.vue'
-import { inject, ref, Ref } from 'vue'
+const LiquidMaterial = defineAsyncComponent(() => import('@/components/liquid/LiquidMaterial.vue'))
 
 const loading:Ref = inject('loading')?? ref(false)
 

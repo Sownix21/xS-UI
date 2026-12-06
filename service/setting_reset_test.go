@@ -10,7 +10,7 @@ import (
 )
 
 // ResetSettings used to delete every row, schema version included. A database
-// with no version reads as pre-1.2, so the next `xS-SUI migrate` replayed the
+// with no version reads as pre-1.2, so the next `xS-UI migrate` replayed the
 // whole legacy chain against a current database and failed -- every run, with
 // no way out but editing the database by hand.
 func TestResetSettingsKeepsBookkeepingRows(t *testing.T) {

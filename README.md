@@ -82,6 +82,8 @@ The installer verifies signed release checksums against the xS-UI release workfl
 bash <(curl -fsSL https://raw.githubusercontent.com/Sownix21/xS-UI/main/install.sh)
 ```
 
+For installations using the former service name, run the installer once to migrate the service and retain the existing database.
+
 #### Installer language
 
 The installer is available in the same six languages as the panel: `en` (default), `fa`, `ru`, `vi`, `zhcn`, `zhtw`. Choose one with the `XSUI_LANG` environment variable (when unset, your system `$LANG` is used as a hint):
@@ -98,7 +100,7 @@ apk add bash curl
 bash -c 'bash <(curl -fsSL https://raw.githubusercontent.com/Sownix21/xS-UI/main/install.sh)'
 ```
 
-Manage the service with OpenRC: `rc-service xS-SUI start|stop|restart` and `rc-update add xS-SUI default`.
+Manage the service with OpenRC: `rc-service xS-UI start|stop|restart` and `rc-update add xS-UI default`.
 
 ### Windows
 1. Download the latest Windows release from [GitHub Releases](https://github.com/Sownix21/xS-UI/releases/latest)
@@ -118,18 +120,18 @@ bash <(curl -fsSL "https://raw.githubusercontent.com/Sownix21/xS-UI/$VERSION/ins
 
 ### Linux
 
-Download the archive for your architecture and its `SHA256SUMS` file from the same [release](https://github.com/Sownix21/xS-UI/releases/latest). Verify the archive, extract its `xS-SUI/` directory into `/usr/local/`, then install the bundled service and command as root.
+Download the archive for your architecture and its `SHA256SUMS` file from the same [release](https://github.com/Sownix21/xS-UI/releases/latest). Verify the archive, extract its `xS-UI/` directory into `/usr/local/`, then install the bundled service and command as root.
 
 ```sh
-install -m 0755 /usr/local/xS-SUI/xS-SUI.sh /usr/bin/xS-SUI
-install -m 0644 /usr/local/xS-SUI/xS-SUI.service /etc/systemd/system/xS-SUI.service
+install -m 0755 /usr/local/xS-UI/xS-UI.sh /usr/bin/xS-UI
+install -m 0644 /usr/local/xS-UI/xS-UI.service /etc/systemd/system/xS-UI.service
 systemctl daemon-reload
-systemctl enable --now xS-SUI
+systemctl enable --now xS-UI
 ```
 
 ### Windows
 1. Get the latest Windows version from GitHub: [https://github.com/Sownix21/xS-UI/releases/latest](https://github.com/Sownix21/xS-UI/releases/latest)
-2. Download the appropriate Windows package (e.g., `xS-SUI-windows-amd64.zip`)
+2. Download the appropriate Windows package (e.g., `xS-UI-windows-amd64.zip`)
 3. Extract the ZIP file to a directory of your choice
 4. Run `install-windows.bat` as Administrator
 5. Follow the installation wizard
@@ -141,23 +143,23 @@ systemctl enable --now xS-SUI
 ```sh
 sudo -i
 
-systemctl disable xS-SUI  --now
+systemctl disable xS-UI  --now
 
-rm -f /etc/systemd/system/xS-SUI.service
+rm -f /etc/systemd/system/xS-UI.service
 systemctl daemon-reload
 
-rm -fr /usr/local/xS-SUI
-rm /usr/bin/xS-SUI
+rm -fr /usr/local/xS-UI
+rm /usr/bin/xS-UI
 ```
 
 ### Alpine (OpenRC)
 ```sh
-rc-service xS-SUI stop
-rc-update del xS-SUI default
-rm -f /etc/init.d/xS-SUI
+rc-service xS-UI stop
+rc-update del xS-UI default
+rm -f /etc/init.d/xS-UI
 
-rm -fr /usr/local/xS-SUI
-rm /usr/bin/xS-SUI
+rm -fr /usr/local/xS-UI
+rm /usr/bin/xS-UI
 ```
 
 ## Install using Docker
@@ -178,7 +180,7 @@ curl -fsSL https://get.docker.com | sh
 > Docker compose method
 
 ```shell
-mkdir xS-SUI && cd xS-SUI
+mkdir xS-UI && cd xS-UI
 wget -q https://raw.githubusercontent.com/Sownix21/xS-UI/main/docker-compose.yml
 docker compose up -d
 ```
@@ -186,12 +188,12 @@ docker compose up -d
 > Use docker
 
 ```shell
-mkdir xS-SUI && cd xS-SUI
+mkdir xS-UI && cd xS-UI
 docker run -itd \
     -p 2095:2095 -p 2096:2096 -p 443:443 -p 80:80 \
     -v $PWD/db/:/app/db/ \
     -v $PWD/cert/:/app/cert/ \
-    --name xS-SUI --restart=unless-stopped \
+    --name xS-UI --restart=unless-stopped \
     ghcr.io/sownix21/xs-ui:latest
 ```
 
@@ -213,10 +215,10 @@ Clone the repository and run the following from its root with Node 26, npm, the 
 git clone https://github.com/Sownix21/xS-UI.git
 cd xS-UI
 bash build.sh
-./xS-SUI
+./xS-UI
 ```
 
-The [frontend](frontend/) and Go backend build from the same commit. Submit interface and API changes together. The installed management command and service are both named `xS-SUI`. See [migration from an earlier installation](MIGRATION.md) before upgrading.
+The [frontend](frontend/) and Go backend build from the same commit. Submit interface and API changes together. The installed management command and service are both named `xS-UI`. See [migration from an earlier installation](MIGRATION.md) before upgrading.
 
 ## Languages
 

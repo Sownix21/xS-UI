@@ -4,7 +4,7 @@ release/
 backup/
 bin/
 db/
-xS-SUI
+xS-UI
 web/html
 main
 tmp
@@ -22,10 +22,10 @@ tmp
 # Windows build artifacts
 *.exe
 *.zip
-xS-SUI-windows/
-xS-SUI-*.exe
-xS-SUI-*.zip
-windows/xS-SUI-*.exe
+xS-UI-windows/
+xS-UI-*.exe
+xS-UI-*.zip
+windows/xS-UI-*.exe
 
 # Editor directories and files
 .idea

@@ -70,17 +70,17 @@ d en creds_failed "Failed to set the admin credentials."
 d en current_creds "Your current admin credentials:"
 d en cancelled "cancel..."
 d en fresh_random "this is a fresh installation, will generate random login info for security concerns:"
-d en forgot_info "if you forgot your login info, you can type xS-SUI for configuration menu"
-d en upgrade_keep "this is your upgrade, will keep old settings. If you forgot your login info, you can type xS-SUI for configuration menu"
+d en forgot_info "if you forgot your login info, you can type xS-UI for configuration menu"
+d en upgrade_keep "this is your upgrade, will keep old settings. If you forgot your login info, you can type xS-UI for configuration menu"
 d en stopping_singbox "Stopping sing-box service..."
 d en bin_exists "directory exists yet! Please check the content and delete it manually after migration"
-d en got_version "Got xS-SUI latest version: %s, beginning the installation..."
-d en fetch_fail "Failed to fetch xS-SUI version, it maybe due to Github API restrictions, please try it later"
-d en download_fail "Downloading xS-SUI failed, please be sure that your server can access Github"
-d en begin_install "Beginning the install xS-SUI v%s"
-d en download_ver_fail "download xS-SUI v%s failed, please check the version exists"
-d en extract_fail "Extracting xS-SUI failed, the archive may be corrupt or the disk is full"
-d en broken_bin "The installed xS-SUI binary does not run, the installation is incomplete"
+d en got_version "Got xS-UI latest version: %s, beginning the installation..."
+d en fetch_fail "Failed to fetch xS-UI version, it maybe due to Github API restrictions, please try it later"
+d en download_fail "Downloading xS-UI failed, please be sure that your server can access Github"
+d en begin_install "Beginning the install xS-UI v%s"
+d en download_ver_fail "download xS-UI v%s failed, please check the version exists"
+d en extract_fail "Extracting xS-UI failed, the archive may be corrupt or the disk is full"
+d en broken_bin "The installed xS-UI binary does not run, the installation is incomplete"
 d en install_finished "installation finished, it is up and running now..."
 d en access_panel "You may access the Panel with following URL(s):"
 d en executing "Executing..."
@@ -110,17 +110,17 @@ d fa creds_failed "تنظیم نام کاربری و رمز ادمین نامو�
 d fa current_creds "اطلاعات ورود ادمین فعلی شما:"
 d fa cancelled "لغو شد..."
 d fa fresh_random "این یک نصب تازه است؛ برای امنیت، اطلاعات ورود تصادفی ساخته می شود:"
-d fa forgot_info "اگر اطلاعات ورود را فراموش کردید، دستور xS-SUI را برای منوی تنظیمات اجرا کنید"
-d fa upgrade_keep "این یک ارتقا است و تنظیمات قبلی حفظ می شود. اگر اطلاعات ورود را فراموش کردید، دستور xS-SUI را برای منوی تنظیمات اجرا کنید"
+d fa forgot_info "اگر اطلاعات ورود را فراموش کردید، دستور xS-UI را برای منوی تنظیمات اجرا کنید"
+d fa upgrade_keep "این یک ارتقا است و تنظیمات قبلی حفظ می شود. اگر اطلاعات ورود را فراموش کردید، دستور xS-UI را برای منوی تنظیمات اجرا کنید"
 d fa stopping_singbox "در حال متوقف کردن سرویس sing-box..."
 d fa bin_exists "پوشه هنوز وجود دارد! لطفاً محتوای آن را بررسی و پس از مهاجرت به صورت دستی حذف کنید"
-d fa got_version "آخرین نسخهٔ xS-SUI دریافت شد: %s، شروع نصب..."
-d fa fetch_fail "دریافت نسخهٔ xS-SUI ناموفق بود؛ ممکن است به دلیل محدودیت های Github API باشد، بعداً دوباره تلاش کنید"
-d fa download_fail "دانلود xS-SUI ناموفق بود؛ مطمئن شوید سرور شما به Github دسترسی دارد"
-d fa begin_install "شروع نصب xS-SUI نسخهٔ v%s"
-d fa download_ver_fail "دانلود xS-SUI نسخهٔ v%s ناموفق بود؛ لطفاً از وجود این نسخه مطمئن شوید"
-d fa extract_fail "استخراج xS-SUI ناموفق بود؛ ممکن است فایل خراب باشد یا فضای دیسک پر باشد"
-d fa broken_bin "باینری نصب‌شدهٔ xS-SUI اجرا نمی‌شود؛ نصب ناقص است"
+d fa got_version "آخرین نسخهٔ xS-UI دریافت شد: %s، شروع نصب..."
+d fa fetch_fail "دریافت نسخهٔ xS-UI ناموفق بود؛ ممکن است به دلیل محدودیت های Github API باشد، بعداً دوباره تلاش کنید"
+d fa download_fail "دانلود xS-UI ناموفق بود؛ مطمئن شوید سرور شما به Github دسترسی دارد"
+d fa begin_install "شروع نصب xS-UI نسخهٔ v%s"
+d fa download_ver_fail "دانلود xS-UI نسخهٔ v%s ناموفق بود؛ لطفاً از وجود این نسخه مطمئن شوید"
+d fa extract_fail "استخراج xS-UI ناموفق بود؛ ممکن است فایل خراب باشد یا فضای دیسک پر باشد"
+d fa broken_bin "باینری نصب‌شدهٔ xS-UI اجرا نمی‌شود؛ نصب ناقص است"
 d fa install_finished "نصب به پایان رسید و هم اکنون در حال اجراست..."
 d fa access_panel "می توانید از طریق آدرس (های) زیر به پنل دسترسی داشته باشید:"
 d fa executing "در حال اجرا..."
@@ -150,17 +150,17 @@ d ru creds_failed "Не удалось задать учётные данные 
 d ru current_creds "Ваши текущие учётные данные администратора:"
 d ru cancelled "отмена..."
 d ru fresh_random "это новая установка, в целях безопасности будут сгенерированы случайные данные для входа:"
-d ru forgot_info "если вы забыли данные для входа, введите xS-SUI для меню настроек"
-d ru upgrade_keep "это обновление, старые настройки сохранятся. Если вы забыли данные для входа, введите xS-SUI для меню настроек"
+d ru forgot_info "если вы забыли данные для входа, введите xS-UI для меню настроек"
+d ru upgrade_keep "это обновление, старые настройки сохранятся. Если вы забыли данные для входа, введите xS-UI для меню настроек"
 d ru stopping_singbox "Остановка службы sing-box..."
 d ru bin_exists "каталог всё ещё существует! Проверьте содержимое и удалите его вручную после миграции"
-d ru got_version "Получена последняя версия xS-SUI: %s, начинается установка..."
-d ru fetch_fail "Не удалось получить версию xS-SUI, возможно из-за ограничений Github API, попробуйте позже"
-d ru download_fail "Не удалось загрузить xS-SUI, убедитесь, что ваш сервер имеет доступ к Github"
-d ru begin_install "Начинается установка xS-SUI v%s"
-d ru download_ver_fail "загрузка xS-SUI v%s не удалась, проверьте существование этой версии"
-d ru extract_fail "Не удалось распаковать xS-SUI: архив повреждён или на диске нет места"
-d ru broken_bin "Установленный файл xS-SUI не запускается, установка неполная"
+d ru got_version "Получена последняя версия xS-UI: %s, начинается установка..."
+d ru fetch_fail "Не удалось получить версию xS-UI, возможно из-за ограничений Github API, попробуйте позже"
+d ru download_fail "Не удалось загрузить xS-UI, убедитесь, что ваш сервер имеет доступ к Github"
+d ru begin_install "Начинается установка xS-UI v%s"
+d ru download_ver_fail "загрузка xS-UI v%s не удалась, проверьте существование этой версии"
+d ru extract_fail "Не удалось распаковать xS-UI: архив повреждён или на диске нет места"
+d ru broken_bin "Установленный файл xS-UI не запускается, установка неполная"
 d ru install_finished "установка завершена, панель запущена и работает..."
 d ru access_panel "Вы можете получить доступ к панели по следующим URL:"
 d ru executing "Выполнение..."
@@ -190,17 +190,17 @@ d vi creds_failed "Không thể đặt thông tin đăng nhập quản trị."
 d vi current_creds "Thông tin đăng nhập quản trị hiện tại của bạn:"
 d vi cancelled "đã hủy..."
 d vi fresh_random "đây là cài đặt mới, sẽ tạo thông tin đăng nhập ngẫu nhiên vì lý do bảo mật:"
-d vi forgot_info "nếu bạn quên thông tin đăng nhập, hãy gõ xS-SUI để mở menu cấu hình"
-d vi upgrade_keep "đây là bản nâng cấp, cài đặt cũ sẽ được giữ lại. Nếu quên thông tin đăng nhập, hãy gõ xS-SUI để mở menu cấu hình"
+d vi forgot_info "nếu bạn quên thông tin đăng nhập, hãy gõ xS-UI để mở menu cấu hình"
+d vi upgrade_keep "đây là bản nâng cấp, cài đặt cũ sẽ được giữ lại. Nếu quên thông tin đăng nhập, hãy gõ xS-UI để mở menu cấu hình"
 d vi stopping_singbox "Đang dừng dịch vụ sing-box..."
 d vi bin_exists "thư mục vẫn tồn tại! Vui lòng kiểm tra nội dung và xóa thủ công sau khi di trú"
-d vi got_version "Đã lấy phiên bản xS-SUI mới nhất: %s, bắt đầu cài đặt..."
-d vi fetch_fail "Không thể lấy phiên bản xS-SUI, có thể do giới hạn của Github API, vui lòng thử lại sau"
-d vi download_fail "Tải xS-SUI thất bại, hãy chắc chắn máy chủ của bạn có thể truy cập Github"
-d vi begin_install "Bắt đầu cài đặt xS-SUI v%s"
-d vi download_ver_fail "tải xS-SUI v%s thất bại, vui lòng kiểm tra phiên bản có tồn tại không"
-d vi extract_fail "Giải nén xS-SUI thất bại, tệp có thể bị hỏng hoặc đĩa đã đầy"
-d vi broken_bin "Tệp xS-SUI đã cài đặt không chạy được, quá trình cài đặt chưa hoàn tất"
+d vi got_version "Đã lấy phiên bản xS-UI mới nhất: %s, bắt đầu cài đặt..."
+d vi fetch_fail "Không thể lấy phiên bản xS-UI, có thể do giới hạn của Github API, vui lòng thử lại sau"
+d vi download_fail "Tải xS-UI thất bại, hãy chắc chắn máy chủ của bạn có thể truy cập Github"
+d vi begin_install "Bắt đầu cài đặt xS-UI v%s"
+d vi download_ver_fail "tải xS-UI v%s thất bại, vui lòng kiểm tra phiên bản có tồn tại không"
+d vi extract_fail "Giải nén xS-UI thất bại, tệp có thể bị hỏng hoặc đĩa đã đầy"
+d vi broken_bin "Tệp xS-UI đã cài đặt không chạy được, quá trình cài đặt chưa hoàn tất"
 d vi install_finished "cài đặt hoàn tất, hiện đang chạy..."
 d vi access_panel "Bạn có thể truy cập bảng điều khiển qua (các) URL sau:"
 d vi executing "Đang thực thi..."
@@ -230,17 +230,17 @@ d zhcn creds_failed "设置管理员账号密码失败。"
 d zhcn current_creds "您当前的管理员登录信息："
 d zhcn cancelled "已取消..."
 d zhcn fresh_random "这是全新安装，为了安全将生成随机登录信息："
-d zhcn forgot_info "如果忘记登录信息，可以输入 xS-SUI 打开配置菜单"
-d zhcn upgrade_keep "这是升级，将保留旧设置。如果忘记登录信息，可以输入 xS-SUI 打开配置菜单"
+d zhcn forgot_info "如果忘记登录信息，可以输入 xS-UI 打开配置菜单"
+d zhcn upgrade_keep "这是升级，将保留旧设置。如果忘记登录信息，可以输入 xS-UI 打开配置菜单"
 d zhcn stopping_singbox "正在停止 sing-box 服务..."
 d zhcn bin_exists "目录仍然存在！请检查内容并在迁移后手动删除"
-d zhcn got_version "已获取 xS-SUI 最新版本：%s，开始安装..."
-d zhcn fetch_fail "获取 xS-SUI 版本失败，可能是由于 Github API 限制，请稍后再试"
-d zhcn download_fail "下载 xS-SUI 失败，请确保您的服务器可以访问 Github"
-d zhcn begin_install "开始安装 xS-SUI v%s"
-d zhcn download_ver_fail "下载 xS-SUI v%s 失败，请检查该版本是否存在"
-d zhcn extract_fail "解压 xS-SUI 失败，压缩包可能已损坏或磁盘空间不足"
-d zhcn broken_bin "已安装的 xS-SUI 程序无法运行，安装不完整"
+d zhcn got_version "已获取 xS-UI 最新版本：%s，开始安装..."
+d zhcn fetch_fail "获取 xS-UI 版本失败，可能是由于 Github API 限制，请稍后再试"
+d zhcn download_fail "下载 xS-UI 失败，请确保您的服务器可以访问 Github"
+d zhcn begin_install "开始安装 xS-UI v%s"
+d zhcn download_ver_fail "下载 xS-UI v%s 失败，请检查该版本是否存在"
+d zhcn extract_fail "解压 xS-UI 失败，压缩包可能已损坏或磁盘空间不足"
+d zhcn broken_bin "已安装的 xS-UI 程序无法运行，安装不完整"
 d zhcn install_finished "安装完成，现已运行..."
 d zhcn access_panel "您可以通过以下 URL 访问面板："
 d zhcn executing "正在执行..."
@@ -270,17 +270,17 @@ d zhtw creds_failed "設定管理員帳號密碼失敗。"
 d zhtw current_creds "您目前的管理員登入資訊："
 d zhtw cancelled "已取消..."
 d zhtw fresh_random "這是全新安裝，為了安全將產生隨機登入資訊："
-d zhtw forgot_info "如果忘記登入資訊，可以輸入 xS-SUI 開啟設定選單"
-d zhtw upgrade_keep "這是升級，將保留舊設定。如果忘記登入資訊，可以輸入 xS-SUI 開啟設定選單"
+d zhtw forgot_info "如果忘記登入資訊，可以輸入 xS-UI 開啟設定選單"
+d zhtw upgrade_keep "這是升級，將保留舊設定。如果忘記登入資訊，可以輸入 xS-UI 開啟設定選單"
 d zhtw stopping_singbox "正在停止 sing-box 服務..."
 d zhtw bin_exists "目錄仍然存在！請檢查內容並在遷移後手動刪除"
-d zhtw got_version "已取得 xS-SUI 最新版本：%s，開始安裝..."
-d zhtw fetch_fail "取得 xS-SUI 版本失敗，可能是由於 Github API 限制，請稍後再試"
-d zhtw download_fail "下載 xS-SUI 失敗，請確保您的伺服器可以存取 Github"
-d zhtw begin_install "開始安裝 xS-SUI v%s"
-d zhtw download_ver_fail "下載 xS-SUI v%s 失敗，請檢查該版本是否存在"
-d zhtw extract_fail "解壓 xS-SUI 失敗，壓縮檔可能已損毀或磁碟空間不足"
-d zhtw broken_bin "已安裝的 xS-SUI 程式無法執行，安裝不完整"
+d zhtw got_version "已取得 xS-UI 最新版本：%s，開始安裝..."
+d zhtw fetch_fail "取得 xS-UI 版本失敗，可能是由於 Github API 限制，請稍後再試"
+d zhtw download_fail "下載 xS-UI 失敗，請確保您的伺服器可以存取 Github"
+d zhtw begin_install "開始安裝 xS-UI v%s"
+d zhtw download_ver_fail "下載 xS-UI v%s 失敗，請檢查該版本是否存在"
+d zhtw extract_fail "解壓 xS-UI 失敗，壓縮檔可能已損毀或磁碟空間不足"
+d zhtw broken_bin "已安裝的 xS-UI 程式無法執行，安裝不完整"
 d zhtw install_finished "安裝完成，現已執行..."
 d zhtw access_panel "您可以透過以下 URL 存取面板："
 d zhtw executing "正在執行..."
@@ -354,7 +354,7 @@ install_base() {
         zypper refresh && zypper -q install -y wget curl tar python3 python3-pip
         ;;
     alpine)
-        # Alpine uses apk and OpenRC; bash is needed for the xS-SUI menu script.
+        # Alpine uses apk and OpenRC; bash is needed for the xS-UI menu script.
         apk update && apk add --no-cache wget curl tar bash openrc python3 py3-pip
         ;;
     *)
@@ -365,16 +365,16 @@ install_base() {
 
 # Write an OpenRC service definition (Alpine and other OpenRC systems).
 install_openrc_service() {
-    cat >/etc/init.d/xS-SUI <<'EOF'
+    cat >/etc/init.d/xS-UI <<'EOF'
 #!/sbin/openrc-run
 
-description="xS-SUI Service"
-command="/usr/local/xS-SUI/xS-SUI"
+description="xS-UI Service"
+command="/usr/local/xS-UI/xS-UI"
 command_background=true
-directory="/usr/local/xS-SUI"
-pidfile="/run/xS-SUI.pid"
-output_log="/var/log/xS-SUI.log"
-error_log="/var/log/xS-SUI.log"
+directory="/usr/local/xS-UI"
+pidfile="/run/xS-UI.pid"
+output_log="/var/log/xS-UI.log"
+error_log="/var/log/xS-UI.log"
 respawn_delay=10
 supervisor=supervise-daemon
 
@@ -384,11 +384,11 @@ depend() {
     after net firewall
 }
 EOF
-    chmod +x /etc/init.d/xS-SUI
+    chmod +x /etc/init.d/xS-UI
 }
 
 set_installed_admin() {
-    local user="$1" binary=/usr/local/xS-SUI/xS-SUI
+    local user="$1" binary=/usr/local/xS-UI/xS-UI
     if "$binary" admin -h 2>&1 | grep -F -- '-password-stdin' >/dev/null; then
         "$binary" admin -username "$user" -password-stdin
         return
@@ -396,7 +396,8 @@ set_installed_admin() {
     # Pre-signing releases understand bcrypt but only accept cleartext through argv.
     # Initialise their own schema, then replace the first admin in one transaction.
     "$binary" admin -show </dev/null >/dev/null || return 1
-    local db="$db_folder/xS-SUI.db"
+    local db="$db_folder/xS-UI.db"
+    [[ -f "$db" ]] || db="$db_folder/xS-SUI.db"
     [[ -f "$db" ]] || db="$db_folder/s-ui.db"
     [[ -f "$db" ]] || return 1
     python3 -c '
@@ -424,13 +425,13 @@ with sqlite3.connect(sys.argv[1]) as db:
 
 config_after_install() {
     local db_folder="${XSUI_DB_FOLDER-${SUI_DB_FOLDER:-}}"
-    db_folder="${db_folder:-/usr/local/xS-SUI/db}"
+    db_folder="${db_folder:-/usr/local/xS-UI/db}"
     local fresh_install=true
-    if [[ -f "$db_folder/xS-SUI.db" || -f "$db_folder/s-ui.db" ]]; then
+    if [[ -f "$db_folder/xS-UI.db" || -f "$db_folder/xS-SUI.db" || -f "$db_folder/s-ui.db" ]]; then
         fresh_install=false
     fi
     echo -e "${yellow}$(t migrating)${plain}"
-    /usr/local/xS-SUI/xS-SUI migrate
+    /usr/local/xS-UI/xS-UI migrate
 
     echo -e "${yellow}$(t finished_modify)${plain}"
     read -r -p "$(t ask_modify)" config_confirm
@@ -453,7 +454,7 @@ config_after_install() {
         [ -z "$config_path" ] || params+=(-path "$config_path")
         [ -z "$config_subPort" ] || params+=(-subPort "$config_subPort")
         [ -z "$config_subPath" ] || params+=(-subPath "$config_subPath")
-        /usr/local/xS-SUI/xS-SUI setting "${params[@]}"
+        /usr/local/xS-UI/xS-UI setting "${params[@]}"
 
         read -r -p "$(t ask_admin)" admin_confirm
         if [[ "${admin_confirm}" == "y" || "${admin_confirm}" == "Y" ]]; then
@@ -479,7 +480,7 @@ config_after_install() {
             fi
         else
             echo -e "${yellow}$(t current_creds)${plain}"
-            /usr/local/xS-SUI/xS-SUI admin -show
+            /usr/local/xS-UI/xS-UI admin -show
         fi
     else
         echo -e "${red}$(t cancelled)${plain}"
@@ -507,12 +508,12 @@ prepare_services() {
         if [[ -f "/etc/systemd/system/sing-box.service" ]]; then
             echo -e "${yellow}$(t stopping_singbox)${plain}"
             systemctl stop sing-box
-            rm -f /usr/local/xS-SUI/bin/sing-box /usr/local/xS-SUI/bin/runSingbox.sh /usr/local/xS-SUI/bin/signal
+            rm -f /usr/local/xS-UI/bin/sing-box /usr/local/xS-UI/bin/runSingbox.sh /usr/local/xS-UI/bin/signal
         fi
     fi
-    if [[ -e "/usr/local/xS-SUI/bin" ]]; then
+    if [[ -e "/usr/local/xS-UI/bin" ]]; then
         echo -e "###############################################################"
-        echo -e "${green}/usr/local/xS-SUI/bin${red} $(t bin_exists)${plain}"
+        echo -e "${green}/usr/local/xS-UI/bin${red} $(t bin_exists)${plain}"
         echo -e "###############################################################"
     fi
     if [[ "${init_system}" == "systemd" ]]; then
@@ -589,15 +590,15 @@ verify_release_manifest() {
         --certificate-oidc-issuer "https://token.actions.githubusercontent.com" "$sums"
 }
 
-install_xS-SUI() {
+install_xS-UI() {
     # A private directory, not /tmp itself. The old path was predictable, so on
     # a shared host another user could pre-create the archive or the extracted
     # tree and have root install it.
-    workdir=$(mktemp -d "${TMPDIR:-/tmp}/xS-SUI-install.XXXXXXXX") || exit 1
+    workdir=$(mktemp -d "${TMPDIR:-/tmp}/xS-UI-install.XXXXXXXX") || exit 1
     trap 'rm -rf "$workdir"' EXIT
     cd "$workdir" || exit 1
 
-    local archive="$workdir/xS-SUI-linux-$(arch).tar.gz"
+    local archive="$workdir/xS-UI-linux-$(arch).tar.gz"
     local sums="$workdir/SHA256SUMS"
 
     if [ $# == 0 ]; then
@@ -616,7 +617,7 @@ install_xS-SUI() {
     # whole install into an unauthenticated fetch: anyone able to intercept it
     # chooses the binary that then runs as root.
     local base="https://github.com/Sownix21/xS-UI/releases/download/${last_version}"
-    if ! fetch "${base}/xS-SUI-linux-$(arch).tar.gz" "$archive"; then
+    if ! fetch "${base}/xS-UI-linux-$(arch).tar.gz" "$archive"; then
         if [ $# == 0 ]; then
             echo -e "${red}$(t download_fail)${plain}"
         else
@@ -632,18 +633,10 @@ install_xS-SUI() {
     verify_checksum "$archive" "$sums" || exit 1
 
     if [[ "$console_only" == true ]]; then
-        tar -xzf "$archive" -C "$workdir" xS-SUI/xS-SUI.sh || return 1
-        bash -n xS-SUI/xS-SUI.sh || return 1
-        install -m 0755 xS-SUI/xS-SUI.sh /usr/bin/xS-SUI
+        tar -xzf "$archive" -C "$workdir" xS-UI/xS-UI.sh || return 1
+        bash -n xS-UI/xS-UI.sh || return 1
+        install -m 0755 xS-UI/xS-UI.sh /usr/bin/xS-UI
         return $?
-    fi
-
-    if [[ -e /usr/local/xS-SUI/ ]]; then
-        if [[ "${init_system}" == "systemd" ]]; then
-            systemctl stop xS-SUI
-        elif [[ "${init_system}" == "openrc" ]]; then
-            rc-service xS-SUI stop 2>/dev/null
-        fi
     fi
 
     if ! tar zxf "$archive" -C "$workdir"; then
@@ -653,42 +646,73 @@ install_xS-SUI() {
     fi
     rm -f "$archive"
 
-    chmod +x xS-SUI/xS-SUI xS-SUI/xS-SUI.sh
-    cp xS-SUI/xS-SUI.sh /usr/bin/xS-SUI
-    if ! cp -rf xS-SUI /usr/local/; then
+    chmod +x xS-UI/xS-UI xS-UI/xS-UI.sh
+    xS-UI/xS-UI -v >/dev/null || return 1
+
+    # Retain absolute paths to certificates, bot state, databases and SQLite journals.
+    local previous=/usr/local/xS-SUI
+    if [[ -d "$previous" && ! -e /usr/local/xS-UI ]]; then
+        ln -s "$previous" /usr/local/xS-UI || return 1
+    fi
+    if [[ -d "$previous" && /usr/local/xS-UI -ef "$previous" ]]; then
+        if [[ "$init_system" == systemd ]]; then
+            if systemctl is-active --quiet xS-SUI; then systemctl stop xS-SUI || return 1; fi
+            if systemctl is-enabled --quiet xS-SUI; then systemctl disable xS-SUI || return 1; fi
+            if [[ -d /etc/systemd/system/xS-SUI.service.d && ! -e /etc/systemd/system/xS-UI.service.d ]]; then
+                ln -s /etc/systemd/system/xS-SUI.service.d /etc/systemd/system/xS-UI.service.d || return 1
+            fi
+        elif [[ "$init_system" == openrc && -x /etc/init.d/xS-SUI ]]; then
+            if rc-service xS-SUI status >/dev/null 2>&1; then rc-service xS-SUI stop || return 1; fi
+            rc-update del xS-SUI default 2>/dev/null || true
+            if [[ -f /etc/conf.d/xS-SUI && ! -e /etc/conf.d/xS-UI ]]; then
+                ln -s /etc/conf.d/xS-SUI /etc/conf.d/xS-UI || return 1
+            fi
+        fi
+    fi
+    if [[ -e /usr/local/xS-UI/ ]]; then
+        if [[ "${init_system}" == "systemd" ]]; then
+            if systemctl is-active --quiet xS-UI; then systemctl stop xS-UI || return 1; fi
+        elif [[ "${init_system}" == "openrc" ]]; then
+            if rc-service xS-UI status >/dev/null 2>&1; then rc-service xS-UI stop || return 1; fi
+        fi
+    fi
+
+    cp xS-UI/xS-UI.sh /usr/bin/xS-UI
+    mkdir -p /usr/local/xS-UI || return 1
+    if ! cp -rf xS-UI/. /usr/local/xS-UI/; then
         echo -e "${red}$(t extract_fail)${plain}"
         df -h /usr/local 2>/dev/null
-        rm -rf xS-SUI
+        rm -rf xS-UI
         exit 1
     fi
-    if ! /usr/local/xS-SUI/xS-SUI -v >/dev/null 2>&1; then
+    if ! /usr/local/xS-UI/xS-UI -v >/dev/null 2>&1; then
         echo -e "${red}$(t broken_bin)${plain}"
         df -h /usr/local 2>/dev/null
-        rm -rf xS-SUI
+        rm -rf xS-UI
         exit 1
     fi
     if [[ "${init_system}" == "systemd" ]]; then
-        cp -f xS-SUI/*.service /etc/systemd/system/
+        cp -f xS-UI/*.service /etc/systemd/system/
     fi
-    rm -rf xS-SUI
+    rm -rf xS-UI
 
     config_after_install
     prepare_services
 
     if [[ "${init_system}" == "openrc" ]]; then
         install_openrc_service
-        rc-update add xS-SUI default
-        rc-service xS-SUI restart
+        rc-update add xS-UI default
+        rc-service xS-UI restart
     else
-        systemctl enable xS-SUI --now
+        systemctl enable xS-UI --now
     fi
 
-    printf "${green}xS-SUI v${last_version}${plain} $(t install_finished)\n"
+    printf "${green}xS-UI v${last_version}${plain} $(t install_finished)\n"
     echo -e "$(t access_panel)${green}"
-    /usr/local/xS-SUI/xS-SUI uri
+    /usr/local/xS-UI/xS-UI uri
     echo -e "${plain}"
     echo -e ""
-    xS-SUI help
+    xS-UI help
 }
 
 echo -e "${green}$(t executing)${plain}"
@@ -699,4 +723,4 @@ if [[ "$1" == "--console-only" ]]; then
 else
     install_base
 fi
-install_xS-SUI "$@"
+install_xS-UI "$@"

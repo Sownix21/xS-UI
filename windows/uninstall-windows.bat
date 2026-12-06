@@ -2,7 +2,7 @@
 setlocal enabledelayedexpansion
 
 echo ========================================
-echo xS-SUI Windows Uninstaller
+echo xS-UI Windows Uninstaller
 echo ========================================
 
 REM Check if running as Administrator
@@ -15,17 +15,17 @@ if %errorLevel% neq 0 (
 )
 
 REM Set installation directory
-set "INSTALL_DIR=C:\Program Files\xS-SUI"
-set "SERVICE_NAME=xS-SUI"
+set "INSTALL_DIR=C:\Program Files\xS-UI"
+set "SERVICE_NAME=xS-UI"
 
-echo Uninstalling xS-SUI from: %INSTALL_DIR%
+echo Uninstalling xS-UI from: %INSTALL_DIR%
 
 REM Stop and remove Windows Service
-if exist "%INSTALL_DIR%\xS-SUI-service.exe" (
+if exist "%INSTALL_DIR%\xS-UI-service.exe" (
     echo Stopping and removing Windows Service...
     net stop %SERVICE_NAME% >nul 2>&1
     cd /d "%INSTALL_DIR%"
-    xS-SUI-service.exe uninstall >nul 2>&1
+    xS-UI-service.exe uninstall >nul 2>&1
     if %errorLevel% equ 0 (
         echo Service removed successfully
     ) else (
@@ -36,14 +36,14 @@ if exist "%INSTALL_DIR%\xS-SUI-service.exe" (
 REM Remove desktop shortcut
 echo Removing desktop shortcut...
 set "DESKTOP=%USERPROFILE%\Desktop"
-if exist "%DESKTOP%\xS-SUI.lnk" (
-    del "%DESKTOP%\xS-SUI.lnk" >nul 2>&1
+if exist "%DESKTOP%\xS-UI.lnk" (
+    del "%DESKTOP%\xS-UI.lnk" >nul 2>&1
     echo Desktop shortcut removed
 )
 
 REM Remove Start Menu shortcut
 echo Removing Start Menu shortcut...
-set "START_MENU=%APPDATA%\Microsoft\Windows\Start Menu\Programs\xS-SUI"
+set "START_MENU=%APPDATA%\Microsoft\Windows\Start Menu\Programs\xS-UI"
 if exist "%START_MENU%" (
     rmdir /s /q "%START_MENU%" >nul 2>&1
     echo Start Menu shortcut removed
@@ -60,9 +60,9 @@ if /i "%keep_data%"=="y" (
     echo Keeping data files...
     REM Remove only executable and service files
     if exist "%INSTALL_DIR%\libcronet.dll" del "%INSTALL_DIR%\libcronet.dll" >nul 2>&1
-    if exist "%INSTALL_DIR%\xS-SUI.exe" del "%INSTALL_DIR%\xS-SUI.exe" >nul 2>&1
-    if exist "%INSTALL_DIR%\xS-SUI-service.exe" del "%INSTALL_DIR%\xS-SUI-service.exe" >nul 2>&1
-    if exist "%INSTALL_DIR%\xS-SUI-service.xml" del "%INSTALL_DIR%\xS-SUI-service.xml" >nul 2>&1
+    if exist "%INSTALL_DIR%\xS-UI.exe" del "%INSTALL_DIR%\xS-UI.exe" >nul 2>&1
+    if exist "%INSTALL_DIR%\xS-UI-service.exe" del "%INSTALL_DIR%\xS-UI-service.exe" >nul 2>&1
+    if exist "%INSTALL_DIR%\xS-UI-service.xml" del "%INSTALL_DIR%\xS-UI-service.xml" >nul 2>&1
     if exist "%INSTALL_DIR%\winsw.exe" del "%INSTALL_DIR%\winsw.exe" >nul 2>&1
     if exist "%INSTALL_DIR%\*.bat" del "%INSTALL_DIR%\*.bat" >nul 2>&1
     if exist "%INSTALL_DIR%\*.xml" del "%INSTALL_DIR%\*.xml" >nul 2>&1
@@ -83,21 +83,21 @@ if /i "%keep_data%"=="y" (
 
 REM Remove firewall rules
 echo Removing firewall rules...
-netsh advfirewall firewall delete rule name="xS-SUI Panel" >nul 2>&1
-netsh advfirewall firewall delete rule name="xS-SUI Subscription" >nul 2>&1
+netsh advfirewall firewall delete rule name="xS-UI Panel" >nul 2>&1
+netsh advfirewall firewall delete rule name="xS-UI Subscription" >nul 2>&1
 
 echo.
 echo ========================================
 echo Uninstallation completed!
 echo ========================================
 echo.
-echo xS-SUI has been uninstalled from your system.
+echo xS-UI has been uninstalled from your system.
 echo.
 if /i "%keep_data%"=="y" (
     echo Your data has been preserved in: %INSTALL_DIR%
     echo You can safely delete this directory if you no longer need the data.
 )
 echo.
-echo Thank you for using xS-SUI!
+echo Thank you for using xS-UI!
 echo.
 pause

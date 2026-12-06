@@ -16,6 +16,9 @@ import (
 	qrcode "github.com/skip2/go-qrcode"
 )
 
+//go:embed material/*.js material/*.webp material/LICENSE
+var liquidAssets embed.FS
+
 //go:embed portal.html
 var portalHTML string
 
@@ -49,7 +52,7 @@ func (s *SubHandler) portal(c *gin.Context) {
 	c.Header("X-Robots-Tag", "noindex, nofollow")
 	c.Header("X-Content-Type-Options", "nosniff")
 	nonce := rand.Text()
-	c.Header("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; script-src 'nonce-"+nonce+"'; img-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'")
+	c.Header("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; script-src 'nonce-"+nonce+"' 'strict-dynamic'; img-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'")
 	var client model.Client
 	if key := c.Param("key"); key == "" || database.GetDB().Where("portal_key = ? OR legacy_portal_key = ?", key, key).Take(&client).Error != nil {
 		c.Status(404)

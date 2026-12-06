@@ -2,16 +2,20 @@ package api
 
 import (
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"path/filepath"
 	"strings"
 	"testing"
 
 	"github.com/gin-gonic/gin"
 
+	"github.com/Sownix21/xS-UI/core"
 	"github.com/Sownix21/xS-UI/database"
 	"github.com/Sownix21/xS-UI/database/model"
+	"github.com/Sownix21/xS-UI/service"
 )
 
 func apiv2TestServer(t *testing.T) (*httptest.Server, string) {
@@ -190,5 +194,57 @@ func TestAPIv2CoreGetActions(t *testing.T) {
 				t.Errorf("%s returned success: false, msg: %s", path, body.Msg)
 			}
 		})
+	}
+}
+
+func TestAPIv2SetClientLimits(t *testing.T) {
+	srv, token := apiv2TestServer(t)
+	service.NewConfigService(core.NewCore())
+	t.Cleanup(func() { service.NewConfigService(nil) })
+	if err := database.GetDB().Create(&model.Setting{Key: "maintenance", Value: "true"}).Error; err != nil {
+		t.Fatal(err)
+	}
+	client := model.Client{Name: "limits-test", Desc: "keep", IPLimit: 2, ConnectionLimit: 4}
+	if err := database.GetDB().Create(&client).Error; err != nil {
+		t.Fatal(err)
+	}
+	form := url.Values{"object": {"clients"}, "action": {"setLimits"}, "data": {fmt.Sprintf(`{"ids":[%d],"ipLimit":0}`, client.Id)}}
+	req, err := http.NewRequest(http.MethodPost, srv.URL+"/apiv2/save", strings.NewReader(form.Encode()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	req.Header.Set("Token", token)
+	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	resp, err := srv.Client().Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer resp.Body.Close()
+	var saved Msg
+	if err = json.NewDecoder(resp.Body).Decode(&saved); err != nil || !saved.Success {
+		t.Fatalf("set limits failed: %v %s", err, saved.Msg)
+	}
+	req, err = http.NewRequest(http.MethodGet, srv.URL+"/apiv2/clients", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	req.Header.Set("Token", token)
+	resp, err = srv.Client().Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer resp.Body.Close()
+	var body struct {
+		Obj struct{ Clients []model.Client }
+	}
+	if err = json.NewDecoder(resp.Body).Decode(&body); err != nil {
+		t.Fatal(err)
+	}
+	if len(body.Obj.Clients) != 1 {
+		t.Fatalf("expected one client, got %d", len(body.Obj.Clients))
+	}
+	got := body.Obj.Clients[0]
+	if got.IPLimit != 0 || got.ConnectionLimit != 4 || got.Desc != "keep" {
+		t.Fatal("GET did not return the updated limits and original description")
 	}
 }

@@ -61,9 +61,9 @@ func GetDBFolderPath() string {
 		if err != nil {
 			// Cross-platform fallback path
 			if runtime.GOOS == "windows" {
-				return "C:\\Program Files\\xS-SUI\\db"
+				return "C:\\Program Files\\xS-UI\\db"
 			}
-			return "/usr/local/xS-SUI/db"
+			return "/usr/local/xS-UI/db"
 		}
 		dbFolderPath = filepath.Join(dir, "db")
 	}
@@ -72,10 +72,14 @@ func GetDBFolderPath() string {
 
 func GetDBPath() string {
 	dir := GetDBFolderPath()
-	current := filepath.Join(dir, "xS-SUI.db")
+	current := filepath.Join(dir, "xS-UI.db")
 	if _, err := os.Stat(current); os.IsNotExist(err) {
 		// Open an existing database in place so SQLite can recover its journal.
-		previous := filepath.Join(dir, "s-ui.db")
+		previous := filepath.Join(dir, "xS-SUI.db")
+		if _, err := os.Stat(previous); !os.IsNotExist(err) {
+			return previous
+		}
+		previous = filepath.Join(dir, "s-ui.db")
 		if _, err := os.Stat(previous); !os.IsNotExist(err) {
 			return previous
 		}

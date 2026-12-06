@@ -1,8 +1,8 @@
 <template>
   <v-navigation-drawer
     :model-value="displayDrawer"
-    :temporary="isMobile"
-    :permanent="!isMobile"
+    temporary
+    :scrim="isMobile"
     :width="212"
     @update:model-value="value => { if (value !== displayDrawer) $emit('toggleDrawer') }"
   >

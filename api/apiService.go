@@ -331,7 +331,7 @@ func (a *ApiService) GetDb(c *gin.Context) {
 		return
 	}
 	c.Header("Content-Type", "application/octet-stream")
-	c.Header("Content-Disposition", "attachment; filename=xS-SUI_"+time.Now().Format("20060102-150405")+".db")
+	c.Header("Content-Disposition", "attachment; filename=xS-UI_"+time.Now().Format("20060102-150405")+".db")
 	c.Writer.Write(db)
 }
 

@@ -5,10 +5,10 @@ XSUI_UID="${XSUI_UID-${SUI_UID:-}}"
 XSUI_GID="${XSUI_GID-${SUI_GID:-}}"
 DB_FOLDER="${XSUI_DB_FOLDER-${SUI_DB_FOLDER:-/app/db}}"
 DB_FOLDER="${DB_FOLDER:-/app/db}"
-DB_PATH="${DB_FOLDER}/xS-SUI.db"
+DB_PATH="${DB_FOLDER}/xS-UI.db"
 
 if [ -f "$DB_PATH" ] || [ -f "$DB_FOLDER/s-ui.db" ]; then
-	./xS-SUI migrate
+	./xS-UI migrate
 fi
 
 # Run unprivileged when the operator asks for it.
@@ -27,10 +27,10 @@ if [ -n "$XSUI_UID" ]; then
 		echo "entrypoint: XSUI_UID is set but this container is not running as root; ignoring" >&2
 	else
 		mkdir -p "$DB_FOLDER"
-		chown -R "${XSUI_UID}:${XSUI_GID}" "$DB_FOLDER" /app/xS-SUI /app/libcronet.so 2>/dev/null || true
+		chown -R "${XSUI_UID}:${XSUI_GID}" "$DB_FOLDER" /app/xS-UI /app/libcronet.so 2>/dev/null || true
 		echo "entrypoint: dropping to uid ${XSUI_UID}:${XSUI_GID}"
-		exec su-exec "${XSUI_UID}:${XSUI_GID}" ./xS-SUI
+		exec su-exec "${XSUI_UID}:${XSUI_GID}" ./xS-UI
 	fi
 fi
 
-exec ./xS-SUI
+exec ./xS-UI

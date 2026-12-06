@@ -11,6 +11,10 @@ import (
 	"strconv"
 	"sync"
 	"sync/atomic"
+
+	"github.com/Sownix21/xS-UI/database/model"
+	"github.com/Sownix21/xS-UI/internal/botstate"
+	"gorm.io/gorm"
 )
 
 type Settings struct {
@@ -30,6 +34,7 @@ type Status struct {
 }
 
 type Manager struct {
+	db       func() *gorm.DB
 	dir      string
 	handler  func(token, host string) http.Handler
 	mu       sync.Mutex
@@ -46,6 +51,36 @@ func New(dir string, handler func(string, string) http.Handler) *Manager {
 	return m
 }
 
+// NewPanel persists the bot credentials in the panel database and its backups.
+func NewPanel(dir string, handler func(string, string) http.Handler, db func() *gorm.DB) *Manager {
+	m := New(dir, handler)
+	m.db = db
+	return m
+}
+
+func (m *Manager) loadConfig() ([]byte, bool, error) {
+	if m.db != nil {
+		var row model.TelegramConfig
+		result := m.db().Limit(1).Where("id = ?", 1).Find(&row)
+		if result.Error != nil {
+			return nil, false, result.Error
+		}
+		if result.RowsAffected > 0 {
+			if len(row.WorkerState) > 0 {
+				if err := botstate.Restore(filepath.Join(m.dir, "data"), row.WorkerState); err != nil {
+					return nil, false, err
+				}
+				if err := m.db().Model(&row).UpdateColumn("worker_state", nil).Error; err != nil {
+					return nil, false, err
+				}
+			}
+			return row.Payload, false, nil
+		}
+	}
+	data, err := os.ReadFile(filepath.Join(m.dir, "config.json"))
+	return data, m.db != nil, err
+}
+
 func (m *Manager) Start() error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -53,7 +88,7 @@ func (m *Manager) Start() error {
 	m.closed = false
 	m.settings = Settings{}
 	m.state.Store("disabled")
-	data, err := os.ReadFile(filepath.Join(m.dir, "config.json"))
+	data, legacy, err := m.loadConfig()
 	if errors.Is(err, os.ErrNotExist) {
 		return nil
 	}
@@ -66,6 +101,14 @@ func (m *Manager) Start() error {
 	}
 	if err = validate(cfg); err != nil {
 		return err
+	}
+	if legacy {
+		if err := m.persist(cfg); err != nil {
+			return err
+		}
+		if err := os.Remove(filepath.Join(m.dir, "config.json")); err != nil && !errors.Is(err, os.ErrNotExist) {
+			return err
+		}
 	}
 	m.settings = cfg
 	m.startLocked()
@@ -114,6 +157,23 @@ func (m *Manager) Save(cfg Settings) error {
 	if err := restrictDirectory(m.dir); err != nil {
 		return err
 	}
+	if err := m.persist(cfg); err != nil {
+		return err
+	}
+	m.stopLocked()
+	m.settings = cfg
+	m.startLocked()
+	return nil
+}
+
+func (m *Manager) persist(cfg Settings) error {
+	if m.db != nil {
+		data, err := json.Marshal(cfg)
+		if err != nil {
+			return err
+		}
+		return m.db().Save(&model.TelegramConfig{ID: 1, Payload: data}).Error
+	}
 	tmp, err := os.CreateTemp(m.dir, ".config-*")
 	if err != nil {
 		return err
@@ -130,9 +190,6 @@ func (m *Manager) Save(cfg Settings) error {
 	if err = os.Rename(tmp.Name(), filepath.Join(m.dir, "config.json")); err != nil {
 		return err
 	}
-	m.stopLocked()
-	m.settings = cfg
-	m.startLocked()
 	return nil
 }
 

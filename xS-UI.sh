@@ -50,7 +50,7 @@ svc_restart() { if [[ "${init_system}" == "openrc" ]]; then rc-service "$1" rest
 svc_status()  { if [[ "${init_system}" == "openrc" ]]; then rc-service "$1" status; else systemctl status "$1" -l; fi; }
 svc_enable()  { if [[ "${init_system}" == "openrc" ]]; then rc-update add "$1" default; else systemctl enable "$1"; fi; }
 svc_disable() { if [[ "${init_system}" == "openrc" ]]; then rc-update del "$1" default; else systemctl disable "$1"; fi; }
-svc_log()     { if [[ "${init_system}" == "openrc" ]]; then tail -n 200 -f /var/log/xS-SUI.log; else journalctl -u "$1".service -e --no-pager -f; fi; }
+svc_log()     { if [[ "${init_system}" == "openrc" ]]; then tail -n 200 -f /var/log/xS-UI.log; else journalctl -u "$1".service -e --no-pager -f; fi; }
 
 confirm() {
     if [[ $# > 1 ]]; then
@@ -92,7 +92,7 @@ run_installer() (
     local installer
     installer=$(mktemp) || return 1
     trap 'rm -f "$installer"' EXIT
-    /usr/local/xS-SUI/xS-SUI installer-script > "$installer" || return 1
+    /usr/local/xS-UI/xS-UI installer-script > "$installer" || return 1
     bash -n "$installer" && bash "$installer" "$@"
 )
 
@@ -143,21 +143,21 @@ uninstall() {
         return 0
     fi
     if [[ "${init_system}" == "openrc" ]]; then
-        rc-service xS-SUI stop
-        rc-update del xS-SUI default
-        rm /etc/init.d/xS-SUI -f
+        rc-service xS-UI stop
+        rc-update del xS-UI default
+        rm /etc/init.d/xS-UI -f
     else
-        systemctl stop xS-SUI
-        systemctl disable xS-SUI
-        rm /etc/systemd/system/xS-SUI.service -f
+        systemctl stop xS-UI
+        systemctl disable xS-UI
+        rm /etc/systemd/system/xS-UI.service -f
         systemctl daemon-reload
         systemctl reset-failed
     fi
-    rm /etc/xS-SUI/ -rf
-    rm /usr/local/xS-SUI/ -rf
+    rm /etc/xS-UI/ -rf
+    rm /usr/local/xS-UI/ -rf
 
     echo ""
-    echo -e "Uninstalled Successfully, If you want to remove this script, then after exiting the script run ${green}rm /usr/local/xS-SUI -f${plain} to delete it."
+    echo -e "Uninstalled Successfully, If you want to remove this script, then after exiting the script run ${green}rm /usr/local/xS-UI -f${plain} to delete it."
     echo ""
 
     if [[ $# == 0 ]]; then
@@ -169,7 +169,7 @@ reset_admin() {
     echo "It is not recommended to set admin's credentials to default!"
     confirm "Are you sure you want to reset admin's credentials to default ?" "n"
     if [[ $? == 0 ]]; then
-        /usr/local/xS-SUI/xS-SUI admin -reset
+        /usr/local/xS-UI/xS-UI admin -reset
     fi
     before_show_menu
 }
@@ -181,20 +181,20 @@ set_admin() {
     if [[ -z "$config_account" || -z "$config_password" ]]; then
         LOGE "Username and password can not be empty."
     else
-        printf '%s\n' "${config_password}" | /usr/local/xS-SUI/xS-SUI admin -username "${config_account}" -password-stdin
+        printf '%s\n' "${config_password}" | /usr/local/xS-UI/xS-UI admin -username "${config_account}" -password-stdin
     fi
     before_show_menu
 }
 
 view_admin() {
-    /usr/local/xS-SUI/xS-SUI admin -show
+    /usr/local/xS-UI/xS-UI admin -show
     before_show_menu
 }
 
 reset_setting() {
     confirm "Are you sure you want to reset settings to default ?" "n"
     if [[ $? == 0 ]]; then
-        /usr/local/xS-SUI/xS-SUI setting -reset
+        /usr/local/xS-UI/xS-UI setting -reset
     fi
     before_show_menu
 }
@@ -226,18 +226,18 @@ set_setting() {
     [ -z "$config_keyFile" ] || params+=(-keyFile "$config_keyFile")
     [ -z "$config_subPort" ] || params+=(-subPort "$config_subPort")
     [ -z "$config_subPath" ] || params+=(-subPath "$config_subPath")
-    /usr/local/xS-SUI/xS-SUI setting "${params[@]}"
+    /usr/local/xS-UI/xS-UI setting "${params[@]}"
     before_show_menu
 }
 
 view_setting() {
-    /usr/local/xS-SUI/xS-SUI setting -show
+    /usr/local/xS-UI/xS-UI setting -show
     view_uri
     before_show_menu
 }
 
 view_uri() {
-    info=$(/usr/local/xS-SUI/xS-SUI uri)
+    info=$(/usr/local/xS-UI/xS-UI uri)
     if [[ $? != 0 ]]; then
         LOGE "Get current uri error"
         before_show_menu
@@ -297,7 +297,7 @@ restart() {
 }
 
 status() {
-    svc_status xS-SUI
+    svc_status xS-UI
     if [[ $# == 0 ]]; then
         before_show_menu
     fi
@@ -338,7 +338,7 @@ show_log() {
 
 update_shell() {
     if run_installer --console-only; then
-        LOGI "Console updated. Run xS-SUI again."
+        LOGI "Console updated. Run xS-UI again."
         exit 0
     fi
     before_show_menu
@@ -383,7 +383,7 @@ check_enabled() {
 }
 
 check_uninstall() {
-    check_status xS-SUI
+    check_status xS-UI
     if [[ $? != 2 ]]; then
         echo ""
         LOGE "Panel is already installed, Please do not reinstall"
@@ -397,7 +397,7 @@ check_uninstall() {
 }
 
 check_install() {
-    check_status xS-SUI
+    check_status xS-UI
     if [[ $? == 2 ]]; then
         echo ""
         LOGE "Please install the panel first"
@@ -436,8 +436,8 @@ show_enable_status() {
     fi
 }
 
-check_xS-SUI_status() {
-    count=$(ps -ef | grep "xS-SUI" | grep -v "grep" | wc -l)
+check_xS-UI_status() {
+    count=$(ps -ef | grep "xS-UI" | grep -v "grep" | wc -l)
     if [[ count -ne 0 ]]; then
         return 0
     else
@@ -445,12 +445,12 @@ check_xS-SUI_status() {
     fi
 }
 
-show_xS-SUI_status() {
-    check_xS-SUI_status
+show_xS-UI_status() {
+    check_xS-UI_status
     if [[ $? == 0 ]]; then
-        echo -e "xS-SUI state: ${green}Running${plain}"
+        echo -e "xS-UI state: ${green}Running${plain}"
     else
-        echo -e "xS-SUI state: ${red}Not Running${plain}"
+        echo -e "xS-UI state: ${red}Not Running${plain}"
     fi
 }
 
@@ -892,27 +892,27 @@ generate_self_signed_cert() {
 }
 
 show_usage() {
-    echo -e "xS-SUI Control Menu Usage"
+    echo -e "xS-UI Control Menu Usage"
     echo -e "------------------------------------------"
     echo -e "SUBCOMMANDS:" 
-    echo -e "xS-SUI              - Admin Management Script"
-    echo -e "xS-SUI start        - Start xS-SUI"
-    echo -e "xS-SUI stop         - Stop xS-SUI"
-    echo -e "xS-SUI restart      - Restart xS-SUI"
-    echo -e "xS-SUI status       - Current Status of xS-SUI"
-    echo -e "xS-SUI enable       - Enable Autostart on OS Startup"
-    echo -e "xS-SUI disable      - Disable Autostart on OS Startup"
-    echo -e "xS-SUI log          - Check xS-SUI Logs"
-    echo -e "xS-SUI update       - Update"
-    echo -e "xS-SUI install      - Install"
-    echo -e "xS-SUI uninstall    - Uninstall"
-    echo -e "xS-SUI help         - Control Menu Usage"
+    echo -e "xS-UI              - Admin Management Script"
+    echo -e "xS-UI start        - Start xS-UI"
+    echo -e "xS-UI stop         - Stop xS-UI"
+    echo -e "xS-UI restart      - Restart xS-UI"
+    echo -e "xS-UI status       - Current Status of xS-UI"
+    echo -e "xS-UI enable       - Enable Autostart on OS Startup"
+    echo -e "xS-UI disable      - Disable Autostart on OS Startup"
+    echo -e "xS-UI log          - Check xS-UI Logs"
+    echo -e "xS-UI update       - Update"
+    echo -e "xS-UI install      - Install"
+    echo -e "xS-UI uninstall    - Uninstall"
+    echo -e "xS-UI help         - Control Menu Usage"
     echo -e "------------------------------------------"
 }
 
 show_menu() {
   echo -e "
-  ${green}xS-SUI Admin Management Script ${plain}
+  ${green}xS-UI Admin Management Script ${plain}
 ————————————————————————————————
   ${green}0.${plain} Exit
 ————————————————————————————————
@@ -929,20 +929,20 @@ show_menu() {
   ${green}9.${plain} Set Panel settings
   ${green}10.${plain} View Panel Settings
 ————————————————————————————————
-  ${green}11.${plain} xS-SUI Start
-  ${green}12.${plain} xS-SUI Stop
-  ${green}13.${plain} xS-SUI Restart
-  ${green}14.${plain} xS-SUI Check State
-  ${green}15.${plain} xS-SUI Check Logs
-  ${green}16.${plain} xS-SUI Enable Autostart
-  ${green}17.${plain} xS-SUI Disable Autostart
+  ${green}11.${plain} xS-UI Start
+  ${green}12.${plain} xS-UI Stop
+  ${green}13.${plain} xS-UI Restart
+  ${green}14.${plain} xS-UI Check State
+  ${green}15.${plain} xS-UI Check Logs
+  ${green}16.${plain} xS-UI Enable Autostart
+  ${green}17.${plain} xS-UI Disable Autostart
 ————————————————————————————————
   ${green}18.${plain} Enable or Disable BBR
   ${green}19.${plain} SSL Certificate Management
   ${green}20.${plain} Cloudflare SSL Certificate
 ————————————————————————————————
  "
-    show_status xS-SUI
+    show_status xS-UI
     echo && read -p "Please enter your selection [0-20]: " num
 
     case "${num}" in
@@ -980,25 +980,25 @@ show_menu() {
         check_install && view_setting
         ;;
     11)
-        check_install && start xS-SUI
+        check_install && start xS-UI
         ;;
     12)
-        check_install && stop xS-SUI
+        check_install && stop xS-UI
         ;;
     13)
-        check_install && restart xS-SUI
+        check_install && restart xS-UI
         ;;
     14)
-        check_install && status xS-SUI
+        check_install && status xS-UI
         ;;
     15)
-        check_install && show_log xS-SUI
+        check_install && show_log xS-UI
         ;;
     16)
-        check_install && enable xS-SUI
+        check_install && enable xS-UI
         ;;
     17)
-        check_install && disable xS-SUI
+        check_install && disable xS-UI
         ;;
     18)
         bbr_menu
@@ -1018,25 +1018,25 @@ show_menu() {
 if [[ $# > 0 ]]; then
     case $1 in
     "start")
-        check_install 0 && start xS-SUI 0
+        check_install 0 && start xS-UI 0
         ;;
     "stop")
-        check_install 0 && stop xS-SUI 0
+        check_install 0 && stop xS-UI 0
         ;;
     "restart")
-        check_install 0 && restart xS-SUI 0
+        check_install 0 && restart xS-UI 0
         ;;
     "status")
         check_install 0 && status 0
         ;;
     "enable")
-        check_install 0 && enable xS-SUI 0
+        check_install 0 && enable xS-UI 0
         ;;
     "disable")
-        check_install 0 && disable xS-SUI 0
+        check_install 0 && disable xS-UI 0
         ;;
     "log")
-        check_install 0 && show_log xS-SUI 0
+        check_install 0 && show_log xS-UI 0
         ;;
     "update")
         check_install 0 && update 0

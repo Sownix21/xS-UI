@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <service>
-  <id>xS-SUI</id>
-  <name>xS-SUI Proxy Panel</name>
-  <description>xS-SUI is a proxy panel for managing proxy services</description>
-  <executable>%BASE%\xS-SUI.exe</executable>
+  <id>xS-UI</id>
+  <name>xS-UI Proxy Panel</name>
+  <description>xS-UI is a proxy panel for managing proxy services</description>
+  <executable>%BASE%\xS-UI.exe</executable>
   <arguments></arguments>
   <logmode>rotate</logmode>
   <logpath>%BASE%\logs</logpath>

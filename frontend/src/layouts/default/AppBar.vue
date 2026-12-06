@@ -3,8 +3,8 @@
     :elevation="0"
     class="panel-bar"
   >
-    <v-icon
-      v-if="isMobile"
+    <v-btn
+      variant="text"
       :aria-label="$t('a11y.menu')"
       icon="mdi-menu"
       @click="$emit('toggleDrawer')"
@@ -44,6 +44,28 @@
     >
       {{ $t('update.available', { version: update.latest }) }}
     </v-chip>
+    <v-menu location="bottom end">
+      <template #activator="{ props }">
+        <v-btn
+          v-bind="props"
+          icon="mdi-palette-outline"
+          :aria-label="$t('theme.appearance')"
+          :title="$t('theme.appearance')"
+        />
+      </template>
+      <v-list :aria-label="$t('theme.appearance')">
+        <v-list-item
+          :active="appearance === 'classic'"
+          :title="$t('theme.classic')"
+          @click="setAppearance('classic')"
+        />
+        <v-list-item
+          :active="appearance === 'liquid'"
+          title="Liquid Glass"
+          @click="setAppearance('liquid')"
+        />
+      </v-list>
+    </v-menu>
     <v-menu>
       <template #activator="{ props }">
         <v-btn
@@ -91,6 +113,7 @@
 </template>
 
 <script lang="ts" setup>
+import { appearance, setAppearance } from '@/components/liquid/appearance'
 import { useLocale } from 'vuetify'
 import { useRoute } from 'vue-router'
 import { useI18n } from 'vue-i18n'
@@ -99,7 +122,7 @@ import { useThemeSwitcher } from '@/composables/useThemeSwitcher'
 import { computed } from 'vue'
 import Data from '@/store/modules/data'
 
-defineProps<{ isMobile: boolean }>()
+
 defineEmits<{ toggleDrawer: [] }>()
 
 const hostname = window.location.hostname

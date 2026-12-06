@@ -9,7 +9,7 @@ import (
 func TestDatabaseNameDuringUpgrade(t *testing.T) {
 	dir := t.TempDir()
 	t.Setenv("XSUI_DB_FOLDER", dir)
-	current := filepath.Join(dir, "xS-SUI.db")
+	current := filepath.Join(dir, "xS-UI.db")
 	previous := filepath.Join(dir, "s-ui.db")
 	for _, step := range []struct{ create, want string }{
 		{"", current}, {previous, previous}, {current, current},

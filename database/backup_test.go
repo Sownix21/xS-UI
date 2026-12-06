@@ -24,6 +24,7 @@ func seedEveryTable(t *testing.T) {
 		// The settings table used to be filled in by the per-migration flags
 		// the old InitDB wrote; migrations record the version instead, and
 		// that is what a live database carries here.
+		&model.TelegramConfig{ID: 1, Payload: []byte(`{"adminId":"42"}`)},
 		&model.Setting{Key: "version", Value: "1.6.2"},
 		&model.Tls{Name: "cert", Server: json.RawMessage(`{"enabled":true}`), Client: json.RawMessage(`{}`)},
 		&model.Inbound{Type: "vless", Tag: "in-1", Options: json.RawMessage(`{}`), OutJson: json.RawMessage(`{}`)},

@@ -45,7 +45,7 @@ func TestSettingsRoundTripWithBookkeepingRows(t *testing.T) {
 	}
 
 	// The rows themselves survive. Losing the version row makes the database
-	// read as pre-1.2, and every `xS-SUI migrate` replays the legacy chain.
+	// read as pre-1.2, and every `xS-UI migrate` replays the legacy chain.
 	for _, key := range bookkeeping {
 		var count int64
 		if err := db.Model(model.Setting{}).Where("key = ?", key).Count(&count).Error; err != nil {

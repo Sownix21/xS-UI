@@ -44,16 +44,16 @@ The **frontend** lives in `frontend/`. If you only work on the backend, you can 
 1. Build and run with the provided script (builds backend and runs with debug + local DB):
 
    ```bash
-   ./run-xS-SUI.sh
+   ./run-xS-UI.sh
    ```
 
-   This runs `./build.sh` then `XSUI_DB_FOLDER="db" XSUI_DEBUG=true ./xS-SUI`.
+   This runs `./build.sh` then `XSUI_DB_FOLDER="db" XSUI_DEBUG=true ./xS-UI`.
 
 2. Or build manually:
 
    ```bash
    ./build.sh
-   XSUI_DB_FOLDER=db XSUI_DEBUG=true ./xS-SUI
+   XSUI_DB_FOLDER=db XSUI_DEBUG=true ./xS-UI
    ```
 
    Default panel: **http://localhost:2095/app/** (user: `admin`, password: `admin` — change in production).
@@ -76,13 +76,13 @@ The **frontend** lives in `frontend/`. If you only work on the backend, you can 
    rm -rf web/html/*
    cp -R frontend/dist/* web/html/
    . ./build-tags.sh
-   go build -ldflags "$(ldflags_for test)" -tags "$(tags_for test)" -o xS-SUI main.go
+   go build -ldflags "$(ldflags_for test)" -tags "$(tags_for test)" -o xS-UI main.go
    ```
 
 3. Run:
 
    ```bash
-   XSUI_DB_FOLDER=db XSUI_DEBUG=true ./xS-SUI
+   XSUI_DB_FOLDER=db XSUI_DEBUG=true ./xS-UI
    ```
 
 ### Build Tags
@@ -117,7 +117,7 @@ documents the per-platform deltas (Windows and Docker swap `with_musl` for `with
 ```bash
 git clone https://github.com/Sownix21/xS-UI
 cd xS-UI
-docker build -t xS-SUI .
+docker build -t xS-UI .
 # or: docker compose up -d
 ```
 
@@ -207,7 +207,7 @@ anywhere outside `build-tags.sh`.
 
 ### Manual Testing
 
-Run with `./run-xS-SUI.sh` and exercise the changed area. Note the panel must keep working
+Run with `./run-xS-UI.sh` and exercise the changed area. Note the panel must keep working
 over **both plain HTTP and HTTPS** -- check login, session persistence across a refresh,
 and logout in both modes when touching anything in `api/session.go`, `web/` or `network/`.
 

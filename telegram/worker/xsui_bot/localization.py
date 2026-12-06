@@ -18,6 +18,7 @@ SUPPORTED_LANGUAGES = {
 
 TRANSLATIONS: dict[str, dict[str, str]] = {
     "en": {
+        "limits_prompt": "Send the active IP limit and connection limit separated by a space. Use 0 for unlimited.",
         "active_ip_limit": "Active IP limit",
         "connection_limit": "Connection limit",
         "next_traffic_reset": "Next traffic reset",
@@ -68,6 +69,7 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "lifecycle_policy_reset_first": "Standard expiry + current-usage reset every {days} days; first cycle starts after VPN traffic",
     },
     "fa": {
+        "limits_prompt": "سقف IP و سقف اتصال را با یک فاصله بفرستید. صفر یعنی نامحدود.",
         "active_ip_limit": "سقف IP هم‌زمان",
         "connection_limit": "سقف اتصال",
         "next_traffic_reset": "بازنشانی بعدی ترافیک",
@@ -106,6 +108,7 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "lifecycle_policy_reset_first": "انقضای عادی + بازنشانی مصرف جاری هر {days} روز؛ چرخه اول پس از مصرف VPN",
     },
     "ru": {
+        "limits_prompt": "Введите лимиты IP и соединений через пробел. 0 означает без ограничений.",
         "active_ip_limit": "Лимит IP",
         "connection_limit": "Лимит соединений",
         "next_traffic_reset": "Следующий сброс трафика",
@@ -144,6 +147,7 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "lifecycle_policy_reset_first": "Обычный срок + сброс текущего трафика каждые {days} дн.; первый цикл после VPN-трафика",
     },
     "zh": {
+        "limits_prompt": "请输入 IP 上限和连接上限，用空格分隔。0 表示无限制。",
         "active_ip_limit": "同时在线 IP 上限",
         "connection_limit": "连接上限",
         "next_traffic_reset": "下次流量重置",

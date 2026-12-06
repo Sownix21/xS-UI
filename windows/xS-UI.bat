@@ -1,29 +1,29 @@
 @echo off
 setlocal enabledelayedexpansion
 
-REM xS-SUI Windows Control Script
-REM This script provides a menu-driven interface for managing xS-SUI on Windows
+REM xS-UI Windows Control Script
+REM This script provides a menu-driven interface for managing xS-UI on Windows
 
 cd /d "%~dp0"
-set "SERVICE_NAME=xS-SUI"
+set "SERVICE_NAME=xS-UI"
 set "INSTALL_DIR=%XSUI_HOME%"
-if "%INSTALL_DIR%"=="" set "INSTALL_DIR=C:\Program Files\xS-SUI"
+if "%INSTALL_DIR%"=="" set "INSTALL_DIR=C:\Program Files\xS-UI"
 
 :menu
 cls
 echo ========================================
-echo xS-SUI Windows Control Panel
+echo xS-UI Windows Control Panel
 echo ========================================
 echo.
 echo Current directory: %INSTALL_DIR%
 echo.
-echo 1. Start xS-SUI Service
-echo 2. Stop xS-SUI Service
-echo 3. Restart xS-SUI Service
+echo 1. Start xS-UI Service
+echo 2. Stop xS-UI Service
+echo 3. Restart xS-UI Service
 echo 4. Check Service Status
 echo 5. View Service Logs
 echo 6. Open Panel in Browser
-echo 7. Run xS-SUI Manually
+echo 7. Run xS-UI Manually
 echo 8. Install/Uninstall Service
 echo 9. Open Installation Directory
 echo 10. Show Configuration
@@ -49,7 +49,7 @@ if "%choice%"=="0" goto exit
 goto invalid_choice
 
 :start_service
-echo Starting xS-SUI service...
+echo Starting xS-UI service...
 net start %SERVICE_NAME%
 if %errorLevel% equ 0 (
     echo Service started successfully!
@@ -60,7 +60,7 @@ pause
 goto menu
 
 :stop_service
-echo Stopping xS-SUI service...
+echo Stopping xS-UI service...
 net stop %SERVICE_NAME%
 if %errorLevel% equ 0 (
     echo Service stopped successfully!
@@ -71,7 +71,7 @@ pause
 goto menu
 
 :restart_service
-echo Restarting xS-SUI service...
+echo Restarting xS-UI service...
 net stop %SERVICE_NAME% >nul 2>&1
 timeout /t 2 /nobreak >nul
 net start %SERVICE_NAME%
@@ -84,7 +84,7 @@ pause
 goto menu
 
 :check_status
-echo Checking xS-SUI service status...
+echo Checking xS-UI service status...
 sc query %SERVICE_NAME%
 echo.
 echo Service status details:
@@ -95,7 +95,7 @@ pause
 goto menu
 
 :view_logs
-echo Opening xS-SUI logs...
+echo Opening xS-UI logs...
 if exist "%INSTALL_DIR%\logs" (
     start "" "%INSTALL_DIR%\logs"
 ) else (
@@ -105,22 +105,22 @@ pause
 goto menu
 
 :open_panel
-echo Opening xS-SUI panel in browser...
+echo Opening xS-UI panel in browser...
 start http://localhost:2095
 echo Panel opened in default browser.
 pause
 goto menu
 
 :run_manual
-echo Running xS-SUI manually...
-if exist "%INSTALL_DIR%\xS-SUI.exe" (
+echo Running xS-UI manually...
+if exist "%INSTALL_DIR%\xS-UI.exe" (
     cd /d "%INSTALL_DIR%"
-    echo Starting xS-SUI in current window...
+    echo Starting xS-UI in current window...
     echo Press Ctrl+C to stop
     echo.
-    xS-SUI.exe
+    xS-UI.exe
 ) else (
-    echo xS-SUI executable not found: %INSTALL_DIR%\xS-SUI.exe
+    echo xS-UI executable not found: %INSTALL_DIR%\xS-UI.exe
     echo Please run the installer first.
 )
 pause
@@ -145,9 +145,9 @@ goto invalid_choice
 
 :install_service
 echo Installing Windows Service...
-if exist "%INSTALL_DIR%\xS-SUI-service.exe" (
+if exist "%INSTALL_DIR%\xS-UI-service.exe" (
     cd /d "%INSTALL_DIR%"
-    xS-SUI-service.exe install
+    xS-UI-service.exe install
     if %errorLevel% equ 0 (
         echo Service installed successfully!
         echo Starting service...
@@ -163,10 +163,10 @@ goto service_management
 
 :uninstall_service
 echo Uninstalling Windows Service...
-if exist "%INSTALL_DIR%\xS-SUI-service.exe" (
+if exist "%INSTALL_DIR%\xS-UI-service.exe" (
     cd /d "%INSTALL_DIR%"
     net stop %SERVICE_NAME% >nul 2>&1
-    xS-SUI-service.exe uninstall
+    xS-UI-service.exe uninstall
     if %errorLevel% equ 0 (
         echo Service uninstalled successfully!
     ) else (
@@ -191,17 +191,17 @@ goto menu
 :show_config
 echo.
 echo ========================================
-echo xS-SUI Configuration
+echo xS-UI Configuration
 echo ========================================
-if exist "%INSTALL_DIR%\xS-SUI.exe" (
+if exist "%INSTALL_DIR%\xS-UI.exe" (
     cd /d "%INSTALL_DIR%"
     echo Current settings:
-    xS-SUI.exe setting -show
+    xS-UI.exe setting -show
     echo.
     echo Admin credentials:
-    xS-SUI.exe admin -show
+    xS-UI.exe admin -show
 ) else (
-    echo xS-SUI executable not found. Please run the installer first.
+    echo xS-UI executable not found. Please run the installer first.
 )
 pause
 goto menu
@@ -233,5 +233,5 @@ pause
 goto menu
 
 :exit
-echo Thank you for using xS-SUI Windows Control Panel!
+echo Thank you for using xS-UI Windows Control Panel!
 exit /b 0

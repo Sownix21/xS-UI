@@ -135,7 +135,7 @@ class AdminTools:
             await update.effective_message.reply_text(self.t("working"))
             try:
                 with tempfile.TemporaryDirectory(prefix="sui-panel-backup-") as folder:
-                    path = Path(folder) / "xS-SUI.db"
+                    path = Path(folder) / "xS-UI.db"
                     await self.b.api_client.ensure_session()
                     async with self.b.api_client.session.get(
                         self.b.api_client.base_url + "/apiv2/getdb",
@@ -152,7 +152,7 @@ class AdminTools:
                         await context.bot.send_document(
                             chat_id=self.b.ADMIN_TELEGRAM_ID,
                             document=document,
-                            filename="xS-SUI.db",
+                            filename="xS-UI.db",
                             caption=self.t("sensitive"),
                         )
             except Exception as exc:

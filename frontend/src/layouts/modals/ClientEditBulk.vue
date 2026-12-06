@@ -70,6 +70,25 @@
                   />
                 </v-col>
               </v-row>
+              <v-row v-if="actionMode === 'connection_limits'">
+                <v-col
+                  v-for="key in limitKeys"
+                  :key="key"
+                  cols="12"
+                  sm="6"
+                >
+                  <v-text-field
+                    v-model="limits[key]"
+                    type="number"
+                    min="0"
+                    max="4294967295"
+                    step="1"
+                    :label="$t('client.' + key)"
+                    :hint="$t('bulk.limitHint')"
+                    persistent-hint
+                  />
+                </v-col>
+              </v-row>
               <v-row v-if="actionMode === 'add_inbounds' || actionMode === 'remove_inbounds'">
                 <v-col
                   cols="12"
@@ -108,7 +127,7 @@
           color="primary"
           variant="tonal"
           :loading="loading"
-          :disabled="selectedClients.model != 'all' && selectedClients.values.length == 0"
+          :disabled="!validLimits || selectedClients.model != 'all' && selectedClients.values.length == 0"
           @click="saveChanges"
         >
           {{ $t('actions.save') }}
@@ -143,7 +162,10 @@ export default {
     return {
       loading: false,
       actionMode: 'change_limits',
+      limits: {ipLimit: '', connectionLimit: ''},
+      limitKeys: ['ipLimit','connectionLimit'] as const,
       actionModes: [
+        { title: i18n.global.t('bulk.connectionLimits'), value: 'connection_limits' },
         { title: i18n.global.t('bulk.changeLimits'), value: 'change_limits' },
         { title: i18n.global.t('bulk.addInbounds'), value: 'add_inbounds' },
         { title: i18n.global.t('bulk.removeInbounds'), value: 'remove_inbounds' },
@@ -162,10 +184,18 @@ export default {
       },
     }
   },
+  computed: {
+    validLimits(): boolean {
+      if (this.actionMode !== 'connection_limits') return true
+      const values = Object.values(this.limits).filter(v => v !== '' && v != null)
+      return values.length > 0 && values.every(v => /^\d+$/.test(String(v)) && Number(v) <= 4294967295)
+    },
+  },
   watch: {
     visible(newVal) {
       if (newVal) {
         this.actionMode = 'change_limits'
+        this.limits = { ipLimit: '', connectionLimit: '' }
         this.editData = { enable: true, addDays: 0, addVolume: 0, inboundTags: [] }
         this.selectedClients = { model: 'none', values: [] }
       }
@@ -193,7 +223,23 @@ export default {
       }
     },
     async saveChanges() {
+      if (!this.validLimits) return
       this.loading = true
+      if (this.actionMode === 'connection_limits') {
+        const patch: { ids: number[], ipLimit?: number, connectionLimit?: number } = {
+          ids: this.getTargetClients().flatMap(client => client.id == null ? [] : [client.id]),
+        }
+        for (const key of this.limitKeys) {
+          const value = this.limits[key]
+          if (value !== '' && value != null) patch[key] = Number(value)
+        }
+        try {
+          if (await Data().save('clients', 'setLimits', patch)) this.closeModal()
+        } finally {
+          this.loading = false
+        }
+        return
+      }
       // Deep copies. getTargetClients returns the store's own objects, so the
       // edits below were applied to the live list the moment they were typed:
       // a cancelled dialog, or a save that failed, left the table showing

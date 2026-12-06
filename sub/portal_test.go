@@ -25,6 +25,12 @@ func TestSubscriberPageAccess(t *testing.T) {
 		router.ServeHTTP(response, httptest.NewRequest(method, strings.TrimRight(base, "/")+"/"+path, nil))
 		return response
 	}
+	for _, file := range []string{"portal.js", "material.js", "optics.js", "day.webp", "night.webp", "LICENSE"} {
+		r := request("GET", "_xs-material/"+file)
+		if r.Code != 200 || r.Body.Len() == 0 {
+			t.Fatalf("material %s: %d", file, r.Code)
+		}
+	}
 	for _, key := range []string{"regression-real", "private-sub", "regression-off"} {
 		if r := request("GET", "p/"+key); r.Code != 404 {
 			t.Fatalf("wrong page credential: %d", r.Code)
@@ -41,7 +47,7 @@ func TestSubscriberPageAccess(t *testing.T) {
 	if err := settings.Save(db, json.RawMessage(`{"subDashboardTheme":"missing"}`)); err == nil {
 		t.Fatal("accepted an unknown subscriber dashboard")
 	}
-	for _, theme := range []string{"glass", "cyberpunk", "neon", "stealth", "vintage", "technological", "coastal"} {
+	for _, theme := range []string{"glass", "liquid", "cyberpunk", "neon", "stealth", "vintage", "technological", "coastal"} {
 		data, _ := json.Marshal(map[string]string{"subDashboardTheme": theme})
 		err := settings.Save(db, data)
 		if err != nil {

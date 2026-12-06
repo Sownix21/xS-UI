@@ -27,7 +27,7 @@ var (
 )
 
 func InitLogger(level logging.Level) {
-	newLogger := logging.MustGetLogger("xS-SUI")
+	newLogger := logging.MustGetLogger("xS-UI")
 	var err error
 	var backend logging.Backend
 	var format logging.Formatter
@@ -56,7 +56,7 @@ func InitLogger(level logging.Level) {
 
 	backendFormatter := logging.NewBackendFormatter(backend, format)
 	backendLeveled := logging.AddModuleLevel(backendFormatter)
-	backendLeveled.SetLevel(level, "xS-SUI")
+	backendLeveled.SetLevel(level, "xS-UI")
 	newLogger.SetBackend(backendLeveled)
 
 	logger = newLogger

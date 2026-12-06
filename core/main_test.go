@@ -10,7 +10,7 @@ import (
 	"github.com/op/go-logging"
 )
 
-// TestMain initialises the xS-SUI logger before any test runs. Building the
+// TestMain initialises the xS-UI logger before any test runs. Building the
 // registries logs through it (the naive stub reports that naive is absent), and
 // an uninitialised logger panics.
 func TestMain(m *testing.M) {

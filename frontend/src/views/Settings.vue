@@ -542,6 +542,7 @@ const save = async () => {
 
 const dashboardPresets = [
   { id: 'glass', name: 'Glass', swatch: 'linear-gradient(135deg,#174537,#83c9a3)' },
+  { id: 'liquid', name: 'Liquid Glass', swatch: 'linear-gradient(135deg,#dfe9fa,#849bde,#a389cd)' },
   { id: 'cyberpunk', name: 'Cyberpunk', swatch: 'linear-gradient(130deg,#ffe35b 32%,#221c32 33% 71%,#eb84bd 72%)' },
   { id: 'neon', name: 'Neon', swatch: 'linear-gradient(140deg,#84faeb,#592e79,#db90ff)' },
   { id: 'stealth', name: 'Stealth', swatch: 'linear-gradient(140deg,#141717,#56615b)' },

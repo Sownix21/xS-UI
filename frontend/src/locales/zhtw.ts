@@ -67,11 +67,13 @@ export default {
     confirm: "下載並安裝新版本，然後重新啟動面板？用戶端將中斷連線數秒。",
     systemdHint: "新版本將從 GitHub 下載，經發布的校驗和驗證後安裝，隨後面板以新版本重新啟動。",
     restarting: "正在安裝並重新啟動面板，恢復後本頁面將自動重新整理。",
-    timeout: "面板未能恢復。請在伺服器上檢查：systemctl status xS-SUI",
+    timeout: "面板未能恢復。請在伺服器上檢查：systemctl status xS-UI",
     dockerHint: "此面板執行於 Docker 中，無法替換自身映像。請在主機上拉取新映像並重建容器：",
     manualHint: "此安裝方式無法在面板中更新。請在伺服器上執行：",
   },
   theme: {
+    appearance: "面板外觀",
+    classic: "經典",
     light: "淺色",
     dark: "深色",
     system: "跟隨系統",
@@ -324,6 +326,8 @@ export default {
     nextReset: "下次重設",
   },
   bulk: {
+    connectionLimits: "連線限制",
+    limitHint: "留空保留原值。0 表示不限。",
     order: "排序",
     random: "隨機",
     changeLimits: "變更限制",

@@ -6,6 +6,13 @@ import (
 	"strings"
 )
 
+// TelegramConfig is kept outside settings so general settings APIs never return bot credentials.
+type TelegramConfig struct {
+	ID          uint   `gorm:"primaryKey"`
+	Payload     []byte `json:"-"`
+	WorkerState []byte `json:"-"`
+}
+
 type Setting struct {
 	Id    uint   `json:"id" form:"id" gorm:"primaryKey;autoIncrement"`
 	Key   string `json:"key" form:"key"`
