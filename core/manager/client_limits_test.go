@@ -89,13 +89,17 @@ func TestLimitConcurrentAdmission(t *testing.T) {
 type testRoutes struct {
 	adapter.Router
 	tcp, udp N.CloseHandlerFunc
+	conn     net.Conn
+	packet   N.PacketConn
 }
 
-func (r *testRoutes) RouteConnectionEx(_ context.Context, _ net.Conn, _ adapter.InboundContext, done N.CloseHandlerFunc) {
+func (r *testRoutes) RouteConnectionEx(_ context.Context, conn net.Conn, _ adapter.InboundContext, done N.CloseHandlerFunc) {
+	r.conn = conn
 	r.tcp = done
 }
 
-func (r *testRoutes) RoutePacketConnectionEx(_ context.Context, _ N.PacketConn, _ adapter.InboundContext, done N.CloseHandlerFunc) {
+func (r *testRoutes) RoutePacketConnectionEx(_ context.Context, conn N.PacketConn, _ adapter.InboundContext, done N.CloseHandlerFunc) {
+	r.packet = conn
 	r.udp = done
 }
 
@@ -121,10 +125,20 @@ func TestLimitsSharedByTCPAndUDP(t *testing.T) {
 	if next.udp != nil || !packet.closed || !errors.Is(rejected, errClientLimit) {
 		t.Fatal("over-limit UDP association was not rejected before routing")
 	}
-	next.tcp(nil)
+	if err := next.conn.Close(); err != nil {
+		t.Fatal(err)
+	}
 	router.RoutePacketConnectionEx(t.Context(), &testPacket{}, m, nil)
 	if next.udp == nil {
 		t.Fatal("UDP association refused after TCP close")
+	}
+	next.tcp(nil) // delayed completion must not release the replacement
+	if router.limits.ActiveIPs()["alice"] != 1 {
+		t.Fatal("lost active UDP association")
+	}
+	next.packet.Close()
+	if len(router.limits.ActiveIPs()) != 0 {
+		t.Fatal("closed UDP still occupies an IP")
 	}
 	next.udp(nil)
 }

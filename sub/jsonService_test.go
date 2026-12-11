@@ -169,7 +169,7 @@ func TestGetOutboundsRealmIgnoresAddrs(t *testing.T) {
 	}
 	clientConfig := json.RawMessage(`{"hysteria2": {"name": "user", "password": "secret"}}`)
 
-	outbounds, _, err := (&JsonService{}).getOutbounds(clientConfig, []*model.Inbound{inbound}, "")
+	outbounds, _, err := (&JsonService{}).getOutbounds(clientConfig, []*model.Inbound{inbound}, "", "current.example")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -194,7 +194,7 @@ func TestGetOutboundsKeepsPerAddressTLS(t *testing.T) {
 	}
 	clientConfig := json.RawMessage(`{"vless": {"name": "user", "uuid": "00000000-0000-0000-0000-000000000000"}}`)
 
-	outbounds, _, err := (&JsonService{}).getOutbounds(clientConfig, []*model.Inbound{inbound}, "")
+	outbounds, _, err := (&JsonService{}).getOutbounds(clientConfig, []*model.Inbound{inbound}, "", "current.example")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -222,7 +222,7 @@ func TestGetOutboundsFallsBackToSniForWsHost(t *testing.T) {
 	}
 	clientConfig := json.RawMessage(`{"vless": {"name": "user", "uuid": "00000000-0000-0000-0000-000000000000"}}`)
 
-	outbounds, _, err := (&JsonService{}).getOutbounds(clientConfig, []*model.Inbound{inbound}, "")
+	outbounds, _, err := (&JsonService{}).getOutbounds(clientConfig, []*model.Inbound{inbound}, "", "current.example")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -273,5 +273,18 @@ func TestNestedTemplatePreservesResolverAndValidatesDNSRules(t *testing.T) {
 	delete(template["route"].(map[string]any), "rule_set")
 	if _, err = apply(); err == nil {
 		t.Fatal("undefined nested DNS rule set accepted")
+	}
+}
+
+func TestSubscriptionDomainRefresh(t *testing.T) {
+	in := &model.Inbound{OutJson: json.RawMessage(`{"type":"vless","tag":"test","server":"old.example"}`), Addrs: json.RawMessage(`[]`)}
+	for _, tc := range []struct{ domain, want string }{{"new.example", "new.example"}, {"", "old.example"}} {
+		out, _, err := (&JsonService{}).getOutbounds(json.RawMessage(`{}`), []*model.Inbound{in}, "", tc.domain)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := (*out)[0]["server"]; got != tc.want {
+			t.Errorf("server = %v, want %q", got, tc.want)
+		}
 	}
 }

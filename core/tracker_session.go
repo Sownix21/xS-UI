@@ -3,7 +3,9 @@ package core
 import (
 	"context"
 	"io"
+	"maps"
 	"net"
+	"slices"
 	"strconv"
 	"sync"
 	"sync/atomic"
@@ -246,6 +248,21 @@ func (t *SessionTracker) Totals(resource, tag string) (up, down int64) {
 }
 
 // Sessions returns a snapshot of the live sessions, newest counters included.
+// OnlineTags snapshots live routes without draining traffic counters or formatting addresses.
+func (t *SessionTracker) OnlineTags() (inbounds, users, outbounds []string) {
+	tags := [3]map[string]struct{}{{}, {}, {}}
+	t.access.Lock()
+	for _, s := range t.sessions {
+		for i, tag := range [...]string{s.Inbound, s.User, s.Outbound} {
+			if tag != "" {
+				tags[i][tag] = struct{}{}
+			}
+		}
+	}
+	t.access.Unlock()
+	return slices.Sorted(maps.Keys(tags[0])), slices.Sorted(maps.Keys(tags[1])), slices.Sorted(maps.Keys(tags[2]))
+}
+
 func (t *SessionTracker) Sessions() []SessionInfo {
 	// Only the list is taken under the lock. Formatting every address of a
 	// busy server takes milliseconds, and holding the tracker that long would

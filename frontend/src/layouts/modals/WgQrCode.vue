@@ -115,7 +115,7 @@ export default {
       txt += `[Peer]\n`
       txt += `PublicKey = ${this.wgData.ext.public_key}\n`
       txt += `AllowedIPs = 0.0.0.0/0, ::/0\n`
-      txt += `Endpoint = ${address}:${this.wgData.listen_port}\n`
+      txt += `Endpoint = ${address.includes(':') && !address.startsWith('[') ? '[' + address + ']' : address}:${this.wgData.listen_port}\n`
       if (peerData.pre_shared_key) {
           txt += `\nPresharedKey = ${peerData.pre_shared_key}`
       }

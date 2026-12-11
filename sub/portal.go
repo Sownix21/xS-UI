@@ -79,7 +79,7 @@ func (s *SubHandler) portal(c *gin.Context) {
 			"happ://add/" + address + "?format=happ",
 			"ghostlane://add/" + address,
 		}
-		links, err := dropDisabledLinks(client.Links)
+		links, err := s.SubService.subscriptionLinks(&client)
 		if err != nil {
 			c.Status(500)
 			return

@@ -129,27 +129,65 @@ func (l *ClientLimits) admit(user string, ip netip.Addr, onClose N.CloseHandlerF
 	}), true
 }
 
+// Some protocol handlers close the routed connection before delivering their
+// completion callback. Release the reservation on either signal, just once.
+type limitConn struct {
+	net.Conn
+	release N.CloseHandlerFunc
+}
+
+func (c *limitConn) Close() error {
+	err := c.Conn.Close()
+	c.release(err)
+	return err
+}
+func (c *limitConn) Upstream() any           { return c.Conn }
+func (c *limitConn) ReaderReplaceable() bool { return true }
+func (c *limitConn) WriterReplaceable() bool { return true }
+
+type limitPacketConn struct {
+	N.PacketConn
+	release N.CloseHandlerFunc
+}
+
+func (c *limitPacketConn) Close() error {
+	err := c.PacketConn.Close()
+	c.release(err)
+	return err
+}
+func (c *limitPacketConn) Upstream() any           { return c.PacketConn }
+func (c *limitPacketConn) ReaderReplaceable() bool { return true }
+func (c *limitPacketConn) WriterReplaceable() bool { return true }
+
 type limitedRouter struct {
 	adapter.Router
 	limits *ClientLimits
 }
 
 func (r *limitedRouter) RouteConnectionEx(ctx context.Context, conn net.Conn, m adapter.InboundContext, onClose N.CloseHandlerFunc) {
-	done, ok := r.limits.admit(m.User, m.Source.Addr, onClose)
+	done, ok := r.limits.admit(m.User, m.Source.Addr, nil)
 	if !ok {
 		N.CloseOnHandshakeFailure(conn, onClose, errClientLimit)
 		return
 	}
-	r.Router.RouteConnectionEx(ctx, conn, m, done)
+	if done != nil {
+		conn = &limitConn{conn, done}
+		onClose = N.AppendClose(onClose, done)
+	}
+	r.Router.RouteConnectionEx(ctx, conn, m, onClose)
 }
 
 func (r *limitedRouter) RoutePacketConnectionEx(ctx context.Context, conn N.PacketConn, m adapter.InboundContext, onClose N.CloseHandlerFunc) {
-	done, ok := r.limits.admit(m.User, m.Source.Addr, onClose)
+	done, ok := r.limits.admit(m.User, m.Source.Addr, nil)
 	if !ok {
 		N.CloseOnHandshakeFailure(conn, onClose, errClientLimit)
 		return
 	}
-	r.Router.RoutePacketConnectionEx(ctx, conn, m, done)
+	if done != nil {
+		conn = &limitPacketConn{conn, done}
+		onClose = N.AppendClose(onClose, done)
+	}
+	r.Router.RoutePacketConnectionEx(ctx, conn, m, onClose)
 }
 
 // The legacy routing methods block for the lifetime of the stream.

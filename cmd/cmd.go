@@ -27,7 +27,8 @@ func ParseCmd() {
 	var port int
 	var path string
 	var subPort int
-	var subPath string
+	var subPath, subDomain, subCertFile, subKeyFile string
+	var clearSubCert bool
 	var domain string
 	var certFile string
 	var keyFile string
@@ -48,6 +49,10 @@ func ParseCmd() {
 	settingCmd.StringVar(&keyFile, "keyFile", "", "set panel key file path")
 	settingCmd.BoolVar(&clearCert, "clearCert", false, "clear the panel cert and key paths, to serve HTTP")
 	settingCmd.IntVar(&subPort, "subPort", 0, "set sub port")
+	settingCmd.StringVar(&subDomain, "subDomain", "", "set subscription domain")
+	settingCmd.StringVar(&subCertFile, "subCertFile", "", "set subscription certificate path")
+	settingCmd.StringVar(&subKeyFile, "subKeyFile", "", "set subscription private key path")
+	settingCmd.BoolVar(&clearSubCert, "clearSubCert", false, "clear the subscription certificate and key")
 	settingCmd.StringVar(&subPath, "subPath", "", "set sub path")
 
 	adminCmd.BoolVar(&show, "show", false, "show first admin credentials")
@@ -168,7 +173,7 @@ func ParseCmd() {
 		case reset:
 			resetSetting()
 		default:
-			updateSetting(port, path, domain, certFile, keyFile, clearCert, subPort, subPath)
+			updateSetting(port, path, domain, certFile, keyFile, clearCert, subPort, subPath, subDomain, subCertFile, subKeyFile, clearSubCert)
 			showSetting()
 		}
 

@@ -215,6 +215,9 @@ set_setting() {
     read -r config_subPort
     echo -e "Enter the ${yellow}subscription path${plain} (leave blank for existing/default value):"
     read -r config_subPath
+    read -r -p "Subscription domain (blank to keep): " config_subDomain
+    read -r -p "Subscription certificate path (blank to keep): " config_subCertFile
+    read -r -p "Subscription key path (blank to keep): " config_subKeyFile
 
     echo -e "${yellow}Initializing, please wait...${plain}"
     # An array, not a string: a path with spaces must stay one argument.
@@ -225,6 +228,9 @@ set_setting() {
     [ -z "$config_certFile" ] || params+=(-certFile "$config_certFile")
     [ -z "$config_keyFile" ] || params+=(-keyFile "$config_keyFile")
     [ -z "$config_subPort" ] || params+=(-subPort "$config_subPort")
+    [ -z "$config_subDomain" ] || params+=(-subDomain "$config_subDomain")
+    [ -z "$config_subCertFile" ] || params+=(-subCertFile "$config_subCertFile")
+    [ -z "$config_subKeyFile" ] || params+=(-subKeyFile "$config_subKeyFile")
     [ -z "$config_subPath" ] || params+=(-subPath "$config_subPath")
     /usr/local/xS-UI/xS-UI setting "${params[@]}"
     before_show_menu

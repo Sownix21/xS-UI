@@ -37,8 +37,14 @@ html[data-panel-appearance="liquid"] {
 &.liquid-dark .v-btn.bg-primary{color:#101e40!important}
 :is(.v-btn--variant-tonal,.v-btn--variant-elevated):not(.bg-primary){background:rgba(var(--paper),.47)!important;color:var(--ink)!important;box-shadow:inset 0 1px 1px var(--rim),0 1px 3px #15204422!important}
 .server-banner{border-radius:32px;min-height:144px;padding:26px 32px;color:var(--ink)}
-.server-banner .lens-face{--wash:rgba(233,239,255,.28);--lg-blur:.5;--lg-glass-depth:.32}
-.server-banner .orbital{display:none}
+.server-banner .lens-face{--wash:rgba(var(--paper),.10);--lg-blur:.5;--lg-glass-depth:.32}
+.server-banner .orbital,.login-card .login-art{display:none}
+.login-card .login-brand{padding-block-start:24px}
+@media (hover:hover) and (prefers-reduced-motion:no-preference){
+ .v-switch:hover .v-switch__thumb{scale:1.08}
+ .v-switch:active .v-switch__thumb{scale:1.15}
+}
+.v-switch__thumb{transition:scale 180ms cubic-bezier(.2,.8,.3,1)}
 .server-banner h1{font-size:clamp(38px,4vw,58px);letter-spacing:-.065em;font-weight:620;color:var(--ink)}
 .server-label,.server-online{color:var(--sub)!important}
 .server-online strong{font-size:36px;font-weight:620;letter-spacing:-.04em}
@@ -55,7 +61,7 @@ html[data-panel-appearance="liquid"] {
 .clients-table th{background:rgba(var(--paper),.73)!important;color:var(--sub)!important}
 .clients-table td,.clients-table th{border-color:var(--line)!important;font-size:13px!important}
 .clients-table tr:last-child td{border-bottom:0}
-.v-field{border-radius:15px!important;background:rgba(var(--paper),.42)!important;box-shadow:inset 0 1px 0 var(--rim)}
+.v-field{border-radius:15px!important;background:rgba(var(--paper),.42)!important;box-shadow:none}
 .v-field__outline{--v-field-border-opacity:.22}
 .v-tabs{background:rgba(var(--paper),.38)!important;border:1px solid var(--line)!important;border-radius:20px!important;padding:3px!important}
 .v-tab.v-slide-group-item--active{background:rgba(var(--paper),.9)!important;box-shadow:inset 0 1px 1px var(--rim);border-radius:17px}

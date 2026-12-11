@@ -23,10 +23,7 @@ type onlines struct {
 }
 
 var (
-	// Guards both values below: SaveStats runs on the ten-second cron while
-	// GetOnlines is read from a gin handler.
-	statsMu         sync.Mutex
-	onlineResources = &onlines{}
+	statsMu sync.Mutex
 
 	// Traffic drained from the core that has not reached the database yet.
 	// GetStats is destructive (it Swap(0)s every counter), so without this a
@@ -56,13 +53,9 @@ func (s *StatsService) SaveStats(enableTraffic bool, bucketSeconds int64) (err e
 	// folded so a run of failed cycles cannot grow it without bound (#1294).
 	batch := mergeStats(append(pendingStats, (*drained)...))
 	pendingStats = nil
-	online := &onlines{}
 	statsMu.Unlock()
 
 	if len(batch) == 0 {
-		statsMu.Lock()
-		onlineResources = online
-		statsMu.Unlock()
 		return nil
 	}
 
@@ -81,45 +74,28 @@ func (s *StatsService) SaveStats(enableTraffic bool, bucketSeconds int64) (err e
 			// Hold the drained traffic for the next cycle rather than dropping
 			// it on the floor.
 			pendingStats = batch
-		} else {
-			onlineResources = online
 		}
 		statsMu.Unlock()
 	}()
 
 	now := time.Now().Unix()
 
-	// Aggregate per-resource so each active inbound/outbound/user is reported
-	// online once (a tag may now appear in both directions), and each user's
-	// up+down collapse into a single UPDATE.
+	// Combine both directions into a single update per user.
 	type traffic struct{ up, down int64 }
 	userTraffic := map[string]*traffic{}
-	seenInbound := map[string]bool{}
-	seenOutbound := map[string]bool{}
 	for _, stat := range batch {
-		switch stat.Resource {
-		case "inbound":
-			if !seenInbound[stat.Tag] {
-				seenInbound[stat.Tag] = true
-				online.Inbound = append(online.Inbound, stat.Tag)
-			}
-		case "outbound":
-			if !seenOutbound[stat.Tag] {
-				seenOutbound[stat.Tag] = true
-				online.Outbound = append(online.Outbound, stat.Tag)
-			}
-		case "user":
-			t, ok := userTraffic[stat.Tag]
-			if !ok {
-				t = &traffic{}
-				userTraffic[stat.Tag] = t
-				online.User = append(online.User, stat.Tag)
-			}
-			if stat.Direction {
-				t.up += stat.Traffic
-			} else {
-				t.down += stat.Traffic
-			}
+		if stat.Resource != "user" {
+			continue
+		}
+		t := userTraffic[stat.Tag]
+		if t == nil {
+			t = &traffic{}
+			userTraffic[stat.Tag] = t
+		}
+		if stat.Direction {
+			t.up += stat.Traffic
+		} else {
+			t.down += stat.Traffic
 		}
 	}
 
@@ -258,17 +234,11 @@ func (s *StatsService) GetOnlines() (onlines, error) {
 	if box == nil {
 		return onlines{}, nil
 	}
-	rejected := box.RecentIPRejections()
-	statsMu.Lock()
-	defer statsMu.Unlock()
-	// Copied: the caller must not hold slices the next cron tick replaces.
-	return onlines{
-		IPRejections: rejected,
-		ActiveIPs:    box.ActiveIPs(),
-		Inbound:      append([]string(nil), onlineResources.Inbound...),
-		User:         append([]string(nil), onlineResources.User...),
-		Outbound:     append([]string(nil), onlineResources.Outbound...),
-	}, nil
+	result := onlines{IPRejections: box.RecentIPRejections(), ActiveIPs: box.ActiveIPs()}
+	if tracker := box.SessionTracker(); tracker != nil {
+		result.Inbound, result.User, result.Outbound = tracker.OnlineTags()
+	}
+	return result, nil
 }
 
 type SpeedSample struct {

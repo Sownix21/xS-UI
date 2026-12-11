@@ -88,7 +88,6 @@
             density="compact"
             color="primary"
             :loading="loading"
-            border
             mandatory
             group
             inline

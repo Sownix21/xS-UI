@@ -4,6 +4,7 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
 	"time"
@@ -35,7 +36,7 @@ func (s *SubService) getSubs(subId string, transform func([]string) []string) (*
 		clientInfo = s.getClientInfo(client)
 	}
 
-	links, err := dropDisabledLinks(client.Links)
+	links, err := s.subscriptionLinks(client)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -55,25 +56,67 @@ func (s *SubService) getSubs(subId string, transform func([]string) []string) (*
 	return &result, headers, nil
 }
 
-// dropDisabledLinks removes the local links of disabled inbounds. They stay
-// stored on the client so that enabling the inbound again brings them back.
-func dropDisabledLinks(raw json.RawMessage) (json.RawMessage, error) {
-	var disabled []string
-	err := database.GetDB().Model(model.Inbound{}).Where("enable = ?", false).Pluck("tag", &disabled).Error
-	if err != nil || len(disabled) == 0 {
-		return raw, err
-	}
+// Refresh stored local links using the current advertised host. Keep external
+// links in their original positions and suppress disabled inbounds.
+func (s *SubService) subscriptionLinks(client *model.Client) (json.RawMessage, error) {
 	var links []Link
-	if json.Unmarshal(raw, &links) != nil {
-		return raw, nil
+	if err := json.Unmarshal(client.Links, &links); err != nil {
+		return client.Links, nil
 	}
-	kept := links[:0]
+	tags := make(map[string]bool)
 	for _, link := range links {
-		if link.Type != "local" || !slices.Contains(disabled, link.Remark) {
-			kept = append(kept, link)
+		if link.Type == "local" {
+			tags[link.Remark] = true
 		}
 	}
-	return json.Marshal(kept)
+	if len(tags) == 0 {
+		return client.Links, nil
+	}
+	var inbounds []model.Inbound
+	if err := database.GetDB().Preload("Tls").Where("tag IN ?", slices.Collect(maps.Keys(tags))).Find(&inbounds).Error; err != nil {
+		return nil, err
+	}
+	domain, err := s.GetWebDomain()
+	if err != nil {
+		return nil, err
+	}
+	remark := nodeRemark(&s.SettingService, client)
+	replacements := make(map[string][]string)
+	for _, inbound := range inbounds {
+		if !inbound.Enable {
+			replacements[inbound.Tag] = nil
+			continue
+		}
+		host := domain
+		if host == "" {
+			if inbound.Type != "naive" {
+				continue
+			}
+			var outbound struct {
+				Server string `json:"server"`
+			}
+			if json.Unmarshal(inbound.OutJson, &outbound) != nil || outbound.Server == "" {
+				continue
+			}
+			host = outbound.Server
+		}
+		if generated := util.LinkGenerator(client.Config, &inbound, host, remark); len(generated) != 0 {
+			replacements[inbound.Tag] = generated
+		}
+	}
+	result := make([]Link, 0, len(links))
+	for _, link := range links {
+		generated, replace := replacements[link.Remark]
+		if link.Type != "local" || !replace {
+			result = append(result, link)
+			continue
+		}
+		for _, uri := range generated {
+			result = append(result, Link{Type: "local", Remark: link.Remark, Uri: uri})
+		}
+		replacements[link.Remark] = nil
+	}
+	return json.Marshal(result)
 }
 
 func (j *SubService) getClientBySubId(subId string) (*model.Client, error) {

@@ -1,5 +1,21 @@
 <template>
   <div class="live-speed">
+    <v-btn-toggle
+      v-model="windowSeconds"
+      class="stats-periods"
+      :aria-label="t('stats.liveSpeed')"
+      color="primary"
+      density="compact"
+      mandatory
+    >
+      <v-btn
+        v-for="seconds in [30, 60, 120]"
+        :key="seconds"
+        :value="seconds"
+      >
+        {{ durationLabel(seconds) }}
+      </v-btn>
+    </v-btn-toggle>
     <div
       class="stats-readouts"
       aria-live="off"
@@ -49,13 +65,21 @@ interface Sample { epoch: string, elapsedMs: number, up: number, down: number }
 interface Point { time: number, up: number, down: number }
 const points = ref<Point[]>([])
 const latest = computed(() => points.value.at(-1))
+const windowSeconds = ref(120)
+const visiblePoints = computed(() => {
+  const cutoff = (latest.value?.time ?? 0) - windowSeconds.value * 1000
+  return points.value.filter(point => point.time >= cutoff)
+})
+const durationLabel = (seconds: number) => new Intl.NumberFormat(locale.value, {
+  style: 'unit', unit: seconds < 60 ? 'second' : 'minute', unitDisplay: 'short',
+}).format(seconds < 60 ? seconds : seconds / 60)
 const status = ref('stats.measuring')
 const rate = (bytes: number) => (bytes === 0 ? '0 ' + t('stats.B') : HumanReadable.sizeFormat(bytes)) + '/s'
 const chart = computed(() => ({
-  labels: points.value.map(p => new Date(p.time).toLocaleTimeString(locale.value)),
+  labels: visiblePoints.value.map(p => new Date(p.time).toLocaleTimeString(locale.value)),
   datasets: [
-    { label: t('stats.upload'), ...areaSeries(theme.current.value.dark ? '#85dfbe' : '#087766'), data: points.value.map(p => p.up) },
-    { label: t('stats.download'), ...areaSeries(theme.current.value.dark ? '#efb580' : '#a65e2b'), data: points.value.map(p => p.down) },
+    { label: t('stats.upload'), ...areaSeries(theme.current.value.dark ? '#85dfbe' : '#087766'), data: visiblePoints.value.map(p => p.up) },
+    { label: t('stats.download'), ...areaSeries(theme.current.value.dark ? '#efb580' : '#a65e2b'), data: visiblePoints.value.map(p => p.down) },
   ],
 }))
 const options = computed<ChartOptions<'line'>>(() => ({

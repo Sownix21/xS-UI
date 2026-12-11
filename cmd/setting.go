@@ -1,9 +1,11 @@
 package cmd
 
 import (
+	"encoding/json"
 	"fmt"
 	"io"
 	"net/http"
+	"os"
 	"strings"
 	"sync"
 	"time"
@@ -13,6 +15,7 @@ import (
 	"github.com/Sownix21/xS-UI/service"
 
 	"github.com/shirou/gopsutil/v4/net"
+	"gorm.io/gorm"
 )
 
 func resetSetting() {
@@ -31,7 +34,7 @@ func resetSetting() {
 	}
 }
 
-func updateSetting(port int, path string, domain string, certFile string, keyFile string, clearCert bool, subPort int, subPath string) {
+func updateSetting(port int, path string, domain string, certFile string, keyFile string, clearCert bool, subPort int, subPath, subDomain, subCertFile, subKeyFile string, clearSubCert bool) {
 	err := database.InitDB(config.GetDBPath())
 	if err != nil {
 		fmt.Println(err)
@@ -79,6 +82,31 @@ func updateSetting(port int, path string, domain string, certFile string, keyFil
 		} else {
 			fmt.Println("set cert success")
 		}
+	}
+	if subDomain != "" || subCertFile != "" || subKeyFile != "" || clearSubCert {
+		if clearSubCert && (subCertFile != "" || subKeyFile != "") {
+			fmt.Fprintln(os.Stderr, "-clearSubCert conflicts with subscription certificate paths")
+			os.Exit(1)
+		}
+		values := map[string]string{}
+		if subDomain != "" {
+			values["subDomain"] = subDomain
+		}
+		if subCertFile != "" || clearSubCert {
+			values["subCertFile"] = subCertFile
+		}
+		if subKeyFile != "" || clearSubCert {
+			values["subKeyFile"] = subKeyFile
+		}
+		raw, err := json.Marshal(values)
+		if err == nil {
+			err = database.GetDB().Transaction(func(tx *gorm.DB) error { return settingService.Save(tx, raw) })
+		}
+		if err != nil {
+			fmt.Fprintln(os.Stderr, "subscription settings:", err)
+			os.Exit(1)
+		}
+		fmt.Println("subscription settings saved")
 	}
 	if subPort > 0 {
 		err := settingService.SetSubPort(subPort)
@@ -136,6 +164,10 @@ func showSetting() {
 	}
 	if (*allSetting)["subDomain"] != "" {
 		fmt.Println("\tSub Domain:\t", (*allSetting)["subDomain"])
+	}
+	if (*allSetting)["subCertFile"] != "" {
+		fmt.Println("\tSub Cert:\t", (*allSetting)["subCertFile"])
+		fmt.Println("\tSub Key:\t", (*allSetting)["subKeyFile"])
 	}
 	if (*allSetting)["subURI"] != "" {
 		fmt.Println("\tSub URI:\t", (*allSetting)["subURI"])

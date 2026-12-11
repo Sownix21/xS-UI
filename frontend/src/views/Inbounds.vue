@@ -112,18 +112,37 @@
             <v-col>{{ $t('pages.clients') }}</v-col>
             <v-col>
               <template v-if="item.users">
-                <v-tooltip
-                  v-if="item.users.length > 0"
-                  activator="parent"
-                  dir="ltr"
+                <v-menu
+                  v-if="item.users.length"
+                  open-on-hover
                   location="bottom"
+                  :close-on-content-click="false"
                 >
-                  <span
-                    v-for="u in item.users"
-                    :key="u"
-                  >{{ u }}<br></span>
-                </v-tooltip>
-                {{ item.users.length }}
+                  <template #activator="{ props }">
+                    <button
+                      v-bind="props"
+                      class="inbound-client-list-trigger"
+                      :aria-label="$t('pages.clients') + ' · ' + item.users.length"
+                    >
+                      {{ item.users.length }}
+                    </button>
+                  </template>
+                  <v-sheet rounded="lg">
+                    <ul
+                      class="inbound-client-list"
+                      tabindex="0"
+                      dir="ltr"
+                    >
+                      <li
+                        v-for="u in item.users"
+                        :key="u"
+                      >
+                        {{ u }}
+                      </li>
+                    </ul>
+                  </v-sheet>
+                </v-menu>
+                <span v-else>0</span>
               </template>
               <template v-else>
                 -

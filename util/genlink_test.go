@@ -169,6 +169,7 @@ func TestNaiveLinkRoundTripsAwkwardCredentials(t *testing.T) {
 	for _, pass := range []string{"plain", "p@ss", "p@s@s", "p:ss", "p ss"} {
 		t.Run(pass, func(t *testing.T) {
 			inbound := inboundFor(t, "naive", nil)
+			inbound.OutJson = json.RawMessage(`{"udp_over_tcp":{"enabled":true}}`)
 			links := LinkGenerator(clientConfigFor(t, "naive",
 				map[string]interface{}{"username": "user", "password": pass}), inbound, "example.test", "someone")
 			if len(links) == 0 {
@@ -195,6 +196,9 @@ func TestNaiveLinkRoundTripsAwkwardCredentials(t *testing.T) {
 				t.Fatalf("parseNaiveLink: %v", err)
 			}
 			got := (*out)
+			if got["udp_over_tcp"] != true {
+				t.Fatal("Naive UDP-over-TCP lost in share link")
+			}
 			if got["server"] != "example.test" {
 				t.Errorf("server = %v, want example.test", got["server"])
 			}

@@ -110,6 +110,7 @@
 import { PropType } from 'vue'
 import { EpTypes, createEndpoint } from '@/types/endpoints'
 import DocLink from '@/components/DocLink.vue'
+import { nextPeerAddress } from '@/plugins/wireguard'
 import RandomUtil from '@/plugins/randomUtil'
 import Dial from '@/components/Dial.vue'
 import Wireguard from '@/components/protocols/Wireguard.vue'
@@ -279,6 +280,7 @@ export default {
     async newWgKey(){
       this.loading = true
       const newKeys = await this.genWgKey()
+      if (!newKeys.private_key || !newKeys.public_key) return
       this.endpoint.private_key = newKeys.private_key
       if (!this.endpoint.ext) this.endpoint.ext = {keys: []}
       this.endpoint.ext.public_key = newKeys.public_key
@@ -297,21 +299,15 @@ export default {
       if (this.endpoint.type != EpTypes.Wireguard) return
       this.loading = true
       const newKeys = await this.genWgKey()
+      if (!newKeys.private_key || !newKeys.public_key) return
       if (!this.endpoint.ext) this.endpoint.ext = {keys: []}
+      const address = nextPeerAddress(this.endpoint.address, this.endpoint.peers)
       this.endpoint.ext.keys.push(newKeys)
       this.endpoint.peers.push({
         public_key: newKeys.public_key,
-        allowed_ips: [this.findFreeIP()]
+        allowed_ips: address ? [address] : []
       })
       this.loading = false
-    },
-    findFreeIP(): string{
-      const peerAllowedIPs = this.endpoint.peers.map((peer: { allowed_ips?: string[] }) => peer.allowed_ips).flat()
-      for (let i = 2; i < 255; i++) {
-        const newIP = '10.0.1.'+ i.toString() +'/32'
-        if (!peerAllowedIPs.includes(newIP)) return newIP
-      }
-      return '0.0.0.0/0'
     },
     delWgPeer(index: number){
       if (this.endpoint.type != EpTypes.Wireguard) return
@@ -321,6 +317,7 @@ export default {
     async refreshWgPeerKey(index: number) {
       this.loading = true
       const newKeys = await this.genWgKey()
+      if (!newKeys.private_key || !newKeys.public_key) return
       if (!this.endpoint.ext) this.endpoint.ext = {keys: []}
       const indexKeys = this.endpoint.ext.keys.findIndex((key: { public_key: string }) => key.public_key == this.endpoint.peers[index].public_key)
       this.endpoint.ext.keys[indexKeys == -1 ? this.endpoint.ext.keys.length : indexKeys] = newKeys

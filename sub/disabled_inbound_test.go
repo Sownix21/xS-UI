@@ -4,6 +4,7 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/Sownix21/xS-UI/database"
@@ -57,5 +58,33 @@ func TestSubsSkipDisabledInbounds(t *testing.T) {
 	}
 	if len(ins) != 1 || ins[0].Tag != "on" {
 		t.Fatalf("json/clash subs got inbounds %v, want only the enabled one", ins)
+	}
+}
+
+func TestCachedLocalSubscriptionUsesChangedDomain(t *testing.T) {
+	if err := database.InitDB(filepath.Join(t.TempDir(), "sub.db")); err != nil {
+		t.Fatal(err)
+	}
+	testutil.CloseDB(t, database.GetDB())
+	db := database.GetDB()
+	in := model.Inbound{Type: "hysteria2", Tag: "local", Options: json.RawMessage(`{"listen_port":443}`), Addrs: json.RawMessage(`[]`)}
+	if err := db.Create(&in).Error; err != nil {
+		t.Fatal(err)
+	}
+	service := &SubService{}
+	if err := service.SetWebDomain("current.example"); err != nil {
+		t.Fatal(err)
+	}
+	client := model.Client{Config: json.RawMessage(`{"hysteria2":{"password":"test"}}`), Links: json.RawMessage(`[{"type":"local","remark":"local","uri":"hy2://test@old.example:443"},{"type":"external","remark":"local","uri":"socks://external.example"}]`)}
+	raw, err := service.subscriptionLinks(&client)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var links []Link
+	if err := json.Unmarshal(raw, &links); err != nil {
+		t.Fatal(err)
+	}
+	if len(links) != 2 || !strings.Contains(links[0].Uri, "current.example:443") || links[1].Uri != "socks://external.example" {
+		t.Fatalf("unexpected refresh: %s", raw)
 	}
 }

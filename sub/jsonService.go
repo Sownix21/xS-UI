@@ -56,7 +56,7 @@ func (j *JsonService) GetJson(subId string, format string) (*string, []string, e
 		return nil, nil, err
 	}
 
-	outbounds, outTags, err := j.getOutbounds(client.Config, inDatas, nodeRemark(&j.SettingService, client))
+	outbounds, outTags, err := j.subscriptionOutbounds(client, inDatas)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -138,7 +138,15 @@ func applyDefaultHost(out map[string]interface{}) {
 	}
 }
 
-func (j *JsonService) getOutbounds(clientConfig json.RawMessage, inbounds []*model.Inbound, clientRemark string) (*[]map[string]interface{}, *[]string, error) {
+func (j *JsonService) subscriptionOutbounds(client *model.Client, inbounds []*model.Inbound) (*[]map[string]interface{}, *[]string, error) {
+	domain, err := j.GetWebDomain()
+	if err != nil {
+		return nil, nil, err
+	}
+	return j.getOutbounds(client.Config, inbounds, nodeRemark(&j.SettingService, client), domain)
+}
+
+func (j *JsonService) getOutbounds(clientConfig json.RawMessage, inbounds []*model.Inbound, clientRemark, domain string) (*[]map[string]interface{}, *[]string, error) {
 	var outbounds []map[string]interface{}
 	var configs map[string]interface{}
 	var outTags []string
@@ -214,6 +222,9 @@ func (j *JsonService) getOutbounds(clientConfig json.RawMessage, inbounds []*mod
 		// addresses have nothing to override.
 		_, viaRealm := outbound["realm"]
 		if len(addrs) == 0 || viaRealm {
+			if !viaRealm && domain != "" {
+				outbound["server"] = domain
+			}
 			applyDefaultHost(outbound)
 			tag = util.JoinRemark(clientRemark, tag)
 			takenTags[tag] = true
