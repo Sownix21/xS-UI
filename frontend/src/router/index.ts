@@ -106,17 +106,21 @@ router.beforeEach((to) => {
   } else {
     if (intervalId) {
       clearInterval(intervalId)
+      document.removeEventListener('visibilitychange', refresh)
       intervalId = undefined
     }
   }
 })
 
+function refresh() {
+  if (!document.hidden && !Data().pendingLoad) void Data().loadData()
+}
+
 const loadDataInterval = () => {
   if (intervalId) return
   Data().loadData()
-  intervalId = setInterval(() => {
-    Data().loadData()
-  }, 10000)
+  intervalId = setInterval(refresh, 10000)
+  document.addEventListener('visibilitychange', refresh)
 }
 
 export default router

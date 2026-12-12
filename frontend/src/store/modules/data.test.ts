@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { setActivePinia, createPinia } from 'pinia'
 import Data, { type LoadedData } from './data'
+import HttpUtils from '@/plugins/httputil'
 
 // checkTag and checkClientName raise a toast on a clash, which needs a mounted
 // Vue app. The tests care about the verdict, not the toast.
@@ -10,6 +11,22 @@ vi.mock('notivue', () => ({
 
 beforeEach(() => {
   setActivePinia(createPinia())
+})
+
+describe('delayed load responses', () => {
+  it.each(['save', 'logout'])('discards snapshots received after %s', async action => {
+    const store = Data()
+    const get = vi.spyOn(HttpUtils, 'get').mockResolvedValueOnce({
+      success: true, msg: '', obj: { config: {}, subURI: 'stale', maintenance: true },
+    })
+    const pending = store.loadData()
+    if (action === 'save') store.setNewData({ subURI: 'current' })
+    else store.$reset()
+    await pending
+    get.mockRestore()
+    expect(store.subURI).toBe(action === 'save' ? 'current' : '')
+    expect(store.maintenance).toBe(false)
+  })
 })
 
 // api/load only ships a section when something changed since the last poll.

@@ -41,6 +41,8 @@ func (a *APIHandler) postHandler(c *gin.Context) {
 		a.ApiService.Login(c)
 	case "changePass":
 		a.ApiService.ChangePass(c)
+	case "wireguardPublicKey":
+		a.ApiService.WireguardPublicKey(c)
 	case "save":
 		a.ApiService.Save(c, loginUser)
 	case "confirmListener":

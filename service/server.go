@@ -8,6 +8,7 @@ import (
 	"encoding/base64"
 	"encoding/hex"
 	"encoding/pem"
+	"errors"
 	"math/big"
 	"os"
 	"runtime"
@@ -336,13 +337,21 @@ func (s *ServerService) generateRealityKeyPair() []string {
 	return []string{"PrivateKey: " + base64.RawURLEncoding.EncodeToString(privateKey[:]), "PublicKey: " + base64.RawURLEncoding.EncodeToString(publicKey[:])}
 }
 
+func WireguardPublicKey(pk string) (string, error) {
+	key, err := wgtypes.ParseKey(pk)
+	if err != nil {
+		return "", errors.New("invalid WireGuard private key")
+	}
+	return key.PublicKey().String(), nil
+}
+
 func (s *ServerService) generateWireGuardKey(pk string) []string {
 	if len(pk) > 0 {
-		key, err := wgtypes.ParseKey(pk)
+		key, err := WireguardPublicKey(pk)
 		if err != nil {
 			return []string{"Failed to parse wireguard key: ", err.Error()}
 		}
-		return []string{key.PublicKey().String()}
+		return []string{key}
 	}
 	wgKeys, err := wgtypes.GeneratePrivateKey()
 	if err != nil {

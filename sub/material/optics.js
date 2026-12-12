@@ -364,6 +364,7 @@ function build() {
 		if (document.visibilityState !== "hidden") losses = performance.now() - made > 1e4 ? 1 : losses + 1;
 		shared = losses > 3 ? null : void 0;
 		for (const source of sources.values()) source.texture = null;
+		invalidateOptics();
 	}, { once: true });
 	made = performance.now();
 	const blank = gl.createTexture();
@@ -405,7 +406,7 @@ function decodedAs(picture) {
 			done: false
 		};
 		decodes.set(picture, decode = made);
-		const settle = () => void (made.done = true);
+		const settle = () => { made.done = true; invalidateOptics(); };
 		picture.decode().then(settle, settle);
 	}
 	return decode.done ? of : `${of} `;
@@ -535,6 +536,10 @@ function later() {
 	ticking = LATER;
 	after.port2.postMessage(0);
 }
+// Still images only need a new frame when layout, source or optics change.
+function invalidateOptics() {
+ if (lenses.size && !ticking) ticking = requestAnimationFrame(tick);
+}
 function tick() {
 	frames++;
 	painted = false;
@@ -546,7 +551,7 @@ function tick() {
 	}
 	if (!lenses.size) ticking = 0;
 	else if (painted && typeof MessageChannel !== "undefined") later();
-	else ticking = requestAnimationFrame(tick);
+	else ticking = [...lenses].some(lens => lens.continuous) ? requestAnimationFrame(tick) : 0;
 }
 const colours = /* @__PURE__ */ new Map();
 let swatch;
@@ -714,6 +719,7 @@ function createOpticLens(glass, media, options, optic = {}) {
 		lens.setActive(true);
 	};
 	const drawn = {
+		continuous: !(media instanceof HTMLImageElement),
 		bar(lost) {
 			if (layers && !lost) return;
 			show(false);
@@ -735,7 +741,9 @@ function createOpticLens(glass, media, options, optic = {}) {
 			const at = glass.getBoundingClientRect();
 			if (!at.width || !at.height || at.bottom < 0 || at.right < 0 || at.top > innerHeight || at.left > innerWidth) return;
 			if (layer.checkVisibility?.() === false) return;
-			const density = Math.min(devicePixelRatio || 1, 2);
+			// Limit both backing-store dimensions and the cost of a single draw.
+			const density = Math.min(devicePixelRatio || 1, 2, on.largest / (1.25 * Math.max(at.width, at.height)),
+				Math.sqrt(1500000 / (at.width * at.height)));
 			let box = at;
 			const backing = from && !(from.barred && layers) ? from : null;
 			if (backing && media && fit) {
@@ -906,4 +914,4 @@ function createOpticLens(glass, media, options, optic = {}) {
 	};
 	return lens;
 }
-export { bevel, createOpticLens, drawsGlass, drawsWhole, finishOf, placed };
+export { invalidateOptics, bevel, createOpticLens, drawsGlass, drawsWhole, finishOf, placed };

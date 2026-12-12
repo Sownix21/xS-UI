@@ -56,6 +56,9 @@
     "fsevents@2.3.3": true
   },
   "overrides": {
+    "moment-jalaali": {
+      "rimraf": "^6.1.4"
+    },
     "js-beautify": {
       "glob": "^14.0.6",
       "editorconfig": "^4.0.3"

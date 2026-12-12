@@ -28,11 +28,17 @@ interface RequestKeyConfig {
 
 function _requestKey(config: RequestKeyConfig): string {
     const params = config.params ?? {}
-    const query = Object.keys(params)
-        .sort()
-        .map((k) => `${k}=${params[k]}`)
-        .join('&')
-    return `${config.method}:${config.url}${query ? '?' + query : ''}`
+    const query = params instanceof URLSearchParams
+        ? params.toString()
+        : Object.keys(params).sort().map(k => [k, params[k]])
+    return JSON.stringify([config.method, config.url, query])
+}
+
+function clearPending(config?: RequestKeyConfig & { cancelToken?: unknown }) {
+    if (config?.method !== 'get') return
+    const key = _requestKey(config)
+    // An older response must never evict the newer request that superseded it.
+    if (pendingRequests.get(key)?.token === config.cancelToken) pendingRequests.delete(key)
 }
 
 api.interceptors.request.use(
@@ -65,18 +71,11 @@ api.interceptors.request.use(
 
 api.interceptors.response.use(
     (response) => {
-        // Remove the request from the pending requests map
-        pendingRequests.delete(_requestKey(response.config))
+        clearPending(response.config)
         return response
     },
     (error) => {
-        if (axios.isCancel(error)) {
-            // Handle duplicate request cancellation here if needed
-            console.warn(error.message)
-        } else {
-            // Remove the request from the pending requests map on error
-            pendingRequests.delete(_requestKey(error.config))
-        }
+        clearPending(error?.config)
         return Promise.reject(error)
     }
 )

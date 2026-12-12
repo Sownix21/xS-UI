@@ -96,14 +96,14 @@ export default {
       this.wgData = this.$props.data
       this.wgLinks = []
       const address = this.wgData.ext?.server || location.hostname
-      this.wgData.peers.forEach((_: WgPeer, index: number) => {
+      this.wgData.peers?.forEach((_: WgPeer, index: number) => {
         this.wgLinks.push(this.getWireguardLink(index, address))
       })
     },
     getWireguardLink(peerId: number, address: string) {
       const peerData = this.wgData.peers[peerId]
       const keys = this.wgData.ext?.keys?.find((key: WgKey) => key.public_key == peerData.public_key)
-      if (!keys || !this.wgData.ext?.public_key) return ''
+      if (!keys?.private_key || !this.wgData.ext?.public_key || !peerData.allowed_ips?.length) return ''
       let txt = `[Interface]\n`
       txt += `PrivateKey = ${keys.private_key}\n`
       txt += `Address = ${peerData.allowed_ips.join(',')}\n`

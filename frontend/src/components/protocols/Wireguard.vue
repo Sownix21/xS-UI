@@ -10,6 +10,7 @@
           :label="$t('types.wg.privKey')"
           append-icon="mdi-key-star"
           hide-details
+          @update:model-value="public_key = ''"
           @click:append="newKey()"
         />
       </v-col>

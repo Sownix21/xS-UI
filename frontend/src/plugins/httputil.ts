@@ -63,9 +63,13 @@ function _handleMsg(msg: unknown): void {
   }
 }
 
+let signingOut = false
 export const logout = async () => {
+  if (signingOut) return
+  signingOut = true
   try {
-    await HttpUtils.get('api/logout')
+    // Do not run an expired logout response through the session-expiry handler.
+    await api.get('api/logout', { timeout: 10000 })
   } catch {
     // The session is unusable either way; there is nothing to recover.
   } finally {
@@ -75,6 +79,7 @@ export const logout = async () => {
     // for a moment.
     clearAuthenticated()
     Data().$reset()
+    signingOut = false
     router.push('/login')
   }
 }
@@ -85,7 +90,7 @@ function _respToMsg<T>(resp: { data: unknown }): Msg<T> {
     return _objectlessMsg<T>(true, "")
   } else if (isMsg(data)) {
     if (Object.hasOwn(data, 'success')) {
-        return { success: data.success, msg: data.msg, obj: (data.obj || null) as T }
+        return { success: data.success, msg: data.msg, obj: (data.obj ?? null) as T }
     } else {
         return data as Msg<T>
     }
@@ -95,7 +100,7 @@ function _respToMsg<T>(resp: { data: unknown }): Msg<T> {
 }
 
 function isMsg(obj: unknown): obj is Msg {
-  return Object.hasOwn(obj as object,'success') && Object.hasOwn(obj as object,'msg') && Object.hasOwn(obj as object, 'obj')
+  return obj !== null && typeof obj === 'object' && Object.hasOwn(obj,'success') && Object.hasOwn(obj,'msg') && Object.hasOwn(obj, 'obj')
 }
 
 const HttpUtils = {

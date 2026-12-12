@@ -4,7 +4,7 @@
       <Notification
         :item="item"
         :theme="theme"
-        :dir="direction"
+        :dir="isRtl ? 'rtl' : 'ltr'"
         :icons="outlinedIcons"
         :hide-close="true"
         @click="item.clear"
@@ -16,10 +16,10 @@
 <script lang="ts" setup>
 import { Notivue, Notification, NotivueSwipe, outlinedIcons, pastelTheme, darkTheme } from 'notivue'
 import { computed } from 'vue'
-import { useTheme } from 'vuetify'
-import vuetify from '@/plugins/vuetify'
+import { useLocale, useTheme } from 'vuetify'
 
 const Theme = useTheme()
+const { isRtl } = useLocale()
 
 const theme = computed(() =>{
   let currenTheme = Theme.global.name.value == "light" ? pastelTheme : darkTheme
@@ -30,9 +30,6 @@ const theme = computed(() =>{
   return currenTheme
 })
 
-const direction = computed(() => {
-  return vuetify.locale.isRtl ? 'rtl' : 'ltr'
-})
 </script>
 
 <style>

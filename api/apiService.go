@@ -307,7 +307,15 @@ func (a *ApiService) CheckChanges(c *gin.Context) {
 	jsonObj(c, changes, nil)
 }
 
+// Keep the editor's private key out of URLs and reverse-proxy access logs.
+func (a *ApiService) WireguardPublicKey(c *gin.Context) {
+	c.Header("Cache-Control", "no-store")
+	key, err := service.WireguardPublicKey(c.PostForm("private_key"))
+	jsonObj(c, key, err)
+}
+
 func (a *ApiService) GetKeypairs(c *gin.Context) {
+	c.Header("Cache-Control", "no-store")
 	kType := c.Query("k")
 	options := c.Query("o")
 	keypair := a.ServerService.GenKeypair(kType, options)

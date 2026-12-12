@@ -153,7 +153,7 @@
 import HttpUtils from '@/plugins/httputil'
 import { HumanReadable } from '@/plugins/utils'
 import { i18n } from '@/locales'
-import { computed, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useDisplay } from 'vuetify'
 
 // One live connection as api/sessions reports it, mirroring the core's
@@ -211,16 +211,24 @@ const headers = computed(() => {
   }
 })
 
+let generation = 0
 const loadData = async () => {
+  if (loading.value || closing.value || !props.visible) return
+  const request = generation
   loading.value = true
-  const msg = await HttpUtils.get<Session[]>('api/sessions', { resource: props.resource, tag: props.tag })
-  sessions.value = msg.success ? (msg.obj ?? []) : []
+  const msg = await HttpUtils.get<Session[]>('api/sessions', { resource: props.resource, tag: props.tag }, { timeout: 30000 })
+  if (request !== generation) return
+  if (msg.success) sessions.value = msg.obj ?? []
   loading.value = false
 }
 
 const closeSessions = async () => {
+  if (closing.value) return
+  const request = ++generation
+  loading.value = false
   closing.value = true
   const msg = await HttpUtils.post('api/closeSessions', { u: props.tag })
+  if (request !== generation) return
   // Empty the list now rather than waiting for the next poll, so it matches
   // what the operator just did even with auto refresh off.
   if (msg.success) sessions.value = []
@@ -246,15 +254,21 @@ const stopAutoRefresh = () => {
   }
 }
 
-watch(() => props.visible, (v) => {
-  if (v) {
+const reset = () => {
+  generation++
+  loading.value = false
+  closing.value = false
+  sessions.value = []
+  stopAutoRefresh()
+}
+onBeforeUnmount(reset)
+watch([() => props.visible, () => props.resource, () => props.tag], ([visible]) => {
+  reset()
+  if (visible) {
     loadData()
     if (autoRefresh.value) startAutoRefresh()
-  } else {
-    sessions.value = []
-    stopAutoRefresh()
   }
-})
+}, { immediate: true })
 
 watch(autoRefresh, (v) => {
   localStorage.setItem('sessionsAutoRefresh', v ? 'true' : 'false')

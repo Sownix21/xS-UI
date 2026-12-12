@@ -140,6 +140,7 @@ export default {
       title: "add",
       tab: "t1",
       loading: false,
+      keyRequest: 0,
       epTypes: EpTypes,
       // openvpn-server listens rather than dials, so it takes no dialer options.
       NoDial: [EpTypes.OpenVPNServer],
@@ -152,6 +153,8 @@ export default {
   },
   watch: {
     visible(v) {
+      this.keyRequest++
+      this.loading = false
       if (v) {
         this.updateData(this.$props.id)
       }
@@ -287,11 +290,15 @@ export default {
       this.loading = false
     },
     async getWgPubKey(private_key: string) {
-      if (!this.endpoint.ext) this.endpoint.ext = {keys: []}
+      const endpoint = this.endpoint
+      const request = ++this.keyRequest
+      if (!endpoint.ext) endpoint.ext = {keys: []}
+      endpoint.ext.public_key = ''
       this.loading = true
-      const msg = await HttpUtils.get<string[]>('api/keypairs', { k: "wireguard", o: private_key })
-      if (msg.success) {
-        this.endpoint.ext.public_key = msg.obj[0]
+      const msg = await HttpUtils.post<string>('api/wireguardPublicKey', { private_key })
+      if (request !== this.keyRequest) return
+      if (msg.success && this.endpoint === endpoint && endpoint.private_key === private_key) {
+        endpoint.ext.public_key = msg.obj
       }
       this.loading = false
     },

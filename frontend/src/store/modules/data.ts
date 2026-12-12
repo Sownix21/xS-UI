@@ -61,6 +61,8 @@ type Tagged = Inbound | Outbound | Srv | Endpoint
 
 const Data = defineStore('Data', {
   state: () => ({
+    session: Symbol(),
+    pendingLoad: null as symbol | null,
     revision: '',
     configStamp: '',
     lastLoad: 0,
@@ -85,8 +87,14 @@ const Data = defineStore('Data', {
   }),
   actions: {
     async loadData() {
-      const msg = await HttpUtils.get<LoadedData>('api/load', this.revision ? {revision: this.revision} : this.lastLoad > 0 ? {lu: this.lastLoad} : {} )
-      if(msg.success) {
+      const request = Symbol()
+      this.pendingLoad = request
+      const params = this.revision ? {revision: this.revision} : this.lastLoad > 0 ? {lu: this.lastLoad} : {}
+      const msg = await HttpUtils.get<LoadedData>('api/load', params, { timeout: 30000 })
+      // A newer load, save or session reset supersedes this snapshot.
+      if (this.pendingLoad !== request) return
+      this.pendingLoad = null
+      if (msg.success && msg.obj) {
         if (msg.obj.onlines) this.onlines = msg.obj.onlines
         this.maintenance = msg.obj.maintenance ?? false
         if (msg.obj.lastLog) {
@@ -108,6 +116,7 @@ const Data = defineStore('Data', {
       if (msg.success && msg.obj?.hasUpdate) this.update = msg.obj
     },
     setNewData(data: LoadedData) {
+      this.pendingLoad = null
       this.lastLoad = Math.floor((new Date()).getTime()/1000)
       if (data.subURI) this.subURI = data.subURI
       if (data.os) this.os = data.os
@@ -143,6 +152,7 @@ const Data = defineStore('Data', {
       return <Client>{}
     },
     async save (object: string, action: string, data: unknown, initUsers?: number[]): Promise<boolean> {
+      const session = this.session
       const postData = {
         object: object,
         action: action,
@@ -151,7 +161,9 @@ const Data = defineStore('Data', {
         configBase: object === 'config' ? this.configStamp : undefined
       }
       const msg = await HttpUtils.post<LoadedData>('api/save', postData)
+      if (this.session !== session) return false
       if (!msg.success && object === 'config') {
+        this.pendingLoad = null
         this.lastLoad = 0
         this.revision = ''
       }
