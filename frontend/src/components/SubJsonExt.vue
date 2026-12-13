@@ -7,13 +7,10 @@
     @close="enableEditor = false"
     @save="saveEditor"
   />
-  <v-card>
-    <v-row>
-      <v-col
-        cols="12"
-        sm="6"
-        md="3"
-      >
+  <v-card class="json-options">
+    <section class="option-section">
+      <h3>{{ $t('basic.routing.title') }}</h3>
+      <div class="option-grid pair">
         <v-select
           v-model="selectedDefaultRules"
           :items="defaultRuleItems"
@@ -22,13 +19,6 @@
           chips
           hide-details
         />
-      </v-col>
-      <v-col
-        cols="12"
-        sm="6"
-        md="3"
-        lg="2"
-      >
         <v-select
           v-model="routeFinal"
           :items="[{ title: 'Proxy', value: 'proxy' }, { title: 'Direct', value: 'direct' }]"
@@ -36,14 +26,8 @@
           clearable
           hide-details
         />
-      </v-col>
-    </v-row>
-    <v-row>
-      <v-col
-        cols="12"
-        sm="6"
-        md="3"
-      >
+      </div>
+      <div class="option-grid triple">
         <v-select
           v-model="ruleToProxy"
           :items="geoOptions"
@@ -52,12 +36,6 @@
           chips
           hide-details
         />
-      </v-col>
-      <v-col
-        cols="12"
-        sm="6"
-        md="3"
-      >
         <v-select
           v-model="ruleToDirect"
           :items="geoOptions"
@@ -66,12 +44,6 @@
           chips
           hide-details
         />
-      </v-col>
-      <v-col
-        cols="12"
-        sm="6"
-        md="3"
-      >
         <v-select
           v-model="ruleToBlock"
           :items="geoOptions"
@@ -80,80 +52,40 @@
           chips
           hide-details
         />
-      </v-col>
-    </v-row>
-    <v-row v-if="enableLog">
-      <v-col
-        cols="12"
-        sm="6"
-        md="3"
-        lg="2"
-      >
+      </div>
+    </section>
+    <section
+      v-if="enableLog"
+      class="option-section"
+    >
+      <h3>{{ $t('basic.log.title') }}</h3>
+      <div class="option-grid pair">
         <v-select
           v-model="subJsonExt.log!.level"
           hide-details
           :label="$t('basic.log.level')"
           :items="levels"
         />
-      </v-col>
-      <v-col
-        cols="12"
-        sm="6"
-        md="3"
-        lg="2"
-      >
         <v-switch
           v-model="subJsonExt.log!.timestamp"
           color="primary"
           :label="$t('setting.timestamp')"
           hide-details
         />
-      </v-col>
-    </v-row>
-    <v-row v-if="enableDns">
-      <v-col
-        cols="12"
-        sm="6"
-        md="3"
-        lg="2"
-      >
+      </div>
+    </section>
+    <section
+      v-if="enableDns"
+      class="option-section"
+    >
+      <h3>DNS</h3>
+      <div class="option-grid triple">
         <v-select
           v-model="subJsonExt.dns!.final"
           hide-details
           :label="$t('dns.final')"
           :items="dnsTags"
         />
-      </v-col>
-      <v-col
-        cols="12"
-        sm="6"
-        md="3"
-        lg="2"
-      >
-        <SimpleDNS
-          :data="proxyDns"
-          :label="$t('setting.globalDns')"
-        />
-      </v-col>
-      <v-col
-        cols="12"
-        sm="6"
-        md="3"
-        lg="2"
-      >
-        <SimpleDNS
-          :data="directDns"
-          :label="$t('setting.directDns')"
-        />
-      </v-col>
-    </v-row>
-    <v-row v-if="enableDns">
-      <v-col
-        cols="12"
-        sm="6"
-        md="3"
-        lg="2"
-      >
         <v-select
           v-model="subJsonExt.default_domain_resolver"
           hide-details
@@ -162,12 +94,6 @@
           clearable
           @click:clear="delete subJsonExt.default_domain_resolver"
         />
-      </v-col>
-      <v-col
-        cols="12"
-        sm="6"
-        md="3"
-      >
         <v-select
           v-model="dnsToDirect"
           :items="geositeOptions"
@@ -176,68 +102,54 @@
           chips
           hide-details
         />
-      </v-col>
-    </v-row>
-    <template v-if="enableInb">
-      <v-row>
-        <v-col
-          cols="12"
-          sm="6"
-          md="3"
-        >
-          <v-combobox
-            v-model="inbounds[0].address"
-            :items="defaultInb[0].address"
-            chips
-            multiple
-            hide-details
-            :label="$t('in.addr')"
-          />
-        </v-col>
-        <v-col
-          cols="12"
-          sm="6"
-          md="3"
-          lg="2"
-        >
-          <v-text-field
-            v-model.number="inbounds[0].mtu"
-            type="number"
-            hide-details
-            label="MTU"
-          />
-        </v-col>
-      </v-row>
-      <v-row>
-        <v-col
-          cols="12"
-          sm="6"
-          md="3"
-        >
-          <v-combobox
-            v-model="inbounds[0].exclude_package"
-            :items="['ir.mci.ecareapp','com.myirancell']"
-            chips
-            multiple
-            hide-details
-            :label="$t('setting.excludePkg')"
-          />
-        </v-col>
-        <v-col
-          cols="12"
-          sm="6"
-          md="3"
-          lg="2"
-        >
-          <v-switch
-            v-model="platformProxy"
-            hide-details
-            color="primary"
-            label="Platform HTTP proxy"
-          />
-        </v-col>
-      </v-row>
-    </template>
+      </div>
+      <SimpleDNS
+        :data="proxyDns"
+        :label="$t('setting.globalDns')"
+      />
+      <SimpleDNS
+        :data="directDns"
+        :label="$t('setting.directDns')"
+      />
+    </section>
+    <section
+      v-if="enableInb && inbounds[0]"
+      class="option-section"
+    >
+      <h3>{{ $t('objects.inbound') }}</h3>
+      <div class="option-grid pair">
+        <v-combobox
+          v-model="inbounds[0].address"
+          :items="defaultInb[0].address"
+          chips
+          multiple
+          hide-details
+          :label="$t('in.addr')"
+        />
+        <v-text-field
+          v-model.number="inbounds[0].mtu"
+          type="number"
+          hide-details
+          label="MTU"
+        />
+      </div>
+      <div class="option-grid pair">
+        <v-combobox
+          v-model="inbounds[0].exclude_package"
+          :items="['ir.mci.ecareapp','com.myirancell']"
+          chips
+          multiple
+          hide-details
+          :label="$t('setting.excludePkg')"
+        />
+        <v-switch
+          v-model="platformProxy"
+          hide-details
+          color="primary"
+          label="Platform HTTP proxy"
+        />
+      </div>
+    </section>
     <v-card-actions>
       <v-spacer />
       <v-btn
@@ -544,15 +456,15 @@ export default {
         } else {
           delete this.subJsonExt.dns
           const rules = this.subJsonExt?.rules?.filter((r) => r.protocol != "dns") ?? []
-          if (rules.length >= 0) this.subJsonExt.rules = rules
-          if (this.rules.length == 0) delete this.subJsonExt.rules
+          if (rules.length) this.subJsonExt.rules = rules
+          else delete this.subJsonExt.rules
         }
       }
     },
     enableInb: {
       get() :boolean { return this.subJsonExt?.inbounds != undefined },
       set(v:boolean) {
-        if (v) this.subJsonExt.inbounds = this.defaultInb.slice()
+        if (v) this.subJsonExt.inbounds = JSON.parse(JSON.stringify(this.defaultInb))
         else delete this.subJsonExt.inbounds
       }
     },
@@ -599,7 +511,8 @@ export default {
         return ruleIndex >= 0 ? <string[]>this.dns.rules[ruleIndex].rule_set : []
       },
       set(v:string[]) {
-        const ruleIndex = this.dns?.rules?.findIndex((r) => r.server == "direct-dns" && Object.hasOwn(r,'rule_set'))
+        this.dns.rules ??= []
+        const ruleIndex = this.dns.rules.findIndex((r) => r.server == "direct-dns" && Object.hasOwn(r,'rule_set'))
         if (v.length>0) {
           if (ruleIndex >= 0){
             this.dns.rules[ruleIndex].rule_set = v
@@ -792,3 +705,43 @@ export default {
   }
 }
 </script>
+
+<style scoped>
+.json-options {
+  container-type: inline-size;
+  padding-inline: 4px;
+}
+.option-section {
+  display: grid;
+  gap: 20px;
+  padding-block: 20px;
+}
+.option-section + .option-section,
+.json-options > .v-card-actions {
+  border-block-start: 1px solid var(--edge);
+}
+.option-section h3 {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 650;
+  line-height: 1.4;
+}
+.option-grid {
+  display: grid;
+  gap: 18px;
+  align-items: start;
+  min-width: 0;
+}
+.option-grid > * { min-width: 0; }
+.option-grid > .v-switch { align-self: center; }
+.json-options > .v-card-actions {
+  gap: 12px;
+  padding-block-start: 16px;
+}
+@container (min-width: 34rem) {
+  .pair { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@container (min-width: 46rem) {
+  .triple { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+</style>

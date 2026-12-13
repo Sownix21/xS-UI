@@ -167,6 +167,16 @@
                 hide-details
               />
             </v-col>
+            <v-col cols="12">
+              <v-text-field
+                v-model="settings.trustedProxies"
+                :label="$t('setting.trustedProxies')"
+                :hint="$t('setting.trustedProxiesHint')"
+                persistent-hint
+                placeholder="127.0.0.0/8,::1/128"
+                dir="ltr"
+              />
+            </v-col>
             <v-col
               cols="12"
               sm="6"
@@ -472,6 +482,7 @@ const settings = ref({
 	webKeyFile: "",
   webPath: "/app/",
   webURI: "",
+  trustedProxies: "127.0.0.0/8,::1/128",
 	sessionMaxAge: "0",
   trafficAge: "30",
   statsBucketSeconds: "60",

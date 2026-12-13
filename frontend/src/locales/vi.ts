@@ -267,6 +267,8 @@ export default {
     sslKey: "Đường dẫn khóa SSL",
     sslCert: "Đường dẫn chứng chỉ SSL",
     webUri: "URI bảng điều khiển",
+    trustedProxies: "Proxy tin cậy",
+    trustedProxiesHint: "Nhập địa chỉ IP hoặc dải CIDR của các proxy ngược đáng tin cậy, phân cách bằng dấu phẩy. Để trống để bỏ qua các tiêu đề chuyển tiếp. Khởi động lại bảng điều khiển để áp dụng.",
     sessionAge: "Tuổi tối đa của phiên",
     trafficAge: "Tuổi lưu thông tối đa",
     statsBucketSeconds: "Khoảng lấy mẫu lưu lượng",

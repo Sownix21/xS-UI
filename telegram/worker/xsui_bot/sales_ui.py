@@ -637,16 +637,23 @@ class SalesUI:
         order = self.store.update_order(key, {"receipt"}, receipt=media, status="pending")
         admin = self.b.ADMIN_TELEGRAM_ID
         text = self.t(admin, "order", id=key, user=uid, summary=self.summary(admin, order["plan"]))
+        caption = self.b.preserve_dynamic_text(text)
+        keyboard = InlineKeyboardMarkup(self.order_rows(admin, key, order))
         try:
-            method = context.bot.send_photo if media["kind"] == "photo" else context.bot.send_document
-            await method(
-                chat_id=admin,
-                **{media["kind"]: media["file_id"]},
-                caption=self.b.preserve_dynamic_text(text),
-                reply_markup=InlineKeyboardMarkup(self.order_rows(admin, key, order)),
+            await self.b.forward_payment_receipt(
+                context.bot,
+                media_type=media["kind"],
+                media_file_id=media["file_id"],
+                caption=caption,
+                keyboard=keyboard,
             )
         except TelegramError:
-            self.b.logger.warning("Sale receipt delivery failed; saved order remains in admin order list")
+            # The file ID is durable. Give the admin a way to retrieve it even
+            # when Telegram rejected the original media message.
+            try:
+                await context.bot.send_message(chat_id=admin, text=caption, reply_markup=keyboard)
+            except TelegramError:
+                self.b.logger.warning("Sale receipt notification failed for order %s; saved in admin orders", key)
         await self.say(update, self.t(uid, "submitted"))
         return True
 

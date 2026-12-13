@@ -267,6 +267,8 @@ export default {
     sslKey: "SSL Key Path",
     sslCert: "SSL Certificate Path",
     webUri: "Panel URI",
+    trustedProxies: "Trusted Proxies",
+    trustedProxiesHint: "Enter trusted reverse proxy IPs or CIDR ranges, separated by commas. Leave blank to ignore forwarded headers. Restart the panel to apply.",
     sessionAge: "Session Maximum Age",
     trafficAge: "Traffic Maximum Age",
     statsBucketSeconds: "Traffic Sample Interval",

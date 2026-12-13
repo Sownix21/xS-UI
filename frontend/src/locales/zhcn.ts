@@ -267,6 +267,8 @@ export default {
     sslKey: "SSL 密钥 (Key) 路径",
     sslCert: "SSL 证书 (cert) 路径",
     webUri: "面板 URI",
+    trustedProxies: "受信代理",
+    trustedProxiesHint: "请输入受信任的反向代理 IP 地址或 CIDR 网段，用逗号分隔。留空将忽略转发标头。重启面板后生效。",
     sessionAge: "会话超时时限",
     trafficAge: "流量过期时限",
     statsBucketSeconds: "流量采样间隔",

@@ -1,50 +1,35 @@
 <template>
-  <v-row density="compact">
-    <v-col
-      cols="12"
-      class="v-card-subtitle"
-      style="margin-top: -5px;"
-    >
+  <div
+    class="dns-server"
+    role="group"
+    :aria-label="label"
+  >
+    <div class="server-label">
       {{ label }}
-    </v-col>
-    <v-col :cols="data.type == 'local' ? 12 : 4">
-      <v-select
-        v-model="data.type"
-        hide-details
-        :label="$t('type')"
-        :items="['udp','tcp','local','tls','quic','h3']"
-        density="compact"
-        :class="data.type != 'local' ? 'noGutters' : ''"
-        @update:model-value="updateType($event)"
-      />
-    </v-col>
-    <v-col
-      v-if="data.type != 'local'"
-      cols="5"
-    >
+    </div>
+    <v-select
+      v-model="data.type"
+      hide-details
+      :label="$t('type')"
+      :items="['udp','tcp','local','tls','quic','h3']"
+      @update:model-value="updateType($event)"
+    />
+    <template v-if="data.type !== 'local'">
       <v-text-field
         v-model="data.server"
         :label="$t('in.addr')"
-        density="compact"
-        class="noGutters"
         hide-details
       />
-    </v-col>
-    <v-col
-      v-if="data.type != 'local'"
-      cols="3"
-    >
       <v-text-field
         v-model.number="data.server_port"
         :label="$t('in.port')"
-        density="compact"
         type="number"
-        class="noGutters"
         min="1"
+        max="65535"
         hide-details
       />
-    </v-col>
-  </v-row>
+    </template>
+  </div>
 </template>
 
 <script setup lang="ts">
@@ -71,10 +56,23 @@ function updateType(t: string) {
 }
 </script>
 
-<style>
-.noGutters .v-field__input,
-.noGutters .v-field {
-  text-align: center !important;
-  padding-inline-end: 0 !important;
+<style scoped>
+.dns-server {
+  display: grid;
+  gap: 16px 18px;
+  min-width: 0;
+  align-items: center;
+}
+.dns-server > * { min-width: 0; }
+.server-label {
+  grid-column: 1 / -1;
+  font-size: .9rem;
+  font-weight: 600;
+}
+@container (min-width: 34rem) {
+  .dns-server { grid-template-columns: 1fr 2fr 1fr; }
+}
+@container (min-width: 46rem) {
+  .dns-server { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 </style>

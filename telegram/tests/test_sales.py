@@ -200,7 +200,39 @@ async def test_admin_checks_and_buyer_ownership(bot, store):
 
 
 @pytest.mark.asyncio
-async def test_receipt_delivery_failure_keeps_order_in_queue(bot, store):
+@pytest.mark.parametrize("kind", ["photo", "document"])
+async def test_payment_receipt_reaches_admin_with_order_actions(bot, store, kind, monkeypatch):
+    from telegram.error import TimedOut
+
+    plan_id = store.save_plan(plan())
+    store.configure(enabled=True)
+    key, _ = store.checkout(42, plan_id)
+    event, ctx = update(42), context()
+    media = SimpleNamespace(file_id="original", mime_type="image/png")
+    if kind == "photo":
+        event.message.photo = [SimpleNamespace(file_id="thumbnail"), media]
+    else:
+        event.message.document = media
+    # Exercise the real localization layer and intercept the final Telegram call.
+    ctx.bot = bot.LocalizedExtBot(token="123456:abcdefghijklmnopqrstuvwxyz_ABCD")
+    send = AsyncMock(side_effect=[TimedOut("temporary"), None])
+    notice = AsyncMock()
+    monkeypatch.setattr(bot.ExtBot, "send_" + kind, send)
+    monkeypatch.setattr(bot.ExtBot, "send_message", notice)
+    monkeypatch.setattr(bot.asyncio, "sleep", AsyncMock())
+    await bot.renew_receipt_handler(event, ctx)
+    assert send.await_count == 2
+    sent = send.await_args.kwargs
+    assert send.await_args.args == (bot.ADMIN_TELEGRAM_ID, "original")
+    assert key in sent["caption"] and "42" in sent["caption"]
+    actions = {b.callback_data for row in sent["reply_markup"].inline_keyboard for b in row}
+    assert {f"sales_a_approve_{key}", f"sales_a_reject_{key}"} <= actions
+    assert store.data["orders"][key]["status"] == "pending"
+    notice.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+async def test_receipt_delivery_failure_keeps_order_in_queue(bot, store, monkeypatch):
     from telegram.error import TimedOut
 
     key = store.save_plan(plan())
@@ -209,8 +241,14 @@ async def test_receipt_delivery_failure_keeps_order_in_queue(bot, store):
     event, ctx = update(42), context()
     event.message.photo = [SimpleNamespace(file_id="test-receipt")]
     ctx.bot.send_photo.side_effect = TimedOut("network")
+    monkeypatch.setattr(bot.asyncio, "sleep", AsyncMock())
     assert await bot.sales_ui.receipt(event, ctx)
-    assert SalesStore(store.path).data["orders"][key]["status"] == "pending"
+    assert ctx.bot.send_photo.await_count == 3
+    notice = ctx.bot.send_message.await_args.kwargs
+    assert notice["chat_id"] == bot.ADMIN_TELEGRAM_ID
+    assert notice["reply_markup"].inline_keyboard[0][0].callback_data == f"sales_a_receipt_{key}"
+    saved = SalesStore(store.path).data["orders"][key]
+    assert saved["status"] == "pending" and saved["receipt"]["file_id"] == "test-receipt"
     assert event.message.reply_text.await_count == 1
 
 
@@ -432,7 +470,7 @@ async def test_bad_request_is_not_retried_as_network_outage(bot):
 
     sender = SimpleNamespace(send_photo=AsyncMock(side_effect=BadRequest("invalid caption")))
     with pytest.raises(BadRequest):
-        await bot.forward_renewal_receipt(
+        await bot.forward_payment_receipt(
             sender, media_type="photo", media_file_id="test", caption="test", keyboard=None
         )
     assert sender.send_photo.await_count == 1

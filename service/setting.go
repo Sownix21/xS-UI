@@ -85,6 +85,7 @@ var defaultValueMap = map[string]string{
 	"webPath":            "/app/",
 	"webURI":             "",
 	"sessionMaxAge":      "0",
+	"trustedProxies":     DefaultTrustedProxies,
 	"trafficAge":         "30",
 	"statsBucketSeconds": "60",
 	"timeLocation":       "Asia/Tehran",
@@ -609,6 +610,12 @@ func (s *SettingService) Save(tx *gorm.DB, data json.RawMessage) error {
 		obj = normalizeSettingValue(obj)
 
 		switch key {
+		case "trustedProxies":
+			normalized, err := normalizeTrustedProxies(obj)
+			if err != nil {
+				return err
+			}
+			obj = normalized
 		case "webListen", "subListen":
 			if obj != "" {
 				// Use a spare port so the running listener can stay online during validation.

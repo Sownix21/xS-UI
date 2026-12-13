@@ -5285,7 +5285,7 @@ async def broadcast_cancel_command(update: Update, context: ContextTypes.DEFAULT
     return ConversationHandler.END
 
 
-async def forward_renewal_receipt(
+async def forward_payment_receipt(
     bot: ExtBot,
     *,
     media_type: str,
@@ -5316,11 +5316,7 @@ async def forward_renewal_receipt(
                 raise
             if attempt == 3:
                 raise
-            logger.warning(
-                "Telegram interrupted renewal receipt delivery (attempt %s/3: %s); retrying",
-                attempt,
-                exc,
-            )
+            logger.warning("Payment receipt delivery interrupted (attempt %s/3), retrying", attempt)
             await asyncio.sleep(0.5 * attempt)
 
 
@@ -5403,7 +5399,7 @@ async def renew_receipt_handler(update: Update, context: ContextTypes.DEFAULT_TY
             [InlineKeyboardButton(tr(ADMIN_TELEGRAM_ID, "reject"), callback_data=f"renew_rej_{request_id}")]
         ])
         pending_renew_requests[request_id] = request_record
-        await forward_renewal_receipt(
+        await forward_payment_receipt(
             context.bot,
             media_type=media_type,
             media_file_id=media_file_id,
