@@ -21,6 +21,8 @@ func seedEveryTable(t *testing.T) {
 	t.Helper()
 
 	rows := []any{
+		&model.PaymentSettings{ID: 1, Payload: []byte(`{}`)},
+		&model.Invoice{ID: "invoice", WalletDelta: 125, State: "delivered"},
 		// The settings table used to be filled in by the per-migration flags
 		// the old InitDB wrote; migrations record the version instead, and
 		// that is what a live database carries here.

@@ -14,7 +14,8 @@ html[data-panel-appearance="liquid"] {
 .v-application .v-navigation-drawer,.v-application .panel-bar,.page-content .workspace-surface,.server-banner,.v-dialog>.v-overlay__content>.v-card{border:1px solid var(--rim)!important;box-shadow:0 16px 42px -27px #172c5888,0 2px 5px -4px #172c5888!important;background:transparent!important;backdrop-filter:none!important}
 .v-application .v-navigation-drawer {top:16px!important;bottom:16px!important;height:calc(100dvh - 32px)!important;border-radius:29px!important;inset-inline-start:16px!important;width:198px!important}
 .v-navigation-drawer .drawer-brand{height:72px;gap:10px;padding-inline:16px;font-size:25px;color:var(--ink)}
-.drawer-brand img{width:35px;height:35px;border-radius:12px;filter:hue-rotate(85deg) saturate(.92)}
+.drawer-brand img{width:35px;height:35px;border-radius:12px}
+:is(.drawer-brand,.login-brand) img{content:url("../../assets/logo-liquid.svg")}
 .v-navigation-drawer .v-divider{opacity:.35}
 .v-navigation-drawer .v-list{padding:12px 8px!important}
 .v-navigation-drawer .v-list-item{min-height:37px!important;margin:1px 0!important;padding-inline:12px!important;letter-spacing:0;border-radius:16px!important;color:var(--sub)}
@@ -89,7 +90,7 @@ html[data-panel-appearance="liquid"] {
 :is(.v-tabs,.stats-mode,.stats-periods):has(>.tab-lens) :is(.v-btn--active,.v-tab--selected,[aria-selected="true"]){
  color:var(--accent)!important;
 }
-:is(.v-tabs,.stats-mode,.stats-periods):has(>.tab-lens) .v-btn--active>.v-btn__overlay{opacity:0}
+:is(.v-tabs,.stats-mode,.stats-periods):has(>.tab-lens) .v-btn>:is(.v-btn__overlay,.v-btn__underlay,.v-ripple__container){opacity:0!important}
 .v-dialog>.v-overlay__content>.v-card{border-radius:28px!important;position:relative}
 .v-dialog .lens-face{--wash:rgba(var(--paper),.94);--lg-blur:9}
 .v-overlay__scrim{background:rgb(22,35,60)!important;opacity:.37!important;backdrop-filter:blur(2px)}

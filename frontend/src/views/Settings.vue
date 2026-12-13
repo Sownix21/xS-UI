@@ -21,10 +21,13 @@
       <v-tab value="telegram">
         {{ $t('telegram.title') }}
       </v-tab>
+      <v-tab value="payments">
+        xS-Pay
+      </v-tab>
     </v-tabs>
     <v-card-text>
       <v-row
-        v-if="tab !== 'telegram'"
+        v-if="tab !== 'telegram' && tab !== 'payments'"
         align="center"
         justify="center"
         style="margin-bottom: 10px;"
@@ -413,6 +416,9 @@
         <v-window-item value="t4">
           <SubClashExtVue :settings="settings" />
         </v-window-item>
+        <v-window-item value="payments">
+          <PaymentSettings v-if="tab === 'payments'" />
+        </v-window-item>
         <v-window-item value="telegram">
           <section
             class="dashboard-presets"
@@ -460,6 +466,7 @@
 
 <script lang="ts" setup>
 import TelegramSettings from '@/components/TelegramSettings.vue'
+import PaymentSettings from '@/components/PaymentSettings.vue'
 import { i18n } from '@/locales'
 import { computed, onMounted, ref } from 'vue'
 import { restartURL } from '@/plugins/restartUrl'

@@ -1,0 +1,458 @@
+package service
+
+import (
+	"crypto/sha256"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"regexp"
+	"strings"
+	"time"
+
+	"github.com/Sownix21/xS-UI/database"
+	"github.com/Sownix21/xS-UI/database/model"
+	"gorm.io/gorm"
+)
+
+type PayCard struct{ Number, Holder string }
+type Offer struct {
+	Title             string
+	Amount, Days, GiB int64
+	TopUp, Renew      bool
+	InboundIDs        string
+}
+type PaymentConfig struct {
+	CardEnabled, WalletEnabled           bool
+	Cashback, Minimum, Minutes           int64
+	Base                                 string
+	Gateways                             map[string]Gateway
+	SMSKey, AIKey                        string
+	AIEnabled, SMSEnabled, MatchDiscount bool
+	Cards                                []PayCard
+	Offers                               []Offer
+}
+
+var paymentDigits = regexp.MustCompile("^[0-9]{16}$")
+var bankReference = regexp.MustCompile("^[0-9]{4,40}$")
+var errCheckout = errors.New("payment unavailable or changed, reload and retry")
+
+func (p PaymentConfig) validate() error {
+	if e := p.validateMethods(); e != nil {
+		return e
+	}
+	if len(p.Cards) > 32 || len(p.Offers) > 100 || p.Minutes < 5 || p.Minutes > 1440 || p.Minimum < 0 || p.Minimum > 1e11 || p.Cashback < 0 || p.Cashback > 100 || (p.Cashback > 0 && !p.WalletEnabled) {
+		return errors.New("check invoice duration, cashback and wallet settings")
+	}
+	if p.CardEnabled && len(p.Cards) == 0 {
+		return errors.New("add a destination card")
+	}
+	for _, c := range p.Cards {
+		if !paymentDigits.MatchString(c.Number) || strings.TrimSpace(c.Holder) == "" || len(c.Holder) > 160 {
+			return errors.New("enter 16 card digits and a holder")
+		}
+	}
+	for _, o := range p.Offers {
+		if (o.Renew || o.InboundIDs != "") && (o.TopUp || o.Days == 0 || o.GiB == 0 || o.Renew && o.InboundIDs != "") {
+			return errors.New("renewals and new plans require days and GiB")
+		}
+		if o.InboundIDs != "" {
+			if _, err := offerIDs(o.InboundIDs); err != nil {
+				return err
+			}
+		}
+		if strings.TrimSpace(o.Title) == "" || len(o.Title) > 120 || o.Amount < 1 || o.Amount > 1e11 || o.Days < 0 || o.Days > 3650 || o.GiB < 0 || o.GiB > 100000 || o.TopUp != (o.Days == 0 && o.GiB == 0) {
+			return errors.New("offers need a title, price and days or GiB, except wallet deposits")
+		}
+	}
+	return nil
+}
+
+func paymentConfig(db *gorm.DB) (PaymentConfig, string, error) {
+	p := PaymentConfig{Gateways: map[string]Gateway{}, Minutes: 30, Cards: []PayCard{}, Offers: []Offer{}}
+	var row model.PaymentSettings
+	err := db.First(&row, 1).Error
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return p, "initial", nil
+	}
+	if err != nil {
+		return p, "", err
+	}
+	if err = json.Unmarshal(row.Payload, &p); err != nil {
+		return p, "", err
+	}
+	return p, fmt.Sprintf("%x", sha256.Sum256(row.Payload)), p.validate()
+}
+
+func SavePaymentConfig(p PaymentConfig, revision string) error {
+	return database.GetDB().Transaction(func(tx *gorm.DB) error {
+		old, v, e := paymentConfig(tx)
+		if e != nil {
+			return e
+		}
+		if v != revision {
+			return errCheckout
+		}
+		p.restoreSecrets(old)
+		if err := p.validate(); err != nil {
+			return err
+		}
+		for _, o := range p.Offers {
+			if o.InboundIDs != "" {
+				if _, e := saleInbounds(tx, o.InboundIDs); e != nil {
+					return e
+				}
+			}
+		}
+		raw, e := json.Marshal(p)
+		if e != nil {
+			return e
+		}
+		// Stop advertising disabled methods even on already-open invoice URLs.
+		// Keep review claims and external settlement records for late confirmations.
+		var disabled []string
+		if old.CardEnabled && !p.CardEnabled {
+			disabled = append(disabled, "card")
+		}
+		for _, name := range webMethods {
+			if old.Gateways[name].Enabled && !p.Gateways[name].Enabled {
+				disabled = append(disabled, name)
+			}
+		}
+		if len(disabled) > 0 {
+			now := time.Now().Unix()
+			if e := tx.Model(&model.Invoice{}).Where("method IN ? AND state IN ('creating','open') AND expires>?", disabled, now).Update("expires", now).Error; e != nil {
+				return e
+			}
+		}
+		return tx.Save(&model.PaymentSettings{ID: 1, Payload: raw}).Error
+	})
+}
+
+type PaymentAdmin struct {
+	Config   PaymentConfig
+	Revision string
+	Invoices []model.Invoice
+}
+
+func PaymentOverview() (a PaymentAdmin, err error) {
+	db := database.GetDB()
+	a.Config, a.Revision, err = paymentConfig(db)
+	if err == nil {
+		a.Config.mask()
+		err = db.Omit("receipt").Order("CASE WHEN state = 'review' THEN 0 ELSE 1 END, created_at DESC").Limit(200).Find(&a.Invoices).Error
+	}
+	return
+}
+
+func buyer(db *gorm.DB, c *model.Client) *gorm.DB {
+	return db.Model(&model.Invoice{}).Where("client_id=? AND client_created=?", c.Id, c.CreatedAt)
+}
+func balance(db *gorm.DB, c *model.Client) (int64, error) {
+	var amount int64
+	err := buyer(db, c).Where("state='delivered'").Select("COALESCE(SUM(wallet_delta),0)").Scan(&amount).Error
+	return amount, err
+}
+
+type Choice struct {
+	Offer
+	Index   int
+	Methods []string
+	Reward  int64
+}
+
+func choices(p PaymentConfig, c *model.Client, credit int64) []Choice {
+	return eligibleOffers(p, c, credit, false)
+}
+func eligibleOffers(p PaymentConfig, c *model.Client, credit int64, stars bool) []Choice {
+	// A top-up must never bypass an administrative suspension.
+	if !c.Enable && !c.Depleted {
+		return nil
+	}
+	var out []Choice
+	for i, o := range p.Offers {
+		if o.Renew && c.DelayStart || !c.Enable && !o.Renew {
+			continue
+		}
+		if o.InboundIDs == "" && !o.Renew && (o.TopUp && !p.WalletEnabled || o.GiB > 0 && c.Volume <= 0 || o.Days > 0 && (c.Expiry <= 0 || c.DelayStart)) {
+			continue
+		}
+		choice := Choice{Offer: o, Index: i}
+		if !stars && p.CardEnabled && len(p.Cards) > 0 {
+			choice.Methods = append(choice.Methods, "card")
+		}
+		for _, name := range webMethods {
+			if p.Gateways[name].Enabled {
+				choice.Methods = append(choice.Methods, name)
+			}
+		}
+		if !o.TopUp && o.Amount >= p.Minimum {
+			choice.Reward = o.Amount * p.Cashback / 100
+		}
+		if p.WalletEnabled && !o.TopUp && credit >= o.Amount {
+			choice.Methods = append(choice.Methods, "wallet")
+		}
+		if stars || len(choice.Methods) > 0 {
+			out = append(out, choice)
+		}
+	}
+	return out
+}
+
+type Shop struct {
+	WalletQuote string
+	Revision    string
+	Balance     int64
+	Wallet      bool
+	Offers      []Choice
+	History     []model.Invoice
+	Issued      map[string]string
+	AI          bool
+	Exact       bool
+}
+
+// A wallet quote becomes stale on every posted entry, even if a later
+// deposit happens to restore the previous balance.
+func walletQuote(db *gorm.DB, c *model.Client, revision string, credit int64) (string, error) {
+	var n int64
+	if err := buyer(db, c).Where("state='delivered'").Count(&n).Error; err != nil {
+		return "", err
+	}
+	return fmt.Sprintf("%x", sha256.Sum256([]byte(fmt.Sprintf("%d/%d/%d/%d/%s", c.Id, c.CreatedAt, n, credit, revision)))), nil
+}
+
+func SubscriberShop(db *gorm.DB, c *model.Client) (*Shop, error) {
+	p, v, e := paymentConfig(db)
+	if e != nil || !p.CardEnabled && !p.WalletEnabled && !p.hasExternal() {
+		return nil, e
+	}
+	credit, e := balance(db, c)
+	if e != nil {
+		return nil, e
+	}
+	s := &Shop{Issued: map[string]string{}, AI: p.AIEnabled, Exact: p.SMSEnabled && p.MatchDiscount, Revision: v, Wallet: p.WalletEnabled, Offers: choices(p, c, credit)}
+	if p.WalletEnabled {
+		s.Balance = credit
+		s.WalletQuote, e = walletQuote(db, c, v, credit)
+		if e != nil {
+			return nil, e
+		}
+	}
+	now := time.Now().Unix()
+	e = buyer(db, c).Select("id,title,amount,method,state,expires,created_at,wallet_delta,card,holder,reward,issued_id,issued_at,payment_url,address,units,tx_hash,renew,inbound_ids").Order("CASE WHEN state IN ('open','review','creating','paid') THEN 0 ELSE 1 END, created_at DESC, rowid DESC").Limit(30).Find(&s.History).Error
+	if e != nil {
+		return nil, e
+	}
+	for i := range s.History {
+		inv := &s.History[i]
+		if inv.IssuedID != 0 {
+			var nc model.Client
+			if db.Select("portal_key").Where("id=? AND created_at=?", inv.IssuedID, inv.IssuedAt).Take(&nc).Error == nil {
+				s.Issued[inv.ID] = nc.PortalKey
+			}
+		}
+		if (inv.State == "open" || inv.State == "creating") && (inv.Expires <= now || inv.Method == "card" && !p.CardEnabled) {
+			inv.State = "expired"
+		}
+		if inv.State != "open" {
+			inv.PaymentURL = ""
+			inv.Address = ""
+			inv.Card = ""
+			inv.Holder = ""
+		}
+	}
+	if len(s.History) == 0 && len(s.Offers) == 0 && credit == 0 {
+		return nil, nil
+	}
+	return s, nil
+}
+
+type CheckoutRequest struct {
+	Analyze                     bool
+	Revision, Method, ID, Claim string
+	Index                       int
+	Receipt                     string
+}
+
+func Checkout(key string, r CheckoutRequest) error {
+	var created model.Invoice
+	var config PaymentConfig
+	err := database.GetDB().Transaction(func(tx *gorm.DB) error {
+		var c model.Client
+		if key == "" || tx.Where("portal_key=? OR legacy_portal_key=?", key, key).Take(&c).Error != nil {
+			return errCheckout
+		}
+		p, v, e := paymentConfig(tx)
+		if e != nil {
+			return e
+		}
+		now := time.Now().Unix()
+		if r.ID != "" {
+			if r.Method == "tx" {
+				return submitHash(tx, &c, r, now)
+			}
+			if !p.CardEnabled || !bankReference.MatchString(r.Claim) {
+				return errCheckout
+			}
+			receipt, e := decodeReceipt(r.Receipt)
+			if e != nil {
+				return e
+			}
+			res := buyer(tx, &c).Where("id=? AND method='card' AND state='open' AND expires>?", r.ID, now).Updates(map[string]any{"claim": r.Claim, "state": "review", "receipt": receipt, "has_receipt": len(receipt) > 0})
+			if res.Error != nil || res.RowsAffected != 1 {
+				return errCheckout
+			}
+			return nil
+		}
+		if v != r.Revision {
+			return errCheckout
+		}
+		b, e := balance(tx, &c)
+		if e != nil {
+			return e
+		}
+		for _, o := range choices(p, &c, b) {
+			if o.Index != r.Index {
+				continue
+			}
+			for _, m := range o.Methods {
+				if r.Method != m {
+					continue
+				}
+				inv := model.Invoice{ID: model.NewAccessToken(), ClientID: c.Id, ClientCreated: c.CreatedAt, Name: c.Name, CreatedAt: now, Expires: now + p.Minutes*60, Method: m, Title: o.Title, Amount: o.Amount, Days: o.Days, GiB: o.GiB, TopUp: o.TopUp, Renew: o.Renew, InboundIDs: o.InboundIDs, State: "open"}
+				if o.InboundIDs != "" {
+					if _, e = saleInbounds(tx, o.InboundIDs); e != nil {
+						return e
+					}
+				}
+				if m == "wallet" {
+					quote, err := walletQuote(tx, &c, v, b)
+					if err != nil || r.Claim != quote {
+						return errCheckout
+					}
+					if e := deliver(tx, &c, &inv, now); e != nil {
+						return e
+					}
+				} else {
+					var count int64
+					if e = buyer(tx, &c).Where("method <> 'stars'").Where("(state IN ('open','creating') AND expires>?) OR state IN ('review','paid')", now).Count(&count).Error; e != nil {
+						return e
+					}
+					if count > 0 {
+						return errors.New("finish the current invoice first")
+					}
+					inv.Reward = o.Reward
+					if m != "card" {
+						if e = prepareExternal(&inv, p); e != nil {
+							return e
+						}
+						if inv.Address != "" {
+							if e = uniqueAmount(tx, &inv, false); e != nil {
+								return e
+							}
+						}
+						created = inv
+						config = p
+						return tx.Create(&inv).Error
+					}
+					if e = tx.Model(&model.Invoice{}).Where("method='card'").Count(&count).Error; e != nil {
+						return e
+					}
+					card := p.Cards[count%int64(len(p.Cards))]
+					inv.Card, inv.Holder, inv.Reward = card.Number, card.Holder, o.Reward
+					if p.SMSEnabled && p.MatchDiscount && !inv.TopUp {
+						if e = uniqueAmount(tx, &inv, true); e != nil {
+							return e
+						}
+						if inv.Amount < p.Minimum {
+							inv.Reward = 0
+						} else {
+							inv.Reward = inv.Amount * p.Cashback / 100
+						}
+					}
+				}
+				return tx.Create(&inv).Error
+			}
+		}
+		return errCheckout
+	})
+	if err == nil && created.State == "creating" {
+		return openGateway(created, config)
+	}
+	if err == nil && r.Method == "wallet" {
+		syncPayments()
+	}
+	if err == nil && r.Analyze && r.Receipt != "" && r.ID != "" && r.Method == "" {
+		inspectReceipt(r.ID)
+	}
+	return err
+}
+
+// Caller holds an immediate SQLite transaction. Only an explicit renewal
+// resets traffic or reactivates a depleted subscription.
+func deliver(tx *gorm.DB, c *model.Client, inv *model.Invoice, now int64) error {
+	inv.State = "delivered"
+	inv.Closed = now
+	inv.WalletDelta = inv.Reward
+	if inv.TopUp {
+		inv.WalletDelta = inv.Amount
+		return nil
+	}
+	if inv.Method == "wallet" {
+		inv.WalletDelta = -inv.Amount
+	}
+	if inv.InboundIDs != "" {
+		return issueSubscription(tx, inv, now)
+	}
+	if inv.Renew {
+		return renewSubscription(tx, c, inv, now)
+	}
+	changes := map[string]any{}
+	if inv.Days > 0 {
+		if c.Expiry <= 0 || c.DelayStart || c.Expiry > 253402300799-inv.Days*86400 {
+			return errCheckout
+		}
+		changes["expiry"] = max(now, c.Expiry) + inv.Days*86400
+	}
+	if inv.GiB > 0 {
+		if c.Volume <= 0 || c.Volume > (1<<63-1)-(inv.GiB<<30) {
+			return errCheckout
+		}
+		changes["volume"] = c.Volume + (inv.GiB << 30)
+	}
+	return tx.Model(c).Updates(changes).Error
+}
+
+func ReviewInvoice(id, ref, actor string, accept bool) error {
+	err := database.GetDB().Transaction(func(tx *gorm.DB) error {
+		var inv model.Invoice
+		if actor == "" || tx.Where("id=? AND state='review' AND method='card'", id).Take(&inv).Error != nil {
+			return errCheckout
+		}
+		inv.Reviewer = actor
+		now := time.Now().Unix()
+		if !accept {
+			inv.State = "rejected"
+			inv.Closed = now
+			return tx.Save(&inv).Error
+		}
+		if !bankReference.MatchString(ref) {
+			return errors.New("enter the verified bank reference")
+		}
+		var c model.Client
+		if tx.Where("id=? AND created_at=?", inv.ClientID, inv.ClientCreated).Take(&c).Error != nil {
+			return errCheckout
+		}
+		inv.BankRef = &ref
+		if e := deliver(tx, &c, &inv, now); e != nil {
+			return e
+		}
+		if tx.Save(&inv).Error != nil {
+			return errors.New("cannot record payment, check for duplicate bank reference")
+		}
+		return nil
+	})
+	if err == nil {
+		syncPayments()
+	}
+	return err
+}

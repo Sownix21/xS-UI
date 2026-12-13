@@ -234,6 +234,18 @@
       }
     }
 
+    #shop {margin-block:1.4rem; overflow-wrap:anywhere; grid-column:1/-1}
+    #shop>div {display:flex;flex-wrap:wrap;align-items:center;gap:.8rem;margin-block:.6rem;padding:1rem;background:var(--pane);border:1px solid var(--edge);border-radius:1.1rem}
+    #shop>div>b {flex:1 1 190px}
+    #shop, #shop>div>* { min-inline-size:0; max-inline-size:100%; overflow-wrap:anywhere }
+    #shop label {flex:1 1 100%;display:block}
+    #shop label[hidden]{display:none}
+    #shop input[type=file]{display:block;width:100%;margin-block-start:.45rem}
+    #shop code{white-space:normal;word-break:break-all}
+    #shop strong {width:100%}
+    #shop a {color:inherit;text-underline-offset:.25em}
+    #shop input:not([type=checkbox]) {border:1px solid var(--edge);background:var(--pane);color:inherit;border-radius:1rem;padding:.8rem;max-width:100%;font:inherit}
+    #shop button {height:auto;min-height:44px;white-space:normal}
   </style>
   {{template "skin" .}}
 </head>
@@ -244,6 +256,7 @@
       <nav aria-label="Language"><button lang="en">EN</button><button lang="fa">فارسی</button><button lang="ru">RU</button><button lang="zh">中文</button></nav>
     </header>
     {{template "layout" .}}
+    <section id="shop" hidden></section>
     <p role="status" id="feedback"></p>
     <dialog>
       <h2 id="dialogTitle"></h2><img hidden alt="QR"><input readonly hidden><button autofocus aria-label="Close">×</button>
@@ -411,6 +424,7 @@
         b.setAttribute('aria-pressed', String(b.lang === language));
         b.onclick = () => {
           language = b.lang;
+          renderShop();
           render()
         }
       });
@@ -452,7 +466,129 @@
         return [name, u]
       }), apps.length)
     }
+    function renderShop() {
+      const shop=data.shop, root=byId('shop');
+      if (!shop) return;
+      const words={
+        en:['Wallet','Card transfer','toman','Invoice history','Bank tracking number','Submit for review','Reload and check the invoice before trying again.','Pay','Transfer exactly','Expires','Cashback','days','open','review','delivered','expired','rejected'],
+        fa:['کیف پول','کارت به کارت','تومان','سوابق پرداخت','شماره پیگیری بانکی','ارسال برای بررسی','صفحه را تازه کنید و وضعیت فاکتور را بررسی کنید.','پرداخت','مبلغ دقیق واریز','انقضا','بازگشت وجه','روز','باز','در حال بررسی','انجام شد','منقضی','رد شد'],
+        ru:['Кошелёк','Перевод на карту','томан','История счетов','Номер перевода','На проверку','Обновите страницу и проверьте счёт.','Оплатить','Точная сумма','Срок','Кешбэк','дн.','открыт','проверка','исполнен','истёк','отклонён'],
+        zh:['钱包','银行卡转账','托曼','账单记录','银行流水号','提交审核','请刷新并检查账单。','支付','转账金额','到期','返现','天','待付款','审核中','已完成','已过期','已拒绝']
+      };
+      const t=words[language] || words.en;
+      const money=n=>n.toLocaleString(language)+' '+t[2];
+      const history=shop.History||[];
+      root.hidden=false;
+      root.replaceChildren(el('h2','xS-Pay'));
+      if(shop.Wallet)root.append(el('b',t[0]+' · '+money(shop.Balance)));
+      const notice=el('p','');
+      notice.setAttribute('role','alert');
+      const action=(title,fn)=>{
+        const btn=el('button',title);
+        btn.onclick=async()=>{
+          if(root.inert)return;
+          try{
+            const request=await fn();
+            if(!request || root.inert)return;
+            root.inert=true;
+            const response=await fetch(location.pathname+'/checkout',{
+              method:'POST',headers:{'Content-Type':'application/json'},
+              body:JSON.stringify(request),redirect:'error'
+            });
+            if(response.status!==204)throw Error();
+            location.reload();
+          }catch{
+            notice.textContent=t[6];
+            root.inert=false;
+          }
+        };
+        return btn
+      };
+      const providerNames={card:t[1],wallet:t[0],zarinpal:'Zarinpal',zibal:'Zibal',nextpay:'NextPay',aqaye:'Aqaye Pardakht',vandar:'Vandar',paystar:'PayStar',bitpay:'BitPay.ir',trx:'TRX',ton:'TON',nowpayments:'NOWPayments',plisio:'Plisio',stars:'Telegram Stars'};
+      const fa=language==='fa';
+      const invoice=i=>{
+        const link=el('a',fa?'مشاهده فاکتور':'View invoice');
+        link.href='../pay/invoice/'+encodeURIComponent(i.ID);
+        link.rel='noreferrer';link.target='_blank';
+        return link;
+      };
+      const pending=history.find(i=>i.Method!=='stars' && ['open','review','creating','paid'].includes(i.State));
+      if(pending?.State==='open' && pending.Method==='card'){
+        const i=pending, box=el('div','');
+        const ref=el('input','');
+        ref.placeholder=t[4];ref.setAttribute('aria-label',t[4]);
+        ref.inputMode='numeric';ref.maxLength=40;ref.required=true;ref.pattern='[0-9]{4,40}';
+        const card=el('b',i.Card.replace(/(....)(?=.)/g,'$1 '));card.dir='ltr';
+        const receipt=el('input','');receipt.type='file';receipt.accept='image/jpeg,image/png';
+        const upload=el('label',fa?'رسید اختیاری · JPG یا PNG حداکثر ۹۰۰ کیلوبایت':'Optional receipt · JPG or PNG up to 900 KB');upload.append(receipt);
+        const consent=el('input','');consent.type='checkbox';
+        const ai=el('label',fa?'اجازه ارسال تصویر رسید به OpenAI برای بررسی':'Allow sending this receipt image to OpenAI for review');ai.prepend(consent);ai.hidden=!shop.AI;
+        box.append(el('strong',i.Title+' · '+t[8]+' '+money(i.Amount)),card,el('span',i.Holder),
+          el('small',t[9]+' · '+new Date(i.Expires*1000).toLocaleString(language)),ref,upload,ai,
+          action(t[5],async()=>{
+            ref.value=ref.value.trim().replace(/[۰-۹٠-٩]/g,d=>String(d.charCodeAt(0)&15));
+            if(!ref.reportValidity())return;
+            const file=receipt.files[0];
+            if(file && file.size>900000){notice.textContent=upload.firstChild.textContent;return}
+            const encoded=file?await new Promise((resolve,reject)=>{
+              const reader=new FileReader();reader.onload=()=>resolve(reader.result.split(',')[1]);reader.onerror=reject;reader.readAsDataURL(file)
+            }):'';
+            return {ID:i.ID,Claim:ref.value,Receipt:encoded,Analyze:consent.checked}
+          }));
+        root.append(box)
+      }
+      if(pending?.State==='open' && pending.Method!=='card'){
+        const i=pending,box=el('div','');
+        box.append(el('strong',i.Title+' · '+providerNames[i.Method]+' · '+money(i.Amount)));
+        if(i.Address){
+          const digits=i.Method==='trx'?6:9;
+          const amount=String(i.Units).padStart(digits+1,'0');
+          const tx=el('input','');tx.placeholder='Transaction hash';tx.setAttribute('aria-label',tx.placeholder);
+          const address=el('code',i.Address);address.dir='ltr';
+          box.append(el('b',t[8]+' '+amount.slice(0,-digits)+'.'+amount.slice(-digits)+' '+providerNames[i.Method]),address,
+            el('small',t[9]+' · '+new Date(i.Expires*1000).toLocaleString(language)),tx,
+            action(t[5],()=>({ID:i.ID,Method:'tx',Claim:tx.value.trim()})));
+          box.append(el('small',fa?'تأیید خودکار است. در صورت تأخیر هش تراکنش را وارد کنید.':'Transfers are checked automatically. If delayed, submit your transaction hash.'))
+        }else box.append(invoice(i));
+        root.append(box)
+      }
+      if(pending)root.append(action(fa?'به‌روزرسانی':'Refresh',()=>location.reload()));
+      root.append(notice);
+      for(const o of shop.Offers||[]){
+        const box=el('div','');
+        const details=[o.Title,money(o.Amount)];
+        if(o.Renew)details.push(fa?'تمدید و بازنشانی حجم':'Renew and reset quota');
+        if(o.InboundIDs)details.push(fa?'اشتراک جدید':'New subscription');
+        if(o.TopUp)details.push(fa?'شارژ کیف پول':'Wallet deposit');
+        if(o.Days)details.push('+'+o.Days+' '+t[11]);
+        if(o.GiB)details.push('+'+o.GiB+' GiB');
+        box.append(el('b',details.join(' · ')));
+        for(const m of o.Methods){
+          if(m!=='wallet' && pending)continue;
+          let label=providerNames[m];
+          if(m==='card' && shop.Exact && !o.TopUp)label+=' · '+(fa?'تا ۲۰ تومان تخفیف':'Up to 20 toman off');
+          if(m!=='wallet' && o.Reward) label+=' · '+t[10]+' '+money(o.Reward);
+          box.append(action(label,()=>{
+            if(m==='wallet' && !confirm(t[7]+' '+money(o.Amount)+' · '+o.Title+'?'))return;
+            return {Revision:shop.Revision,Method:m,Index:o.Index,Claim:shop.WalletQuote}
+          }));
+        }
+        if(box.childElementCount>1)root.append(box)
+      }
+      if(history.length)root.append(el('h3',t[3]));
+      for(const i of history){
+        const status=words.en.slice(12).includes(i.State)?t[words.en.indexOf(i.State)]:i.State;
+        const row=el('div','');
+        row.append(el('b',i.Title+' · '+money(i.Amount)),el('span',status),el('small',new Date(i.CreatedAt*1000).toLocaleString(language)));
+        row.append(invoice(i));
+        if(shop.Issued?.[i.ID]){
+          const issued=el('a',fa?'اشتراک جدید':'New subscription');issued.href='./'+encodeURIComponent(shop.Issued[i.ID]);row.append(issued)
+        }
+        root.append(row);
+      }
+    }
     render();
+    renderShop();
 
   </script>
 </body>

@@ -4,7 +4,13 @@ These are Chromium captures of the production frontend. The sample server hostna
 
 To reproduce the images, build the frontend with `npm ci` and `npm run build` in this directory. With Python Playwright and its Chromium browser installed, run `python capture_screenshots.py`.
 
-## Desktop overview
+## Liquid Glass
+
+![Liquid Glass dashboard](media/liquid-overview.png)
+
+<img src="media/liquid-login.png" width="320" alt="Liquid Glass sign-in on mobile"> <img src="media/liquid-clients.png" width="320" alt="Liquid Glass client management on mobile">
+
+## Classic desktop overview
 
 ![Desktop overview](media/overview.png)
 

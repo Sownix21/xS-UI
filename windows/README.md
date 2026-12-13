@@ -2,6 +2,8 @@
 
 This directory contains all Windows-specific files for xS-UI.
 
+[View the Classic and Liquid Glass interfaces](../frontend/screenshots.md).
+
 ## Available Files:
 
 - **xS-UI-windows.xml**: Windows Service configuration

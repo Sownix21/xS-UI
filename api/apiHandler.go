@@ -37,6 +37,21 @@ func (a *APIHandler) postHandler(c *gin.Context) {
 	action := c.Param("postAction")
 
 	switch action {
+	case "payments":
+		var req struct {
+			Revision, ID, Reference string
+			Approve                 bool
+			Config                  *service.PaymentConfig
+		}
+		if err := c.ShouldBindJSON(&req); err != nil {
+			jsonMsg(c, "payments", err)
+			return
+		}
+		if req.Config != nil {
+			jsonMsg(c, "payments", service.SavePaymentConfig(*req.Config, req.Revision))
+			return
+		}
+		jsonMsg(c, "payments", service.ReviewInvoice(req.ID, req.Reference, loginUser, req.Approve))
 	case "login":
 		a.ApiService.Login(c)
 	case "changePass":
@@ -82,6 +97,20 @@ func (a *APIHandler) getHandler(c *gin.Context) {
 	action := c.Param("getAction")
 
 	switch action {
+	case "payments":
+		c.Header("Cache-Control", "no-store")
+		if id := c.Query("receipt"); id != "" {
+			raw, e := service.PaymentReceipt(id)
+			if e != nil {
+				c.Status(404)
+				return
+			}
+			c.Header("X-Content-Type-Options", "nosniff")
+			c.Data(200, "image/jpeg", raw)
+			return
+		}
+		a, err := service.PaymentOverview()
+		jsonObj(c, a, err)
 	case "logout":
 		a.ApiService.Logout(c)
 	case "load":

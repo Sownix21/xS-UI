@@ -1,6 +1,8 @@
 package api
 
 import (
+	"crypto/subtle"
+	"github.com/Sownix21/xS-UI/service"
 	"io"
 	"net/http"
 
@@ -18,6 +20,19 @@ func TelegramAPI(token, host string) http.Handler {
 	})
 	handler := &APIv2Handler{tokens: []TokenInMemory{{Token: token, Username: "telegram"}}}
 	handler.initRouter(router.Group("/apiv2"))
+	router.POST("/payments", func(c *gin.Context) {
+		if token == "" || subtle.ConstantTimeCompare([]byte(c.GetHeader("Token")), []byte(token)) != 1 {
+			c.AbortWithStatus(401)
+			return
+		}
+		var req service.BotPayment
+		if c.ShouldBindJSON(&req) != nil {
+			c.AbortWithStatus(400)
+			return
+		}
+		result, err := service.BotPayments(req)
+		jsonObj(c, result, err)
+	})
 	return router
 }
 

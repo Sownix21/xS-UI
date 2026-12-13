@@ -4,7 +4,9 @@ xS-UI is a sing-box administration panel forked from [alireza0’s original pane
 
 ![xS-UI overview with sample telemetry](frontend/media/overview.png)
 
-[Client editor and mobile screenshots](frontend/screenshots.md)
+![Liquid Glass overview with sample telemetry](frontend/media/liquid-overview.png)
+
+[Classic and Liquid Glass screenshots](frontend/screenshots.md)
 
 ## Original panel features
 
@@ -39,7 +41,8 @@ xS-UI is a sing-box administration panel forked from [alireza0’s original pane
 | Responsive glass interface with traffic history and live speed charts | :heavy_check_mark: |
 | Per-client IP and connection limits with an indicator for recent IP rejections | :heavy_check_mark: |
 | Integrated Telegram subscription, sales and administration bot | :heavy_check_mark: |
-| Seven subscriber dashboard themes with usage, expiry, import links and QR codes | :heavy_check_mark: |
+| Eight subscriber dashboard themes with usage, expiry, import links and QR codes | :heavy_check_mark: |
+| [xS-Pay](frontend/payments.md) with configurable checkout, wallets, receipt review and Telegram Stars | :heavy_check_mark: |
 | Rotatable subscription links with individual migration for existing clients | :heavy_check_mark: |
 | Monthly traffic resets on a configurable billing day | :heavy_check_mark: |
 | Automatic rollback of unconfirmed panel listener changes | :heavy_check_mark: |

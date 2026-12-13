@@ -714,11 +714,8 @@ const percentColor = (c: Client) => { return (c.up+c.down) >= c.volume ? 'error'
 
 </script>
 <style>
-.v-data-table__tr--mobile td {
+.clients-table .v-data-table__tr--mobile td {
   height: fit-content;
   min-height: 36px !important;
-}
-.v-data-table__tr--mobile td div {
-  width:max-content;
 }
 </style>

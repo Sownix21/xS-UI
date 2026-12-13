@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/Sownix21/xS-UI/logger"
+	"github.com/Sownix21/xS-UI/middleware"
 	"github.com/Sownix21/xS-UI/service"
 
 	"github.com/gin-gonic/gin"
@@ -28,7 +29,22 @@ func (s *SubHandler) initRouter(g *gin.RouterGroup) {
 		g.GET("/_xs-material/"+file, func(c *gin.Context) { c.FileFromFS("material/"+file, http.FS(liquidAssets)) })
 	}
 	g.GET("/p/:key", s.portal)
+	g.POST("/p/:key/checkout", middleware.SameOrigin(), func(c *gin.Context) {
+		c.Header("Cache-Control", "no-store")
+		c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, 1300000)
+		var req service.CheckoutRequest
+		if c.ContentType() != "application/json" || c.ShouldBindJSON(&req) != nil {
+			c.Status(400)
+			return
+		}
+		if service.Checkout(c.Param("key"), req) != nil {
+			c.Status(409)
+			return
+		}
+		c.Status(204)
+	})
 	g.GET("/t/:token", s.subs)
+	registerPayments(g)
 	g.HEAD("/t/:token", s.subHeaders)
 	g.GET("/:subid", s.subs)
 	g.HEAD("/:subid", s.subHeaders)

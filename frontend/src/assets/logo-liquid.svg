@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+ <defs>
+  <linearGradient id="glass" x1="0" x2=".8" y1="0" y2="1">
+   <stop stop-color="#f8ffff" stop-opacity=".64"/><stop offset=".45" stop-color="#6b99ff" stop-opacity=".36"/><stop offset="1" stop-color="#9571ff" stop-opacity=".52"/>
+  </linearGradient>
+  <linearGradient id="edge" x1="0" x2=".4" y1="0" y2="1">
+   <stop stop-color="#fff"/><stop offset=".5" stop-color="#bed2ff" stop-opacity=".3"/><stop offset="1" stop-color="#e0eaff" stop-opacity=".9"/>
+  </linearGradient>
+  <linearGradient id="fold" x2=".8" y2="1"><stop stop-color="#9af9ff"/><stop offset=".62" stop-color="#9dbaff"/><stop offset="1" stop-color="#b9adff"/></linearGradient>
+ </defs>
+ <rect x="1" y="1" width="62" height="62" rx="18" fill="url(#glass)" stroke="url(#edge)" stroke-width="1.7"/>
+ <path d="M5 22Q5 5 22 5H42Q55 5 58 16Q27 11 5 32Z" fill="#fff" opacity=".14"/>
+ <path fill="#233560" opacity=".45" d="M11 17H27L52 49H36ZM35 17H52L37 36L29 25ZM22 32L30 42L25 49H10Z"/>
+ <path fill="url(#fold)" d="M35 16H51L36 35L29 25ZM22 31L30 41L25 47H10Z"/>
+ <path fill="#f3f8ff" d="M11 16H27L51 47H35Z"/>
+</svg>

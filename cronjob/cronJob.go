@@ -40,6 +40,7 @@ func (c *CronJob) Start(loc *time.Location, trafficAge int, statsBucketSeconds i
 
 	// Start stats job
 	addJob("@every 10s", NewStatsJob(trafficAge > 0, statsBucketSeconds), "stats job")
+	addJob("@every 1m", cron.FuncJob(service.ReconcilePayments), "payments")
 	// Start expiry job
 	addJob("@every 1m", NewDepleteJob(), "deplete job")
 	// Periodic global traffic reset. Polled rather than scheduled on the spec

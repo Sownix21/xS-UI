@@ -2085,12 +2085,17 @@ async def settings_monthly_price_input(update: Update, context: ContextTypes.DEF
     )
     return ConversationHandler.END
 
+xs_pay_enabled = False
+
+
 def get_main_menu_keyboard(is_admin=False, user_id: int | None = None):
     uid = user_id if user_id is not None else ADMIN_TELEGRAM_ID
-    if uid != ADMIN_TELEGRAM_ID and not sales_store.data["enabled"] and not telegram_clients.get(uid):
+    if uid != ADMIN_TELEGRAM_ID and not xs_pay_enabled and not sales_store.data["enabled"] and not telegram_clients.get(uid):
         return InlineKeyboardMarkup([[InlineKeyboardButton(tr(uid, "language"), callback_data='language_settings')]])
     subscription_key = "my_subscriptions" if has_multiple_subscriptions(telegram_clients, uid) else "my_subscription"
     keyboard = [[InlineKeyboardButton(tr(uid, subscription_key), callback_data='my_usage')]]
+    if xs_pay_enabled:
+        keyboard.append([InlineKeyboardButton("⭐ xS-Pay", callback_data="xsp:page:0")])
     if sales_store.data["enabled"] or sales_store.open_order(uid):
         keyboard.append([sales_ui.button(uid, "shop", "sales_shop")])
     if is_admin:
@@ -6453,6 +6458,9 @@ async def main():
     )
 
     app.add_handler(TypeHandler(Update, membership_ui.guard), group=-1)
+    from .payments import Payments
+    payments = Payments(sys.modules[__name__])
+    payments.install(app)
     app.add_handler(workflow_conv)
     app.add_handler(CommandHandler("start", start))
     app.add_handler(CommandHandler("usage", usage))
@@ -6500,6 +6508,7 @@ async def main():
                 )
                 polling_started = True
                 background_tasks = [
+                    asyncio.create_task(payments.notifications(app), name="payment_notifications"),
                     asyncio.create_task(daily_subscription_reminder(app), name="daily_subscription_reminder"),
                     asyncio.create_task(monitor_expired_subscriptions(app), name="monitor_expired_subscriptions"),
                     asyncio.create_task(daily_backup(app), name="daily_backup"),

@@ -1,5 +1,9 @@
 # xS-UI frontend
 
+![Liquid Glass overview](media/liquid-overview.png)
+
+[Classic and Liquid Glass on desktop and mobile](screenshots.md)
+
 This directory contains the Vue and Vuetify application served by the Go panel. Run these commands in this directory with Node 26.
 
 ```sh

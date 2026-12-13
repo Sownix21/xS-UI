@@ -215,6 +215,7 @@
 </template>
 
 <script lang="ts">
+import { editSelection, orderSelectors, selection } from '@/plugins/subscriptionOrder'
 import { PropType } from 'vue'
 import Editor from './Editor.vue'
 import SimpleDNS from './SimpleDNS.vue'
@@ -564,62 +565,29 @@ export default {
       }
     },
     ruleToProxy: {
-      get() :string[] {
-        const ruleIndex = this.rules?.findIndex((r) => r.outbound == "proxy" && Object.hasOwn(r,'rule_set'))
-        return ruleIndex >= 0 ? <string[]>this.rules[ruleIndex].rule_set : []
-      },
-      set(v:string[]) {
-        const ruleIndex = this.rules?.findIndex((r) => r.outbound == "proxy" && Object.hasOwn(r,'rule_set'))
-        if (v.length>0) {
-          if (ruleIndex >= 0){
-            this.rules[ruleIndex].rule_set = v
-          } else {
-            if (this.rules == undefined) this.subJsonExt.rules = []
-            this.rules.push({ rule_set: v, action: "route", outbound: "proxy" })
-          }
-        } else {
-          if (ruleIndex != -1) this.rules.splice(ruleIndex,1)
-        }
+      get(): string[] { return selection(this.rules, 'proxy') },
+      set(tags: string[]) {
+        const updated = editSelection(this.rules, 'proxy', tags)
+        if (updated.length) this.subJsonExt.rules = updated
+        else delete this.subJsonExt.rules
         this.updateRuleSets()
       }
     },
     ruleToDirect: {
-      get() :string[] {
-        const ruleIndex = this.rules?.findIndex((r) => r.outbound == "direct" && Object.hasOwn(r,'rule_set'))
-        return ruleIndex >= 0 ? <string[]>this.rules[ruleIndex].rule_set : []
-      },
-      set(v:string[]) {
-        const ruleIndex = this.rules?.findIndex((r) => r.outbound == "direct" && Object.hasOwn(r,'rule_set'))
-        if (v.length>0) {
-          if (ruleIndex >= 0){
-            this.rules[ruleIndex].rule_set = v
-          } else {
-            if (this.rules == undefined) this.subJsonExt.rules = []
-            this.rules.push({ rule_set: v, action: "route", outbound: "direct" })
-          }
-        } else {
-          if (ruleIndex != -1) this.rules.splice(ruleIndex,1)
-        }
+      get(): string[] { return selection(this.rules, 'direct') },
+      set(tags: string[]) {
+        const updated = editSelection(this.rules, 'direct', tags)
+        if (updated.length) this.subJsonExt.rules = updated
+        else delete this.subJsonExt.rules
         this.updateRuleSets()
       }
     },
     ruleToBlock: {
-      get() :string[] {
-        const ruleIndex = this.rules?.findIndex((r) => r.action == "reject" && Object.hasOwn(r,'rule_set'))
-        return ruleIndex >= 0 ? <string[]>this.rules[ruleIndex].rule_set : []
-      },
-      set(v:string[]) {
-        const ruleIndex = this.rules?.findIndex((r) => r.action == "reject" && Object.hasOwn(r,'rule_set'))
-        if (v.length>0) {
-          if (ruleIndex >= 0){
-            this.rules[ruleIndex].rule_set = v
-          } else {
-            if (this.rules == undefined) this.subJsonExt.rules = []
-            this.rules.push({ rule_set: v, action: "reject" })
-          }
-        } else {
-          if (ruleIndex != -1) this.rules.splice(ruleIndex,1)
-        }
+      get(): string[] { return selection(this.rules, 'block') },
+      set(tags: string[]) {
+        const updated = editSelection(this.rules, 'block', tags)
+        if (updated.length) this.subJsonExt.rules = updated
+        else delete this.subJsonExt.rules
         this.updateRuleSets()
       }
     }
@@ -639,6 +607,7 @@ export default {
     loadData() {
       if (this.$props.settings?.subJsonExt?.length>0){
         this.subJsonExt = JSON.parse(this.$props.settings.subJsonExt)
+        if (Array.isArray(this.subJsonExt.rules)) this.subJsonExt.rules = orderSelectors(this.subJsonExt.rules)
       } else {
         this.subJsonExt = <SubJson>{}
       }

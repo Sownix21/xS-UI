@@ -618,7 +618,7 @@ func (s *ClientService) DepleteClients() ([]uint, error) {
 
 		// Save changes
 		if len(changes) > 0 {
-			err = tx.Model(model.Client{}).Where("enable = true AND ((volume >0 AND up+down > volume) OR (expiry > 0 AND expiry < ?))", dt).Update("enable", false).Error
+			err = tx.Model(model.Client{}).Where("enable = true AND ((volume >0 AND up+down > volume) OR (expiry > 0 AND expiry < ?))", dt).Updates(map[string]any{"enable": false, "depleted": true}).Error
 			if err != nil {
 				return err
 			}

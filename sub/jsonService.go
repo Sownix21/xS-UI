@@ -378,7 +378,7 @@ func (j *JsonService) addOthers(jsonConfig *map[string]interface{}) error {
 	}
 	j.addHTTPClients(jsonConfig, route, othersJson)
 	if settingRules, ok := othersJson["rules"].([]interface{}); ok {
-		route["rules"] = settingRules
+		route["rules"] = orderSubscriptionSelectors(settingRules)
 	}
 	if defaultDomainResolver, ok := othersJson["default_domain_resolver"]; ok && defaultDomainResolver != nil && defaultDomainResolver != "" {
 		route["default_domain_resolver"] = defaultDomainResolver

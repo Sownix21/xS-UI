@@ -20,6 +20,8 @@ type table struct {
 // schema is the whole database: adding a model here migrates it and backs it up.
 func schema() []table {
 	return []table{
+		{"payment_settings", &model.PaymentSettings{}, copyRows[model.PaymentSettings]},
+		{"invoices", &model.Invoice{}, copyRows[model.Invoice]},
 		{"telegram_configs", &model.TelegramConfig{}, copyRows[model.TelegramConfig]},
 		{"settings", &model.Setting{}, copyRows[model.Setting]},
 		{"tls", &model.Tls{}, copyRows[model.Tls]},
