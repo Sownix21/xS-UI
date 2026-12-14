@@ -9,6 +9,14 @@ type PaymentSettings struct {
 // Invoice records the offer at checkout. WalletDelta is posted once, in the
 // same transaction as delivery. All monetary values are integer toman.
 type Invoice struct {
+	RefundPending string `gorm:"default:'';not null"`
+	Guest         string `gorm:"index" json:"-"`
+	Plan          string
+	ReceiptDigest *string `gorm:"uniqueIndex" json:"-"`
+	Visual        string  `json:"-"`
+	Similar       string
+	Refunded      int64  `gorm:"default:0;not null"`
+	Failures      int    `gorm:"default:0;not null"`
 	ID            string `gorm:"primaryKey"`
 	ClientID      uint   `gorm:"index:idx_buyer"`
 	ClientCreated int64  `gorm:"index:idx_buyer"`

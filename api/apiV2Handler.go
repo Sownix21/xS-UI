@@ -3,7 +3,10 @@ package api
 import (
 	"crypto/subtle"
 	"encoding/json"
+	"github.com/Sownix21/xS-UI/database"
+	"github.com/Sownix21/xS-UI/database/model"
 	"github.com/Sownix21/xS-UI/service"
+	"strconv"
 	"sync"
 	"time"
 
@@ -47,6 +50,14 @@ func (a *APIv2Handler) postHandler(c *gin.Context) {
 	action := c.Param("postAction")
 
 	switch action {
+	case "forgetDevice":
+		var r struct{ Client, Device uint }
+		var client model.Client
+		if c.ShouldBindJSON(&r) != nil || r.Client == 0 || r.Device == 0 || database.GetDB().First(&client, r.Client).Error != nil {
+			c.Status(400)
+			return
+		}
+		jsonMsg(c, "forgetDevice", service.ForgetDevice(&client, r.Device, false))
 	case "save":
 		a.ApiService.Save(c, username)
 	case "confirmListener":
@@ -76,6 +87,22 @@ func (a *APIv2Handler) postHandler(c *gin.Context) {
 
 func (a *APIv2Handler) getHandler(c *gin.Context) {
 	action := c.Param("getAction")
+	if action == "plans" {
+		plans, err := service.Plans()
+		jsonObj(c, plans, err)
+		return
+	}
+	if action == "devices" {
+		id, err := strconv.ParseUint(c.Query("id"), 10, 32)
+		var client model.Client
+		if err != nil || id == 0 || database.GetDB().First(&client, uint(id)).Error != nil {
+			c.Status(400)
+			return
+		}
+		devices, err := service.Devices(&client, true)
+		jsonObj(c, devices, err)
+		return
+	}
 
 	switch action {
 	case "load":

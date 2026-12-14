@@ -96,7 +96,11 @@ func issueSubscription(tx *gorm.DB, i *model.Invoice, now int64) error {
 	}
 	config, _ := json.Marshal(secrets)
 	inbounds, _ := json.Marshal(ids)
-	raw, _ := json.Marshal(model.Client{Name: name, Enable: true, Config: config, Links: json.RawMessage("[]"), Inbounds: inbounds, Volume: i.GiB << 30, Expiry: now + i.Days*86400})
+	client := model.Client{Name: name, Enable: true, Config: config, Links: json.RawMessage("[]"), Inbounds: inbounds, Volume: i.GiB << 30, Expiry: now + i.Days*86400}
+	if p := invoicePolicy(i); p != nil {
+		applyPolicy(&client, p, i.Days, now)
+	}
+	raw, _ := json.Marshal(client)
 	if _, e = (&ClientService{}).Save(tx, "new", raw, u.Hostname()); e != nil {
 		return e
 	}
@@ -117,6 +121,13 @@ func renewSubscription(tx *gorm.DB, c *model.Client, i *model.Invoice, now int64
 		return errCheckout
 	}
 	i.Sync = !c.Enable
+	if p := invoicePolicy(i); p != nil {
+		applyPolicy(c, p, i.Days, now)
+		if e := tx.Model(c).Select("IPLimit", "ConnectionLimit", "DeviceLimit", "DeviceStrict", "UploadMbps", "DownloadMbps", "AutoReset", "ResetDays", "NextReset", "ResetMonthDay").Updates(c).Error; e != nil {
+			return e
+		}
+		i.Sync = true
+	}
 	return tx.Model(c).Updates(map[string]any{"enable": true, "depleted": false, "expiry": max(now, c.Expiry) + i.Days*86400,
 		"volume": i.GiB << 30, "up": 0, "down": 0, "total_up": c.TotalUp + c.Up, "total_down": c.TotalDown + c.Down}).Error
 }
@@ -131,20 +142,23 @@ func syncPayments() {
 	}
 	db := database.GetDB()
 	var invoices []model.Invoice
-	if db.Select("id,issued_id,client_id").Where("sync=?", true).Limit(100).Find(&invoices).Error != nil || len(invoices) == 0 {
+	if db.Select("id,issued_id,client_id,issued_at,client_created").Where("sync=?", true).Limit(100).Find(&invoices).Error != nil || len(invoices) == 0 {
 		return
 	}
 	var ids []uint
 	var keys []string
 	for _, i := range invoices {
-		id := i.IssuedID
+		id, born := i.IssuedID, i.IssuedAt
 		if id == 0 {
-			id = i.ClientID
+			id, born = i.ClientID, i.ClientCreated
 		}
 		var c model.Client
-		err := db.Select("inbounds").First(&c, id).Error
+		err := db.Select("inbounds").Where("created_at=?", born).First(&c, id).Error
 		if err != nil && !errors.Is(err, gorm.ErrRecordNotFound) {
 			return
+		}
+		if err != nil {
+			continue
 		}
 		var arr []uint
 		if err == nil && json.Unmarshal(c.Inbounds, &arr) != nil {
@@ -158,6 +172,13 @@ func syncPayments() {
 			logger.Warning("xS-Pay will retry updating inbound users: ", err)
 			return
 		}
+	}
+	if box := corePtr.GetInstance(); box != nil {
+		limits, e := readClientLimits(db)
+		if e != nil {
+			return
+		}
+		box.SetClientLimits(limits)
 	}
 	db.Model(&model.Invoice{}).Where("id IN ?", keys).Update("sync", false)
 }

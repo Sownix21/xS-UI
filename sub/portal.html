@@ -446,6 +446,8 @@
           [t.remaining, s.total ? size(Math.max(0, s.total - used)) : t.unlimited],
           [t.total, s.total ? size(s.total) : t.unlimited],
           [expiresLabel, expiry],
+          ...(s.deviceLimit ? [['Devices',(data.devices||[]).length+' / '+s.deviceLimit+(s.strict?' · HWID':'')]] : []),
+          ...(s.uploadMbps||s.downloadMbps ? [['Mbps','↑ '+(s.uploadMbps||'∞')+' ↓ '+(s.downloadMbps||'∞')]] : []),
           ...(s.ipLimit ? [[({en:'Active IP limit',fa:'سقف IP هم‌زمان',ru:'Лимит IP',zh:'同时在线 IP 上限'})[language],s.ipLimit]] : []),
           ...(s.connectionLimit ? [[({en:'Connection limit',fa:'سقف اتصال',ru:'Лимит соединений',zh:'连接上限'})[language],s.connectionLimit]] : []),
           ...(s.nextReset ? [[({en:'Next traffic reset',fa:'بازنشانی بعدی',ru:'Следующий сброс',zh:'下次流量重置'})[language],new Date(s.nextReset*1000).toLocaleDateString(language)]] : [])
@@ -455,6 +457,23 @@
         byId('stats').append(cell)
       }
       byId('groups').replaceChildren();
+      if(data.devices?.length){
+        const devices=el('details','');
+        devices.append(el('summary',language==='fa'?'دستگاه‌ها':'Registered devices'));
+        for(const d of data.devices){
+          const row=el('p',[d.Label,d.System,d.App,new Date(d.Last*1000).toLocaleString(language)].filter(Boolean).join(' · '));
+          if(data.forget){
+            const forget=el('button',language==='fa'?'حذف':'Forget');
+            forget.onclick=async()=>{if(confirm('Free this slot? Existing configurations still work.')){
+              const r=await fetch(location.pathname+'/checkout',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({Method:'forget',Device:d.ID})});
+              if(r.ok)location.reload()
+            }};
+            row.append(forget)
+          }
+          devices.append(row)
+        }
+        byId('groups').append(devices)
+      }
       const apps = data.apps || [],
         configs = data.links || [];
       group(t.subscriptions, apps.map((u, i) => [t.apps[i], u]), 0);
@@ -512,6 +531,8 @@
         link.rel='noreferrer';link.target='_blank';
         return link;
       };
+      providerNames.kartik=fa?'کارتیک':'Kartik';
+      const payable=i=>money(i.Method==='kartik' && i.Units ? i.Units : i.Amount);
       const pending=history.find(i=>i.Method!=='stars' && ['open','review','creating','paid'].includes(i.State));
       if(pending?.State==='open' && pending.Method==='card'){
         const i=pending, box=el('div','');
@@ -539,7 +560,7 @@
       }
       if(pending?.State==='open' && pending.Method!=='card'){
         const i=pending,box=el('div','');
-        box.append(el('strong',i.Title+' · '+providerNames[i.Method]+' · '+money(i.Amount)));
+        box.append(el('strong',i.Title+' · '+providerNames[i.Method]+' · '+payable(i)));
         if(i.Address){
           const digits=i.Method==='trx'?6:9;
           const amount=String(i.Units).padStart(digits+1,'0');
@@ -554,6 +575,9 @@
       }
       if(pending)root.append(action(fa?'به‌روزرسانی':'Refresh',()=>location.reload()));
       root.append(notice);
+      if(shop.Renewal){
+        root.append(el('p',(fa?'تمدید خودکار':'Wallet auto-renewal')+' · '+shop.Renewal),action(fa?'لغو تمدید خودکار':'Stop auto-renewal',()=>({Revision:shop.Revision,Method:'renewal',Index:-1})));
+      }
       for(const o of shop.Offers||[]){
         const box=el('div','');
         const details=[o.Title,money(o.Amount)];
@@ -563,9 +587,17 @@
         if(o.Days)details.push('+'+o.Days+' '+t[11]);
         if(o.GiB)details.push('+'+o.GiB+' GiB');
         box.append(el('b',details.join(' · ')));
+        if(o.Policy){
+          const p=o.Policy;
+          const summary=[[p.IPLimit,'IP'],[p.DeviceLimit,'devices'],[p.ConnectionLimit,'connections'],[p.UploadMbps,'Mbps ↑'],[p.DownloadMbps,'Mbps ↓']].filter(x=>x[0]).map(x=>x.join(' '));
+          if(p.DeviceStrict)summary.push('Device ID required');
+          box.append(el('small',summary.join(' · ')));
+        }
+        if(o.Renew&&shop.AutoRenew)box.append(action(fa?'تمدید خودکار':'Auto-renew',()=>confirm((fa?'تمدید در پایان هر دوره از کیف پول؟':'Charge the wallet at each expiry and reset quota?')+' '+o.Title+' · '+money(o.Amount))?{Method:'renewal',Revision:shop.Revision,Index:o.Index}:null));
         for(const m of o.Methods){
           if(m!=='wallet' && pending)continue;
           let label=providerNames[m];
+          if(m==='kartik')label+=fa?' · مبلغ نهایی بیشتر است':language==='ru'?' · итог выше':language==='zh'?' · 实付金额更高':' · higher transfer amount';
           if(m==='card' && shop.Exact && !o.TopUp)label+=' · '+(fa?'تا ۲۰ تومان تخفیف':'Up to 20 toman off');
           if(m!=='wallet' && o.Reward) label+=' · '+t[10]+' '+money(o.Reward);
           box.append(action(label,()=>{
@@ -579,7 +611,7 @@
       for(const i of history){
         const status=words.en.slice(12).includes(i.State)?t[words.en.indexOf(i.State)]:i.State;
         const row=el('div','');
-        row.append(el('b',i.Title+' · '+money(i.Amount)),el('span',status),el('small',new Date(i.CreatedAt*1000).toLocaleString(language)));
+        row.append(el('b',i.Title+' · '+payable(i)),el('span',status),el('small',new Date(i.CreatedAt*1000).toLocaleString(language)));
         row.append(invoice(i));
         if(shop.Issued?.[i.ID]){
           const issued=el('a',fa?'اشتراک جدید':'New subscription');issued.href='./'+encodeURIComponent(shop.Issued[i.ID]);row.append(issued)

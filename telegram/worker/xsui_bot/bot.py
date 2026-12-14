@@ -61,6 +61,7 @@ from .membership import MEMBERSHIP_INPUT, MembershipStore, MembershipUI
 from .security import can_access_client, is_public_callback, validate_service_url
 from .localization import LanguageStore, SUPPORTED_LANGUAGES, translate
 from .navigation import has_multiple_subscriptions
+from . import controls
 from .outgoing_localization import (
     copyable_ltr_code,
     ltr_isolate,
@@ -1306,12 +1307,19 @@ def format_client(client: dict, is_admin: bool = False, user_id: int | None = No
         lines.append(f"{tr(uid, 'user')}: {name}")
 
     lines.append(f"{tr(uid, 'status')}: {enable}")
+    lines.append("")
     lines.append(f"{tr(uid, 'upload')}: {format_bytes(up)}")
     lines.append(f"{tr(uid, 'download')}: {format_bytes(down)}")
     total_used = up + down
     lines.append(f"{tr(uid, 'total_usage')}: {format_bytes(total_used)}")
     volume_str = tr(uid, "unlimited") if volume == 0 else format_bytes(volume)
     lines.append(f"{tr(uid, 'total_volume')}: {volume_str}")
+    if volume > 0:
+        percent = min(100, max(0, round(total_used * 100 / volume)))
+        filled = percent // 10
+        lines.append(f"{'▰' * filled}{'▱' * (10-filled)}  {percent}%")
+        lines.append(f"{controls.label(user_language(uid), 'left')} · {format_bytes(max(0,volume-total_used))}")
+    lines.append("")
     if expiry == 0 and client.get("delayStart") and not client.get("autoReset"):
         expiry_text = tr(uid, "delayed_expiry_value", days=max(1, int(client.get("resetDays", 0) or 0)))
     else:
@@ -2088,43 +2096,87 @@ async def settings_monthly_price_input(update: Update, context: ContextTypes.DEF
 xs_pay_enabled = False
 
 
+def restore_keyboard(update):
+    if getattr(getattr(update, "effective_chat", None), "type", None) == "private":
+        return shortcut_keyboard(update.effective_user.id)
+    return ReplyKeyboardRemove()
+
+
+def shortcut_keyboard(uid):
+    return controls.keyboard(
+        user_language(uid), admin=uid == ADMIN_TELEGRAM_ID, assigned=bool(telegram_clients.get(uid)),
+        stars=xs_pay_enabled, sales=bool(sales_store.data["enabled"] or sales_store.open_order(uid)),
+        guides=bool(connection_guide_store.enabled and connection_guide_store.list_guides()
+                    and (uid == ADMIN_TELEGRAM_ID or telegram_clients.get(uid))),
+    )
+
+
+def home_text(uid):
+    name = preserve_dynamic_text(BOT_DISPLAY_NAME or "xS-UI")
+    heading = controls.label(user_language(uid), "quick")
+    return f"{name}  ·  {heading}"
+
+
+def admin_section(uid, section):
+    if uid != ADMIN_TELEGRAM_ID:
+        raise PermissionError("Administrator required")
+    pairs = {
+        "clients": [
+            [("all_users", "all_clients_page_1"), ("online_users", "online_users")],
+            [("create_user", "create_user_prompt"), ("edit_user", "edit_user_prompt")],
+            [("links", "manage_links"), ("inactive_users", "check_inactive_users")],
+            [("delete_user", "delete_user_prompt")],
+        ],
+        "ops": [
+            [("server_status", "server_status"), ("bot_stats", "bot_stats")],
+            [("broadcast", "broadcast_message"), ("refresh", "refresh_sub")],
+            [("settings", "admin_settings")],
+        ],
+    }
+    rows = [[InlineKeyboardButton(tr(uid, key), callback_data=action) for key, action in row]
+            for row in pairs[section]]
+    rows.append([InlineKeyboardButton(tr(uid, "main_menu"), callback_data="main_menu")])
+    return InlineKeyboardMarkup(rows)
+
+
 def get_main_menu_keyboard(is_admin=False, user_id: int | None = None):
     uid = user_id if user_id is not None else ADMIN_TELEGRAM_ID
-    if uid != ADMIN_TELEGRAM_ID and not xs_pay_enabled and not sales_store.data["enabled"] and not telegram_clients.get(uid):
-        return InlineKeyboardMarkup([[InlineKeyboardButton(tr(uid, "language"), callback_data='language_settings')]])
-    subscription_key = "my_subscriptions" if has_multiple_subscriptions(telegram_clients, uid) else "my_subscription"
-    keyboard = [[InlineKeyboardButton(tr(uid, subscription_key), callback_data='my_usage')]]
-    if xs_pay_enabled:
-        keyboard.append([InlineKeyboardButton("⭐ xS-Pay", callback_data="xsp:page:0")])
+    admin = is_admin and uid == ADMIN_TELEGRAM_ID
+    lang = user_language(uid)
+    keyboard = []
+    if admin:
+        keyboard.append([InlineKeyboardButton(controls.label(lang, key), callback_data="hub_" + key)
+                         for key in ("clients", "ops")])
+    if admin or telegram_clients.get(uid):
+        key = "my_subscriptions" if has_multiple_subscriptions(telegram_clients, uid) else "my_subscription"
+        keyboard.append([InlineKeyboardButton(tr(uid, key), callback_data="my_usage")])
+    sales = []
     if sales_store.data["enabled"] or sales_store.open_order(uid):
-        keyboard.append([sales_ui.button(uid, "shop", "sales_shop")])
-    if is_admin:
-        keyboard.extend([
-            [InlineKeyboardButton(tr(uid, "all_users"), callback_data='all_clients_page_1'), InlineKeyboardButton(tr(uid, "online_users"), callback_data='online_users')],
-            [InlineKeyboardButton(tr(uid, "server_status"), callback_data='server_status'), InlineKeyboardButton(tr(uid, "bot_stats"), callback_data='bot_stats')],
-            [InlineKeyboardButton(tr(uid, "links"), callback_data='manage_links'), InlineKeyboardButton(tr(uid, "broadcast"), callback_data='broadcast_message')],
-            [InlineKeyboardButton(tr(uid, "inactive_users"), callback_data='check_inactive_users'), InlineKeyboardButton(tr(uid, "delete_user"), callback_data='delete_user_prompt')],
-            [InlineKeyboardButton(tr(uid, "create_user"), callback_data='create_user_prompt'), InlineKeyboardButton(tr(uid, "edit_user"), callback_data='edit_user_prompt')],
-            [InlineKeyboardButton(tr(uid, "refresh"), callback_data='refresh_sub')],
-            [InlineKeyboardButton(tr(uid, "settings"), callback_data='admin_settings')]
-        ])
-    if connection_guide_store.enabled and connection_guide_store.list_guides():
-        keyboard.append([InlineKeyboardButton(tr(uid, "connection_guide"), callback_data='connection_guides')])
-    keyboard.append([InlineKeyboardButton(tr(uid, "language"), callback_data='language_settings')])
-    return InlineKeyboardMarkup(keyboard)
+        sales.append(sales_ui.button(uid, "shop", "sales_shop"))
+    if xs_pay_enabled:
+        sales.append(InlineKeyboardButton("⭐ xS-Pay", callback_data="xsp:page:0"))
+    if sales:
+        keyboard.append(sales)
+    if keyboard and connection_guide_store.enabled and connection_guide_store.list_guides():
+        keyboard.append([InlineKeyboardButton(tr(uid, "connection_guide"), callback_data="connection_guides")])
+    footer = [InlineKeyboardButton(tr(uid, "language"), callback_data="language_settings")]
+    if admin:
+        footer.insert(0, InlineKeyboardButton(tr(uid, "settings"), callback_data="admin_settings"))
+    return InlineKeyboardMarkup([*keyboard, footer])
 
 
 def subscription_keyboard(user_id: int, client_id: int, web_panel_url: str | None):
-    keyboard = [
-        [InlineKeyboardButton(tr(user_id, "my_links"), callback_data=f'get_sub_links_{client_id}')],
-        [InlineKeyboardButton(tr(user_id, "refresh"), callback_data=f'my_usage_{client_id}')],
-        [InlineKeyboardButton(tr(user_id, "renew"), callback_data=f'renew_start_{client_id}')],
-    ]
+    keyboard = []
     if web_panel_url:
         keyboard.append([InlineKeyboardButton(tr(user_id, "web_panel"), url=web_panel_url)])
+    keyboard.append([InlineKeyboardButton(tr(user_id, "my_links"), callback_data=f"get_sub_links_{client_id}"),
+                     InlineKeyboardButton(tr(user_id, "refresh"), callback_data=f"my_usage_{client_id}")])
+    keyboard.append([InlineKeyboardButton(tr(user_id, "renew"), callback_data=f"renew_start_{client_id}")])
+    if xs_pay_enabled:
+        keyboard.append([InlineKeyboardButton("⭐ xS-Pay", callback_data=f"xsp:client:{client_id}")])
     if has_multiple_subscriptions(telegram_clients, user_id):
-        keyboard.append([InlineKeyboardButton(tr(user_id, "back_subscriptions"), callback_data='my_usage')])
-    keyboard.append([InlineKeyboardButton(tr(user_id, "main_menu"), callback_data='main_menu')])
+        keyboard.append([InlineKeyboardButton(tr(user_id, "back_subscriptions"), callback_data="my_usage")])
+    keyboard.append([InlineKeyboardButton(tr(user_id, "main_menu"), callback_data="main_menu")])
     return InlineKeyboardMarkup(keyboard)
 
 
@@ -2176,10 +2228,50 @@ async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
         await update.message.reply_text(translate("en", "choose_language"), reply_markup=language_keyboard())
         return ConversationHandler.END
     is_admin = (user_id == ADMIN_TELEGRAM_ID)
-    welcome_msg = tr(user_id, "welcome")
+    welcome_msg = home_text(user_id)
+    if getattr(getattr(update,"effective_chat",None), "type", None) == "private":
+        await update.message.reply_text(tr(user_id, "welcome"), reply_markup=shortcut_keyboard(user_id))
     keyboard = get_main_menu_keyboard(is_admin, user_id)
     await update.message.reply_text(welcome_msg, reply_markup=keyboard)
     return ConversationHandler.END
+
+async def shortcut(update, context):
+    uid = update.effective_user.id
+    action = controls.SHORTCUTS.get(update.message.text)
+    if update.effective_chat.type != "private":
+        return ConversationHandler.END
+    if action in ("ops", "clients", "settings") and uid != ADMIN_TELEGRAM_ID:
+        await update.message.reply_text(tr(uid, "no_access"))
+        return ConversationHandler.END
+    # Consume keyboard taps before any wizard can treat them as input.
+    context.user_data.clear()
+    if action == "home" or language_store.get(uid) is None:
+        return await start(update, context)
+    if action == "usage":
+        await usage(update, context)
+        return ConversationHandler.END
+    if not await rate_limiter.check_rate_limit(uid):
+        return ConversationHandler.END
+    if action in ("clients", "ops"):
+        markup = admin_section(uid, action)
+    elif action == "settings":
+        await update.message.reply_text(build_settings_menu_text(), reply_markup=build_settings_menu_keyboard())
+        return ConversationHandler.END
+    elif action == "language":
+        markup = language_keyboard()
+    elif action == "guides" and connection_guide_store.enabled and (uid == ADMIN_TELEGRAM_ID or telegram_clients.get(uid)):
+        markup = build_connection_guides_user_keyboard(uid)
+    elif action == "pay" and xs_pay_enabled:
+        from .payments import Payments
+        await Payments(sys.modules[__name__]).menu(update, context)
+        return ConversationHandler.END
+    elif action == "shop" and (sales_store.data["enabled"] or sales_store.open_order(uid)):
+        return await sales_ui.open_shop(update, context)
+    else:
+        return await start(update, context)
+    await update.message.reply_text(controls.label(user_language(uid), action), reply_markup=markup)
+    return ConversationHandler.END
+
 
 @rate_limited(admin_only=False)
 async def usage(update: Update, context: ContextTypes.DEFAULT_TYPE):
@@ -2189,6 +2281,8 @@ async def usage(update: Update, context: ContextTypes.DEFAULT_TYPE):
         await update.message.reply_text(tr(tg_id, "not_active"))
         return
 
+    if isinstance(client_ids, int):
+        client_ids = [client_ids]
     if len(client_ids) == 1:
         # Single subscription - show directly
         client_id = client_ids[0]
@@ -2228,21 +2322,22 @@ async def get_client_usage_record(
     user_id: int | None = None,
 ) -> tuple[str, dict | None]:
     try:
+        uid = user_id or ADMIN_TELEGRAM_ID
         data = await api_client.get('apiv2/clients', {'id': client_id, 'subscription': '1'})
         if not data:
-            return "❌ Server unresponsive. Try Again Later.", None
+            return tr(uid, "server_unavailable"), None
         clients = sui_clients(data)
         if clients is None:
-            return "❌ Invalid response from server. Try Again Later.", None
+            return tr(uid, "server_unavailable"), None
         if not clients:
-            return "❌ User Not Found.", None
+            return tr(uid, "user_not_found"), None
         client = clients[0]
-        if not isinstance(client, dict):
-            return "❌ Invalid response from server. Try Again Later.", None
+        if not isinstance(client, dict) or str(client.get("id")) != str(client_id):
+            return tr(uid, "server_unavailable"), None
         return format_client(client, is_admin=is_admin, user_id=user_id), client
-    except Exception as e:
+    except Exception:
         logger.exception("Error in get_client_usage_record")
-        return f"❌ Error: {e}", None
+        return tr(user_id or ADMIN_TELEGRAM_ID, "server_unavailable"), None
 
 
 async def get_client_usage_for_display(client_id: int, is_admin: bool, user_id: int | None = None) -> str:
@@ -2369,16 +2464,16 @@ async def interactive_assign_user_shared(update: Update, context: ContextTypes.D
     pending = context.user_data.get('pending_interactive_assignment')
     shared = update.message.users_shared
     if not isinstance(pending, dict) or shared is None or shared.request_id != pending.get('request_id'):
-        await update.message.reply_text("❌ This user selection is no longer active.", reply_markup=ReplyKeyboardRemove())
+        await update.message.reply_text("❌ This user selection is no longer active.", reply_markup=restore_keyboard(update))
         return
     if len(shared.users) != 1:
-        await update.message.reply_text("❌ Select exactly one Telegram account.", reply_markup=ReplyKeyboardRemove())
+        await update.message.reply_text("❌ Select exactly one Telegram account.", reply_markup=restore_keyboard(update))
         return
     selected = shared.users[0]
     pending['telegram_id'] = int(selected.user_id)
     full_name = " ".join(part for part in (selected.first_name, selected.last_name) if part)
     pending['telegram_label'] = f"@{selected.username}" if selected.username else full_name or str(selected.user_id)
-    await update.message.reply_text("✅ Telegram account selected.", reply_markup=ReplyKeyboardRemove())
+    await update.message.reply_text("✅ Telegram account selected.", reply_markup=restore_keyboard(update))
     await update.message.reply_text(
         "🔗 Confirm Assignment\n\n"
         f"xS-UI client: {preserve_dynamic_text(pending['client_name'])} (ID: {pending['client_id']})\n"
@@ -2395,7 +2490,7 @@ async def interactive_assign_cancel(update: Update, context: ContextTypes.DEFAUL
     if update.effective_user.id != ADMIN_TELEGRAM_ID:
         return
     context.user_data.pop('pending_interactive_assignment', None)
-    await update.message.reply_text("❌ Interactive assignment canceled.", reply_markup=ReplyKeyboardRemove())
+    await update.message.reply_text("❌ Interactive assignment canceled.", reply_markup=restore_keyboard(update))
 
 @rate_limited(admin_only=True)
 async def unlink_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
@@ -2462,7 +2557,7 @@ async def create_user_start(update: Update, context: ContextTypes.DEFAULT_TYPE):
         "Please Enter a Usename:\n"
         "(Use English Alphabet & Numbers Only)\n\n"
         "Abort: /cancel",
-        reply_markup=ReplyKeyboardRemove()
+        reply_markup=restore_keyboard(update)
     )
     return CREATE_USER_NAME
 
@@ -2736,10 +2831,12 @@ def lifecycle_keyboard(prefix: str, include_keep: bool = False, user_id: int | N
 async def client_limits_input(update: Update, context: ContextTypes.DEFAULT_TYPE):
     uid = update.effective_user.id
     parts = update.message.text.split()
-    if len(parts) != 2 or any(len(p) > 10 or not p.isascii() or not p.isdecimal() or int(p) > 4294967295 for p in parts):
+    if len(parts) not in (2, 5, 6) or (len(parts) == 6 and parts[-1] not in ('0', '1')) or any(len(p) > 10 or not p.isascii() or not p.isdecimal() or int(p) > 4294967295 for p in parts):
         await update.message.reply_text(tr(uid, 'limits_prompt'))
         return CLIENT_LIMITS
-    context.user_data['pending_limits'] = dict(zip(('ipLimit', 'connectionLimit'), map(int, parts)))
+    context.user_data['pending_limits'] = dict(zip(('ipLimit', 'connectionLimit', 'deviceLimit', 'uploadMbps', 'downloadMbps'), map(int, parts)))
+    if len(parts) == 6:
+        context.user_data['pending_limits']['deviceStrict'] = parts[5] == '1'
     flow = context.user_data['limits_flow']
     await update.message.reply_text(tr(uid, 'lifecycle_create_help'), reply_markup=lifecycle_keyboard(flow, flow == 'edit', uid))
     return EDIT_USER_LIFECYCLE if flow == 'edit' else CREATE_USER_LIFECYCLE
@@ -2807,7 +2904,7 @@ async def create_user_lifecycle(update: Update, context: ContextTypes.DEFAULT_TY
     if query.data == 'create_lifecycle_limits':
         context.user_data['limits_flow'] = 'create'
         current = context.user_data.get('pending_limits', {})
-        await query.edit_message_text(tr(query.from_user.id, "limits_prompt") + f"\n{current.get('ipLimit', 0)} {current.get('connectionLimit', 0)}")
+        await query.edit_message_text(tr(query.from_user.id, "limits_prompt") + "\nIP · Connections · Devices · Upload Mbps · Download Mbps · Strict HWID (0/1)\n" + " ".join(str(int(current.get(k) or 0)) for k in ("ipLimit", "connectionLimit", "deviceLimit", "uploadMbps", "downloadMbps", "deviceStrict")))
         return CLIENT_LIMITS
     policy = query.data.removeprefix('create_lifecycle_')
     if policy == 'regular':
@@ -2930,7 +3027,7 @@ async def finish_create_user(message, context: ContextTypes.DEFAULT_TYPE):
     return ConversationHandler.END
 
 async def create_user_cancel(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    await update.message.reply_text("❌ Creating User Aborted.", reply_markup=ReplyKeyboardRemove())
+    await update.message.reply_text("❌ Creating User Aborted.", reply_markup=restore_keyboard(update))
     context.user_data.clear()
     return ConversationHandler.END
 
@@ -2938,7 +3035,7 @@ async def create_user_cancel(update: Update, context: ContextTypes.DEFAULT_TYPE)
 async def workflow_cancel(update: Update, context: ContextTypes.DEFAULT_TYPE):
     """Cancel whichever single stateful workflow is currently active."""
     context.user_data.clear()
-    await update.message.reply_text("❌ Operation canceled.", reply_markup=ReplyKeyboardRemove())
+    await update.message.reply_text("❌ Operation canceled.", reply_markup=restore_keyboard(update))
     return ConversationHandler.END
 
 
@@ -3013,7 +3110,7 @@ async def edit_user_start(update: Update, context: ContextTypes.DEFAULT_TYPE):
         "📝 Edit User\n\n"
         "Please Input The User's Client ID :\n\n"
         "Abort: /cancel",
-        reply_markup=ReplyKeyboardRemove()
+        reply_markup=restore_keyboard(update)
     )
     return EDIT_USER_GET_ID
 
@@ -3438,7 +3535,7 @@ async def edit_user_lifecycle(update: Update, context: ContextTypes.DEFAULT_TYPE
     if query.data == 'edit_lifecycle_limits':
         context.user_data['limits_flow'] = 'edit'
         current = context.user_data.get('pending_limits', context.user_data['original_client_data'])
-        await query.edit_message_text(tr(query.from_user.id, "limits_prompt") + f"\n{current.get('ipLimit', 0)} {current.get('connectionLimit', 0)}")
+        await query.edit_message_text(tr(query.from_user.id, "limits_prompt") + "\nIP · Connections · Devices · Upload Mbps · Download Mbps · Strict HWID (0/1)\n" + " ".join(str(int(current.get(k) or 0)) for k in ("ipLimit", "connectionLimit", "deviceLimit", "uploadMbps", "downloadMbps", "deviceStrict")))
         return CLIENT_LIMITS
     policy = query.data.removeprefix('edit_lifecycle_')
     if policy == 'keep':
@@ -3620,7 +3717,7 @@ async def edit_user_regen(update: Update, context: ContextTypes.DEFAULT_TYPE):
     return ConversationHandler.END
 
 async def edit_user_cancel(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    await update.message.reply_text("❌ Editing User Aborted.", reply_markup=ReplyKeyboardRemove())
+    await update.message.reply_text("❌ Editing User Aborted.", reply_markup=restore_keyboard(update))
     context.user_data.clear()
     return ConversationHandler.END
 
@@ -3634,7 +3731,7 @@ async def delete_user_start(update: Update, context: ContextTypes.DEFAULT_TYPE):
         "🗑️ Delete User\n\n"
         "Please Input The User's Client ID:\n\n"
         "Abort: /cancel",
-        reply_markup=ReplyKeyboardRemove()
+        reply_markup=restore_keyboard(update)
     )
     return DELETE_USER_GET_ID
 
@@ -3716,7 +3813,7 @@ async def delete_user_confirm(update: Update, context: ContextTypes.DEFAULT_TYPE
     return ConversationHandler.END
 
 async def delete_user_cancel(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    await update.message.reply_text("❌ Operation Deleting User Aborted.", reply_markup=ReplyKeyboardRemove())
+    await update.message.reply_text("❌ Operation Deleting User Aborted.", reply_markup=restore_keyboard(update))
     context.user_data.clear()
     return ConversationHandler.END
 
@@ -3748,10 +3845,16 @@ async def button_callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
                 f"{tr(user_id, 'language_saved')}\n\n{tr(user_id, 'welcome')}",
                 reply_markup=get_main_menu_keyboard(is_admin, user_id),
             )
+            if getattr(getattr(query.message,"chat",None),"type",None) == "private":
+                await query.message.reply_text(home_text(user_id), reply_markup=shortcut_keyboard(user_id))
+        elif data in ("hub_clients", "hub_ops"):
+            section = data[4:]
+            await query.edit_message_text(controls.label(user_language(user_id), section),
+                                          reply_markup=admin_section(user_id, section))
         elif data == 'main_menu':
             is_admin = (user_id == ADMIN_TELEGRAM_ID)
             keyboard = get_main_menu_keyboard(is_admin, user_id)
-            await query.edit_message_text(tr(user_id, "welcome"), reply_markup=keyboard)
+            await query.edit_message_text(home_text(user_id), reply_markup=keyboard)
         elif data == 'admin_settings':
             if user_id != ADMIN_TELEGRAM_ID:
                 await localized_query_answer(query, "❌ Only admin", show_alert=True)
@@ -6378,7 +6481,8 @@ async def main():
         entry_points=[
             CallbackQueryHandler(admin_tools_callback, pattern='^tools_(alerts|CPU|RAM|backup)$'),
             CallbackQueryHandler(membership_callback, pattern='^membership_(admin|add|toggle|remove_-?[0-9]+)$'),
-            CommandHandler('start', start),
+            CommandHandler(['start', 'menu'], start),
+            MessageHandler(filters.ChatType.PRIVATE & filters.Text(list(controls.SHORTCUTS)), shortcut),
             CallbackQueryHandler(sales_callback, pattern='^sales_'),
             CommandHandler('createuser', create_user_start),
             CommandHandler('edituser', edit_user_start),

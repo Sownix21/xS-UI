@@ -23,7 +23,7 @@ body{display:grid;place-items:center;min-height:100svh;margin:0}
 main{width:min(86vw,410px);box-sizing:border-box;padding:28px;border:1px solid #769e9944;border-radius:26px;background:#769e9914;overflow-wrap:anywhere}
 h1{font-size:1.55rem}small{opacity:.75}a,button{display:inline-block;font:inherit;border:0;border-radius:40px;padding:.65rem 1rem;background:#79dfc1;color:#09221f;text-decoration:none;cursor:pointer}
 </style><main><b>xS-Pay</b> · <small>{{.State}}</small><h1>{{.Title}}</h1>
-<p>{{.Amount}} toman · {{.Method}}</p>
+<p>{{if and (eq .Method "kartik") .Units}}{{.Units}}{{else}}{{.Amount}}{{end}} toman · {{.Method}}</p>
 {{if eq .State "open"}}{{if eq .Method "paystar"}}
 <form action="https://core.paystar.ir/api/pardakht/payment/" method="post"><input type="hidden" name="token" value="{{.PaymentURL}}"><button>Continue to PayStar</button></form>
 {{else if .PaymentURL}}<a href="{{.PaymentURL}}" rel="noreferrer">Continue to payment</a>
@@ -83,9 +83,9 @@ func registerPayments(g *gin.RouterGroup) {
 	pay.GET("/callback/:token", callback)
 	pay.POST("/callback/:token", callback)
 	pay.POST("/deposit", func(c *gin.Context) {
-		var body struct{ Text string }
+		var body struct{ Text, Event string }
 		auth := c.GetHeader("Authorization")
-		if !strings.HasPrefix(auth, "Bearer ") || c.ShouldBindJSON(&body) != nil || service.MatchDeposit(strings.TrimPrefix(auth, "Bearer "), body.Text) != nil {
+		if !strings.HasPrefix(auth, "Bearer ") || c.ShouldBindJSON(&body) != nil || service.MatchMessage(strings.TrimPrefix(auth, "Bearer "), body.Text, body.Event) != nil {
 			c.Status(400)
 			return
 		}

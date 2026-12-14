@@ -22,6 +22,11 @@ export interface Client {
   remark?: string
   ipLimit?: number
   connectionLimit?: number
+  deviceLimit?: number
+  deviceStrict?: boolean
+  uploadMbps?: number
+  downloadMbps?: number
+
   delayStart?: boolean
   autoReset?: boolean
   subscriptionURL?: string

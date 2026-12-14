@@ -43,6 +43,9 @@ func RegisterTelegram(group *gin.RouterGroup, bot *telegram.Manager) {
 		jsonObj(c, bot.Status(), nil)
 	})
 	group.POST("/telegram", func(c *gin.Context) {
+		if !stepUp(c, GetLoginUser(c)) {
+			return
+		}
 		var cfg telegram.Settings
 		if err := c.ShouldBindJSON(&cfg); err != nil {
 			jsonMsg(c, "invalid settings", err)

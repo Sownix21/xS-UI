@@ -21,6 +21,7 @@ func seedEveryTable(t *testing.T) {
 	t.Helper()
 
 	rows := []any{
+		&model.Device{ClientID: 1, Digest: "sample"}, &model.Event{Kind: "sample"}, &model.Factor{User: "fixture"}, &model.LoginRecord{ID: "test"}, &model.Ban{Address: "test"}, &model.Deposit{Key: "fixture"}, &model.Renewal{ClientID: 1}, &model.Refund{ID: "fixture"},
 		&model.PaymentSettings{ID: 1, Payload: []byte(`{}`)},
 		&model.Invoice{ID: "invoice", WalletDelta: 125, State: "delivered"},
 		// The settings table used to be filled in by the per-migration flags

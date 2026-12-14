@@ -75,6 +75,7 @@ type SessionTracker struct {
 	outbounds map[string]*Counter
 	users     map[string]*Counter
 	sessions  map[uint64]*Session
+	health    map[string]FlowHealth
 	// nextID only has to be unique among live sessions, so it is a counter
 	// rather than a UUID: this runs on every connection.
 	nextID uint64
@@ -86,6 +87,7 @@ func NewSessionTracker() *SessionTracker {
 		outbounds: make(map[string]*Counter),
 		users:     make(map[string]*Counter),
 		sessions:  make(map[uint64]*Session),
+		health:    make(map[string]FlowHealth),
 	}
 }
 
@@ -157,12 +159,26 @@ func (t *SessionTracker) newSession(metadata adapter.InboundContext, matchedRule
 		writeCounter = append(writeCounter, counter.write)
 	}
 	t.sessions[session.ID] = session
+	if t.health == nil {
+		t.health = make(map[string]FlowHealth)
+	}
+	h := t.health[session.Inbound]
+	h.Opened++
+	t.health[session.Inbound] = h
 	return session, readCounter, writeCounter
 }
 
 func (t *SessionTracker) leave(session *Session) {
 	t.access.Lock()
 	defer t.access.Unlock()
+	if _, active := t.sessions[session.ID]; active {
+		h := t.health[session.Inbound]
+		h.Closed++
+		if time.Since(session.CreatedAt) < 10*time.Second && session.Download.Load() == 0 {
+			h.Early++
+		}
+		t.health[session.Inbound] = h
+	}
 	delete(t.sessions, session.ID)
 }
 
@@ -398,4 +414,16 @@ func (c *sessionPacketConn) ReaderReplaceable() bool {
 
 func (c *sessionPacketConn) WriterReplaceable() bool {
 	return true
+}
+
+// FlowHealth counts authenticated routing activity, including flows too short
+// for the periodic session sampler. No source or destination is retained.
+type FlowHealth struct{ Opened, Closed, Early int }
+
+func (t *SessionTracker) DrainHealth() map[string]FlowHealth {
+	t.access.Lock()
+	defer t.access.Unlock()
+	last := t.health
+	t.health = make(map[string]FlowHealth)
+	return last
 }

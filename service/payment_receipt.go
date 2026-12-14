@@ -6,6 +6,7 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"errors"
+	"gorm.io/gorm"
 	"image"
 	"image/jpeg"
 	_ "image/png"
@@ -94,7 +95,11 @@ func inspectReceipt(id string) {
 
 var smsAmount = regexp.MustCompile("(?i)(?:واریز|دریافت|deposit|credit|[+])[^0-9]{0,20}([0-9][0-9,]*)[[:space:]]*(ریال|تومان|irr|irt)")
 
-func MatchDeposit(token, text string) error {
+func MatchDeposit(token, text string) error { return MatchMessage(token, text, "") }
+func MatchMessage(token, text, event string) error {
+	if len(text) > 4096 || len(event) > 100 {
+		return errCheckout
+	}
 	db := database.GetDB()
 	p, _, e := paymentConfig(db)
 	if e != nil || !p.SMSEnabled || subtle.ConstantTimeCompare([]byte(p.SMSKey), []byte(token)) != 1 {
@@ -125,10 +130,32 @@ func MatchDeposit(token, text string) error {
 		}
 		amount /= 10
 	}
+	// Amount-only legacy relays have no immutable bank reference. Scope
+	// replay suppression to the same three-hour review interval.
+	if event != "" {
+		normalized = "relay:" + event
+	} else {
+		normalized += ":" + strconv.FormatInt(time.Now().Unix()/10800, 10)
+	}
+	return reconcileDeposit(db, normalized, amount)
+}
+func reconcileDeposit(db *gorm.DB, text string, amount int64) error {
 	var rows []model.Invoice
 	now := time.Now().Unix()
-	if db.Select("id").Where("method='card' AND amount=? AND created_at>=? AND ((state='open' AND expires>?) OR state='review')", amount, now-10800, now).Limit(2).Find(&rows).Error != nil || len(rows) != 1 {
+	deposit := model.Deposit{Amount: amount, Key: digest(text), Created: now, Result: "unmatched"}
+	if db.Select("id").Where("method='card' AND amount=? AND created_at>=? AND ((state='open' AND expires>?) OR state='review')", amount, now-10800, now).Limit(2).Find(&rows).Error != nil {
 		return errCheckout
 	}
-	return db.Model(&model.Invoice{}).Where("id=?", rows[0].ID).Update("sms_match", true).Error
+	if len(rows) != 1 {
+		db.Create(&deposit)
+		return errCheckout
+	}
+	deposit.Invoice = rows[0].ID
+	deposit.Result = "amount match"
+	return db.Transaction(func(tx *gorm.DB) error {
+		if err := tx.Create(&deposit).Error; err != nil {
+			return errCheckout
+		}
+		return tx.Model(&model.Invoice{}).Where("id=?", rows[0].ID).Update("sms_match", true).Error
+	})
 }

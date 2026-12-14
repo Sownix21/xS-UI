@@ -141,6 +141,11 @@ class SalesUI:
         else:
             await self.say(update, text, self.order_rows(uid, key, order))
 
+    async def open_shop(self, update, context):
+        if update.effective_chat.type != "private":
+            return ConversationHandler.END
+        return await self._callback(update, context, update.effective_user.id, "sales_shop")
+
     async def callback(self, update, context):
         uid, action = update.effective_user.id, update.callback_query.data
         await self.b.localized_query_answer(update.callback_query)

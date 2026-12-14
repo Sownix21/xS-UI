@@ -21,6 +21,11 @@ type ClientService struct{}
 // Older API clients omit these fields on a full edit. Only an explicit zero
 // clears an existing limit.
 type limitFields struct {
+	DeviceLimit  *uint32 `json:"deviceLimit"`
+	DeviceStrict *bool   `json:"deviceStrict"`
+	UploadMbps   *uint32 `json:"uploadMbps"`
+	DownloadMbps *uint32 `json:"downloadMbps"`
+
 	MonthDay    *int    `json:"resetMonthDay"`
 	IPs         *uint32 `json:"ipLimit"`
 	Connections *uint32 `json:"connectionLimit"`
@@ -48,7 +53,7 @@ func (s *ClientService) GetAll() (*[]model.Client, error) {
 	db := database.GetDB()
 	var clients []model.Client
 	err := db.Model(model.Client{}).
-		Select("`id`, `enable`, `name`, `desc`, `group`, `remark`, `inbounds`, `up`, `down`, `volume`, `ip_limit`, `connection_limit`, `expiry`, `created_at`, `online_at`").
+		Select("`id`, `enable`, `name`, `desc`, `group`, `remark`, `inbounds`, `up`, `down`, `volume`, `ip_limit`, `connection_limit`, device_limit, device_strict, upload_mbps, download_mbps, `expiry`, `created_at`, `online_at`").
 		Scan(&clients).Error
 	if err != nil {
 		return nil, err
@@ -98,6 +103,18 @@ func (s *ClientService) Save(tx *gorm.DB, act string, data json.RawMessage, host
 			return nil, err
 		}
 		updates := map[string]any{}
+		if patch.DeviceLimit != nil {
+			updates["device_limit"] = *patch.DeviceLimit
+		}
+		if patch.DeviceStrict != nil {
+			updates["device_strict"] = *patch.DeviceStrict
+		}
+		if patch.UploadMbps != nil {
+			updates["upload_mbps"] = *patch.UploadMbps
+		}
+		if patch.DownloadMbps != nil {
+			updates["download_mbps"] = *patch.DownloadMbps
+		}
 		if patch.IPs != nil {
 			updates["ip_limit"] = *patch.IPs
 		}
@@ -855,6 +872,18 @@ func (s *ClientService) findInboundsChanges(tx *gorm.DB, client *model.Client, f
 	} else if oldClient.ResetMonthDay > 0 && client.AutoReset && !client.DelayStart {
 		client.NextReset = time.Now().Unix() + int64(max(1, client.ResetDays))*86400
 	}
+	if fields.DeviceLimit == nil {
+		client.DeviceLimit = oldClient.DeviceLimit
+	}
+	if fields.DeviceStrict == nil {
+		client.DeviceStrict = oldClient.DeviceStrict
+	}
+	if fields.UploadMbps == nil {
+		client.UploadMbps = oldClient.UploadMbps
+	}
+	if fields.DownloadMbps == nil {
+		client.DownloadMbps = oldClient.DownloadMbps
+	}
 	if fields.IPs == nil {
 		client.IPLimit = oldClient.IPLimit
 	}
@@ -889,13 +918,13 @@ func (s *ClientService) findInboundsChanges(tx *gorm.DB, client *model.Client, f
 
 func readClientLimits(tx *gorm.DB) (map[string]manager.ClientLimit, error) {
 	var clients []model.Client
-	if err := tx.Select("name", "ip_limit", "connection_limit").
-		Where("ip_limit > 0 OR connection_limit > 0").Find(&clients).Error; err != nil {
+	if err := tx.Select("name", "ip_limit", "connection_limit", "upload_mbps", "download_mbps").
+		Where("ip_limit > 0 OR connection_limit > 0 OR upload_mbps > 0 OR download_mbps > 0").Find(&clients).Error; err != nil {
 		return nil, err
 	}
 	limits := make(map[string]manager.ClientLimit, len(clients))
 	for _, client := range clients {
-		limits[client.Name] = manager.ClientLimit{IPs: client.IPLimit, Connections: client.ConnectionLimit}
+		limits[client.Name] = manager.ClientLimit{IPs: client.IPLimit, Connections: client.ConnectionLimit, Upload: client.UploadMbps, Download: client.DownloadMbps}
 	}
 	return limits, nil
 }

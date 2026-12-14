@@ -79,6 +79,7 @@ export default {
     system: "Система",
   },
   pages: {
+    pulse: "Pulse",
     login: "Вход",
     home: "Главная",
     inbounds: "Входящие",
@@ -310,6 +311,9 @@ export default {
     calendarMonth: "Календарный месяц",
     billingDay: "День месяца (1–31)",
     ipLimit: "Лимит активных IP",
+    deviceLimit: "Лимит устройств",
+    uploadMbps: "Отдача (Мбит/с)",
+    downloadMbps: "Загрузка (Мбит/с)",
     connectionLimit: "Лимит соединений",
     limitHint: "0 — без ограничений",
     name: "Имя",

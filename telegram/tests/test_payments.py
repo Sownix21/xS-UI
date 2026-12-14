@@ -46,3 +46,15 @@ async def test_blocked_buyer_does_not_block_admin_notification(monkeypatch):
         await worker.notifications(SimpleNamespace(bot=SimpleNamespace(send_message=send)))
     assert send.await_args.args[0] == 88
     worker.request.assert_awaited_with("ack", ID="one", Revision="delivered")
+
+
+async def test_reminders_check_access_and_ack_only_after_delivery():
+    worker = Payments(SimpleNamespace(telegram_clients={17: [2], 18: 2, 19: [3]},
+                                      user_has_client_access=lambda uid, cid: uid == 17))
+    event = dict(ClientID=2, Born=123, Status="Insufficient wallet funds", Name="test")
+    worker.request = AsyncMock(side_effect=[[event], True])
+    send = AsyncMock()
+    await worker.reminders(SimpleNamespace(bot=SimpleNamespace(send_message=send)))
+    send.assert_awaited_once()
+    assert send.await_args.args[0] == 17
+    worker.request.assert_awaited_with("reminded", ClientID=2, Born=123, Revision=event["Status"])

@@ -79,6 +79,7 @@ export default {
     system: "Phòng bán",
   },
   pages: {
+    pulse: "Pulse",
     login: "Đăng nhập",
     home: "Trang chủ",
     inbounds: "Đầu Vào",
@@ -310,6 +311,9 @@ export default {
     calendarMonth: "Tháng dương lịch",
     billingDay: "Ngày trong tháng (1–31)",
     ipLimit: "Giới hạn IP hoạt động",
+    deviceLimit: "Giới hạn thiết bị",
+    uploadMbps: "Tải lên (Mbps)",
+    downloadMbps: "Tải xuống (Mbps)",
     connectionLimit: "Giới hạn kết nối",
     limitHint: "0 là không giới hạn",
     name: "Tên",

@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>xS-Pay · Store</title>
+<style>
+:root{color-scheme:light dark;font:16px/1.5 system-ui;--accent:light-dark(#115d63,#9cead7);--line:color-mix(in srgb,currentColor 14%,transparent)}
+*{box-sizing:border-box}body{margin:0;min-height:100svh;background:radial-gradient(ellipse at 86% 0%,#30c8af25,transparent 65%),Canvas;color:CanvasText}
+main{width:min(100%,1020px);padding:clamp(18px,5vw,56px);margin:auto}header{display:flex;align-items:center;justify-content:space-between;gap:15px;color:var(--accent)}
+h1{font-size:clamp(30px,5vw,50px);letter-spacing:-.05em;line-height:1.12}h2{font-size:20px;margin-top:0}strong{font-size:26px;letter-spacing:-.035em}
+section{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,268px),1fr));gap:18px}
+article{overflow-wrap:anywhere;border-radius:26px;border:1px solid var(--line);background:#83b9ba0e;padding:22px;box-shadow:inset 0 1px #fff2;animation:show .3s ease-out}
+button,a,input{display:inline-block;font:inherit;border:1px solid var(--line);background:transparent;color:inherit;padding:10px 15px;border-radius:24px;max-width:100%;margin:4px 4px 4px 0}
+a,button{cursor:pointer;text-decoration:none;background:var(--accent);color:Canvas;font-weight:600;transition:transform .2s}
+button:active{transform:scale(.96)}small{opacity:.76}#message{color:var(--accent)}
+@media(prefers-reduced-motion:no-preference){@keyframes show{from{opacity:0;transform:translateY(6px)}}}
+</style></head>
+<body><main><header><b>◈ xS-Pay</b><button id="refresh">Refresh</button></header>
+<h1>Choose your subscription</h1><p role="status" id="message"></p>
+<section id="plans"></section><h2 id="orders"></h2><section id="history"></section>
+</main>
+{{if .Mini}}<script src="https://telegram.org/js/telegram-web-app.js"></script>{{end}}
+<script nonce="{{.Nonce}}">
+const mini={{.Mini}}, shop={{.Shop}}, tg=window.Telegram?.WebApp;
+const get=id=>document.getElementById(id);
+get('refresh').onclick=()=>location.reload();
+function add(parent,tag,text){const e=document.createElement(tag);e.textContent=text;parent.append(e);return e}
+async function request(data){
+ const r=await fetch(mini?'stars':'checkout',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data),redirect:'error'});
+ if(!r.ok)throw Error();
+ if(mini)return r.json();
+ location.reload()
+}
+function action(parent,label,fn){
+ const b=add(parent,'button',label);
+ b.onclick=async()=>{b.disabled=true;try{await fn()}catch{get('message').textContent='Check your order and refresh before retrying.'}finally{b.disabled=false}}
+}
+async function show(){
+ if(mini)tg.ready();
+ const s=mini?await request({Init:tg.initData}):shop;
+ get('message').textContent=mini?'Payments in Telegram Stars · Your bot will deliver your subscription.':'Use this browser to retrieve your order. Save your private dashboard link before clearing cookies.';
+ if(!s?.Offers?.length)add(get('plans'),'p','No new plans available.');
+ for(const o of s?.Offers||[]){
+ const card=add(get('plans'),'article','');
+ add(card,'h2',o.Title);
+ add(card,'strong',mini?o.Stars+' ★':o.Amount.toLocaleString()+' toman');
+ add(card,'p',o.Days+' days · '+o.GiB+' GiB');
+ const p=o.Policy;
+ if(p)add(card,'p',[[p.DeviceLimit,'devices'],[p.IPLimit,'IPs'],[p.ConnectionLimit,'connections'],[p.UploadMbps,'Mbps ↑'],[p.DownloadMbps,'Mbps ↓']].filter(v=>v[0]).map(v=>v.join(' ')).join(' · '));
+ if(p?.DeviceStrict)add(card,'small','Requires a compatible device ID. ');
+ if(!mini){
+ for(const method of o.Methods)action(card,method,()=>request({Index:o.Index,Revision:s.Revision,Method:method}));
+ }else action(card,'Pay with Stars',async()=>{const r=await request({Init:tg.initData,Index:o.Index,Revision:s.Revision});tg.openInvoice(r.url)});
+ }
+ if(s?.History?.length)get('orders').textContent='Your orders';
+ for(const i of s?.History||[]){
+ const row=add(get('history'),'article','');add(row,'h2',i.Title);add(row,'p',i.State+' · '+i.Method);
+ if(s.Issued?.[i.ID])add(row,'a','Open private dashboard').href='../p/'+encodeURIComponent(s.Issued[i.ID]);
+ if(i.State!=='open')continue;
+ add(row,'a','View invoice').href='../pay/invoice/'+encodeURIComponent(i.ID);
+ if(i.Card||i.Address){
+ add(row,'p',i.Card?i.Amount.toLocaleString()+' toman · '+i.Card+' · '+i.Holder:(i.Units/(i.Method==='ton'?1e9:1e6)).toFixed(i.Method==='ton'?9:6)+' '+i.Method+' · '+i.Address);
+ const ref=add(row,'input','');ref.placeholder=i.Card?'Bank tracking number':'Transaction hash';
+ const file=add(row,'input','');file.type='file';file.accept='image/jpeg,image/png';file.hidden=!i.Card;
+ action(row,'Submit',async()=>{let Receipt='';const f=file.files[0];if(f){if(f.size>900000)throw Error();Receipt=await new Promise((ok,fail)=>{const reader=new FileReader();reader.onload=()=>ok(reader.result.split(',')[1]);reader.onerror=fail;reader.readAsDataURL(f)})}
+ await request({ID:i.ID,Claim:ref.value.trim(),Method:i.Card?'':'tx',Receipt})});
+ }
+ }
+}
+show().catch(()=>get('message').textContent='Reopen the store from your bot or refresh the page.')
+</script></body></html>

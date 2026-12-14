@@ -79,6 +79,7 @@ export default {
     system: "System",
   },
   pages: {
+    pulse: "Pulse",
     login: "Login",
     home: "Overview",
     inbounds: "Inbounds",
@@ -310,6 +311,9 @@ export default {
     calendarMonth: "Calendar month",
     billingDay: "Billing day (1–31)",
     ipLimit: "Active IP limit",
+    deviceLimit: "Device limit",
+    uploadMbps: "Upload (Mbps)",
+    downloadMbps: "Download (Mbps)",
     connectionLimit: "Connection limit",
     limitHint: "0 means unlimited",
     name: "Name",

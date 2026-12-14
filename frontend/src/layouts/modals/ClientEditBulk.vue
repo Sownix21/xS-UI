@@ -162,8 +162,8 @@ export default {
     return {
       loading: false,
       actionMode: 'change_limits',
-      limits: {ipLimit: '', connectionLimit: ''},
-      limitKeys: ['ipLimit','connectionLimit'] as const,
+      limits: {ipLimit: '', connectionLimit: '', deviceLimit:'',uploadMbps:'',downloadMbps:''},
+      limitKeys: ['ipLimit', 'connectionLimit', 'deviceLimit', 'uploadMbps', 'downloadMbps'] as const,
       actionModes: [
         { title: i18n.global.t('bulk.connectionLimits'), value: 'connection_limits' },
         { title: i18n.global.t('bulk.changeLimits'), value: 'change_limits' },
@@ -195,7 +195,7 @@ export default {
     visible(newVal) {
       if (newVal) {
         this.actionMode = 'change_limits'
-        this.limits = { ipLimit: '', connectionLimit: '' }
+        this.limits = { ipLimit: '', connectionLimit: '', deviceLimit:'',uploadMbps:'',downloadMbps:'' }
         this.editData = { enable: true, addDays: 0, addVolume: 0, inboundTags: [] }
         this.selectedClients = { model: 'none', values: [] }
       }
@@ -226,7 +226,7 @@ export default {
       if (!this.validLimits) return
       this.loading = true
       if (this.actionMode === 'connection_limits') {
-        const patch: { ids: number[], ipLimit?: number, connectionLimit?: number } = {
+        const patch: { ids: number[], ipLimit?: number, connectionLimit?: number, deviceLimit?: number,uploadMbps?:number, downloadMbps?:number } = {
           ids: this.getTargetClients().flatMap(client => client.id == null ? [] : [client.id]),
         }
         for (const key of this.limitKeys) {

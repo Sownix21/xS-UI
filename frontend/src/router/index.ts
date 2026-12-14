@@ -21,6 +21,9 @@ const routes = [
         component: () => import('@/views/Home.vue'),
       },
       {
+        path: '/pulse', name: 'pages.pulse', component: () => import('@/views/Pulse.vue'),
+      },
+      {
         path: '/inbounds',
         name: 'pages.inbounds',
         component: () => import('@/views/Inbounds.vue'),

@@ -2,6 +2,8 @@ package sub
 
 import (
 	"fmt"
+	"github.com/Sownix21/xS-UI/database"
+	"github.com/Sownix21/xS-UI/database/model"
 	"net/http"
 	"strings"
 
@@ -45,6 +47,7 @@ func (s *SubHandler) initRouter(g *gin.RouterGroup) {
 	})
 	g.GET("/t/:token", s.subs)
 	registerPayments(g)
+	registerStore(g)
 	g.HEAD("/t/:token", s.subHeaders)
 	g.GET("/:subid", s.subs)
 	g.HEAD("/:subid", s.subHeaders)
@@ -57,6 +60,15 @@ func (s *SubHandler) subs(c *gin.Context) {
 	subId := c.Param("subid")
 	if token := c.Param("token"); token != "" {
 		subId = "/t/" + token
+	}
+	c.Header("Cache-Control", "private, no-store")
+	client, lookup := s.SubService.getClientBySubId(subId)
+	if lookup != nil {
+		c.String(400, "Error!")
+		return
+	}
+	if !s.authorizeDevice(c, client) {
+		return
 	}
 	format, isFormat := c.GetQuery("format")
 	if !isFormat {
@@ -171,4 +183,12 @@ func isRFC5987AttrChar(b byte) bool {
 	default:
 		return false
 	}
+}
+
+func (s *SubHandler) authorizeDevice(c *gin.Context, client *model.Client) bool {
+	if service.AdmitDevice(database.GetDB(), client, c.GetHeader("X-HWID"), c.GetHeader("X-Device-Model"), c.GetHeader("X-Device-OS")+" "+c.GetHeader("X-OS-Version"), c.Request.UserAgent(), c.ClientIP()) != nil {
+		c.Status(403)
+		return false
+	}
+	return true
 }

@@ -39,6 +39,11 @@
               type="password"
               required
             />
+            <v-text-field
+              v-model="otp"
+              label="Authenticator or recovery code (if enabled)"
+              autocomplete="one-time-code"
+            />
             <v-btn
               :loading="loading"
               type="submit"
@@ -110,6 +115,7 @@ const usernameRules = [
   },
 ]
 
+const otp = ref('')
 const password = ref('')
 const passwordRules = [
   (value: string) => {
@@ -124,7 +130,7 @@ const router = useRouter()
 const login = async () => {
   if (username.value == '' || password.value == '') return
   loading.value=true
-  const response = await HttpUtil.post('api/login',{user: username.value, pass: password.value})
+  const response = await HttpUtil.post('api/login',{user: username.value, pass: password.value, otp: otp.value})
   if(response.success){
     setAuthenticated()
     await router.replace('/')

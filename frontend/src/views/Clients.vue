@@ -253,9 +253,16 @@
             </button>
           </span>
           <small
-            v-if="item.ipLimit || item.connectionLimit"
+            v-if="item.ipLimit || item.connectionLimit || item.deviceLimit || item.uploadMbps || item.downloadMbps"
             class="client-limits"
           >
+            <ClientDevices
+              v-if="item.deviceLimit"
+              :id="item.id"
+              :name="item.name"
+              :limit="item.deviceLimit"
+            />
+            <span v-if="item.uploadMbps||item.downloadMbps">↑ {{ item.uploadMbps||'∞' }} ↓ {{ item.downloadMbps||'∞' }} Mbps</span>
             <span v-if="item.ipLimit">{{ $t('client.ipLimit') }} · {{ item.ipLimit }}</span>
             <span v-if="item.connectionLimit">{{ $t('client.connectionLimit') }} · {{ item.connectionLimit }}</span>
           </small>
@@ -453,6 +460,7 @@
 </template>
 <script lang="ts" setup>
 import Data from '@/store/modules/data'
+import ClientDevices from '@/components/ClientDevices.vue'
 import ClientModal from '@/layouts/modals/Client.vue'
 import ClientAddBulk from '@/layouts/modals/ClientAddBulk.vue'
 import ClientEditBulk from '@/layouts/modals/ClientEditBulk.vue'

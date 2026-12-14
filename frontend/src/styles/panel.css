@@ -11,6 +11,16 @@
     radial-gradient(ellipse at 15% 96%, rgba(195, 160, 107, .11), transparent 42rem), rgb(var(--v-theme-background));
   background-attachment: fixed;
 }
+/* Mobile browsers resize the visual viewport as their toolbars move. Paint
+   Classic's gradients once in document coordinates, including below the fold. */
+@media (hover: none), (pointer: coarse), (max-width: 960px) {
+  .panel-shell.v-application, .login-shell.v-application {
+    background-attachment: scroll;
+    background-position: top center, bottom center;
+    background-size: 100% 52rem, 100% 52rem;
+    background-repeat: no-repeat;
+  }
+}
 .v-application, .v-overlay { font-family: Roboto, 'Vazirmatn', system-ui, sans-serif; }
 .v-application .v-navigation-drawer, .panel-bar.v-toolbar {
   background: var(--glass);

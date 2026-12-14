@@ -1,0 +1,5 @@
+build/
+*.jks
+*.apk
+*.idsig
+hs_err_pid*.log

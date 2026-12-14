@@ -41,6 +41,15 @@
             class="client-editor-tabs"
           >
             <v-window-item value="t1">
+              <v-select
+                v-if="!id && plans.length"
+                label="Apply commercial plan"
+                :items="plans"
+                item-title="Title"
+                return-object
+                @update:model-value="applyPlan"
+              />
+
               <div class="client-form-row">
                 <div>
                   <v-switch
@@ -153,6 +162,27 @@
                     step="1"
                   />
                 </div>
+              </div>
+              <div class="client-form-row">
+                <div
+                  v-for="field in (['deviceLimit','uploadMbps','downloadMbps'] as const)"
+                  :key="field"
+                >
+                  <v-text-field
+                    v-model.number="client[field]"
+                    :label="$t('client.'+field)"
+                    :rules="[validLimit]"
+                    type="number"
+                    min="0"
+                    step="1"
+                    placeholder="0"
+                  />
+                </div>
+                <v-switch
+                  v-if="client.deviceLimit"
+                  v-model="client.deviceStrict"
+                  label="Require device ID on subscription fetch"
+                />
               </div>
               <div class="client-form-row">
                 <div>
@@ -426,6 +456,8 @@
 
 <script lang="ts">
 import { createClient, randomConfigs, updateConfigs, Link, shuffleConfigs } from '@/types/clients'
+import Http from '@/plugins/httputil'
+type Plan={Title:string,InboundIDs:string,GiB:number,Days:number,Policy?:{IPLimit:number,DeviceLimit:number,DeviceStrict:boolean,ConnectionLimit:number,UploadMbps:number,DownloadMbps:number,FirstUse:boolean,ResetDays:number}}
 import DatePick from '@/components/DateTime.vue'
 import { HumanReadable } from '@/plugins/utils'
 import Data from '@/store/modules/data'
@@ -453,6 +485,7 @@ export default {
   emits: ['close'],
   data() {
     return {
+      plans: [] as Plan[],
       billingDays: Array.from({ length: 31 }, (_, index) => index + 1),
       client: createClient(),
       title: "add",
@@ -538,6 +571,10 @@ export default {
         this.client = createClient()
         this.title = "add"
         this.clientConfig = randomConfigs('client')
+        if(this.visible){
+          const {obj}=await Http.get<Plan[]>('api/plans')
+          this.plans=obj?.filter(o=>!!o.InboundIDs)||[]
+        }
       }
       this.links = this.client.links?.filter(l => l.type == 'local')?? []
       this.extLinks = this.client.links?.filter(l => l.type == 'external')?? []
@@ -549,12 +586,19 @@ export default {
       this.updateData(0) // reset
       this.$emit('close')
     },
+    applyPlan(o:Plan|null){
+      if(!o)return
+      const p=o.Policy
+      Object.assign(this.client,{inbounds:o.InboundIDs.split(',').map(Number),volume:o.GiB*2**30,expiry:p?.FirstUse?0:Math.floor(Date.now()/1000)+o.Days*86400,
+        delayStart:!!p?.FirstUse,resetDays:p?.FirstUse?o.Days:p?.ResetDays||0,autoReset:!!p?.ResetDays,nextReset:p?.ResetDays?Math.floor(Date.now()/1000)+p.ResetDays*86400:0,
+        ipLimit:p?.IPLimit||0,connectionLimit:p?.ConnectionLimit||0,deviceLimit:p?.DeviceLimit||0,deviceStrict:!!p?.DeviceStrict,uploadMbps:p?.UploadMbps||0,downloadMbps:p?.DownloadMbps||0})
+    },
     validLimit(value: unknown) {
       const n = Number(value)
       return (Number.isInteger(n) && n >= 0 && n <= 4294967295) || this.$t('error.invalidData')
     },
     async saveChanges() {
-      for (const key of ['ipLimit', 'connectionLimit'] as const) {
+      for (const key of ['ipLimit', 'connectionLimit', 'deviceLimit', 'uploadMbps', 'downloadMbps'] as const) {
         if (this.validLimit(this.client[key] ?? 0) !== true) return
         this.client[key] = Number(this.client[key] || 0)
       }

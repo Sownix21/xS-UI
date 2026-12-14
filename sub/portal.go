@@ -80,12 +80,14 @@ func (s *SubHandler) portal(c *gin.Context) {
 			"happ://add/" + address + "?format=happ",
 			"ghostlane://add/" + address,
 		}
-		links, err := s.SubService.subscriptionLinks(&client)
-		if err != nil {
-			c.Status(500)
-			return
+		if !client.DeviceStrict || client.DeviceLimit == 0 {
+			links, err := s.SubService.subscriptionLinks(&client)
+			if err != nil {
+				c.Status(500)
+				return
+			}
+			configs = s.SubService.LinkService.GetLinks(&links, "all", "")
 		}
-		configs = s.SubService.LinkService.GetLinks(&links, "all", "")
 	}
 	if raw, ok := c.GetQuery("qr"); ok {
 		i, err := strconv.Atoi(raw)
@@ -125,8 +127,12 @@ func (s *SubHandler) portal(c *gin.Context) {
 		clear(appLinks[singBoxQRIndex:])
 	}
 	shop, _ := service.SubscriberShop(database.GetDB(), &client)
-	if err := view.Execute(c.Writer, gin.H{"Nonce": nonce, "Data": gin.H{"shop": shop, "name": client.Name, "apps": appLinks, "links": configs,
-		"stats": gin.H{"upload": client.Up, "download": client.Down, "total": client.Volume, "expire": client.Expiry, "ipLimit": client.IPLimit, "connectionLimit": client.ConnectionLimit, "nextReset": client.NextReset}, "active": active}}); err != nil {
+	var devices []model.Device
+	if client.DeviceLimit > 0 {
+		devices, _ = service.Devices(&client, false)
+	}
+	if err := view.Execute(c.Writer, gin.H{"Nonce": nonce, "Data": gin.H{"devices": devices, "forget": service.SelfManage(), "shop": shop, "name": client.Name, "apps": appLinks, "links": configs,
+		"stats": gin.H{"upload": client.Up, "download": client.Down, "total": client.Volume, "expire": client.Expiry, "deviceLimit": client.DeviceLimit, "strict": client.DeviceStrict, "uploadMbps": client.UploadMbps, "downloadMbps": client.DownloadMbps, "ipLimit": client.IPLimit, "connectionLimit": client.ConnectionLimit, "nextReset": client.NextReset}, "active": active}}); err != nil {
 		_ = c.Error(err)
 	}
 }

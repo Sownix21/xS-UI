@@ -79,6 +79,7 @@ export default {
     system: "سیستم",
   },
   pages: {
+    pulse: "Pulse",
     login: "ورود",
     home: "خانه",
     inbounds: "ورودی‌ها",
@@ -310,6 +311,9 @@ export default {
     calendarMonth: "ماه تقویمی",
     billingDay: "روز ماه (۱ تا ۳۱)",
     ipLimit: "سقف IP هم‌زمان",
+    deviceLimit: "حد دستگاه",
+    uploadMbps: "آپلود (Mbps)",
+    downloadMbps: "دانلود (Mbps)",
     connectionLimit: "سقف اتصال هم‌زمان",
     limitHint: "۰ یعنی نامحدود",
     name: "نام",

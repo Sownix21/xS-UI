@@ -76,6 +76,13 @@ api.interceptors.response.use(
     },
     (error) => {
         clearPending(error?.config)
+        if (error?.response?.status === 428 && !error.config.headers['X-Authenticator']) {
+            const code = window.prompt('Authenticator or recovery code')
+            if (code) {
+                error.config.headers['X-Authenticator'] = code.trim()
+                return api.request(error.config)
+            }
+        }
         return Promise.reject(error)
     }
 )

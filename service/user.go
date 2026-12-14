@@ -2,6 +2,7 @@ package service
 
 import (
 	"encoding/json"
+	"gorm.io/gorm"
 	"time"
 
 	"github.com/Sownix21/xS-UI/database"
@@ -72,12 +73,27 @@ func (s *UserService) UpdateFirstUser(username string, password string) error {
 	} else if err != nil {
 		return err
 	}
+	loginUser, newUser := user.Username, username
 	user.Username = username
 	user.Password = hashedPass
-	return db.Save(user).Error
+	return db.Transaction(func(tx *gorm.DB) error {
+		if err := tx.Save(user).Error; err != nil {
+			return err
+		}
+		if err := tx.Model(&model.Factor{}).Where("user=?", loginUser).Update("user", newUser).Error; err != nil {
+			return err
+		}
+		return tx.Where("user=?", loginUser).Delete(&model.LoginRecord{}).Error
+	})
 }
 
 func (s *UserService) Login(username string, password string, remoteIP string) (string, error) {
+	return s.LoginCode(username, password, remoteIP, "")
+}
+func (s *UserService) LoginCode(username, password, remoteIP, code string) (string, error) {
+	if IsBlocked(remoteIP) {
+		return "", common.NewError("too many failed attempts, try later")
+	}
 	if locked, remaining := LoginLockedOut(remoteIP); locked {
 		logger.Warning("login refused, too many failures from ", remoteIP)
 		return "", common.NewErrorf("too many failed attempts, try again in %d minute(s)",
@@ -85,8 +101,9 @@ func (s *UserService) Login(username string, password string, remoteIP string) (
 	}
 
 	user := s.CheckUser(username, password, remoteIP)
-	if user == nil {
+	if user == nil || !VerifyFactor(username, code) {
 		if NoteLoginFailure(remoteIP) {
+			PersistBan(remoteIP)
 			logger.Warning("login locked out for ", remoteIP, " after ", maxLoginFailures, " failed attempts")
 		}
 		// The message stays the same whether the user exists or not.
@@ -186,7 +203,15 @@ func (s *UserService) ChangePass(loginUser string, oldPass string, newUser strin
 	}
 	user.Username = newUser
 	user.Password = hashedPass
-	return db.Save(user).Error
+	return db.Transaction(func(tx *gorm.DB) error {
+		if err := tx.Save(user).Error; err != nil {
+			return err
+		}
+		if err := tx.Model(&model.Factor{}).Where("user=?", loginUser).Update("user", newUser).Error; err != nil {
+			return err
+		}
+		return tx.Where("user=?", loginUser).Delete(&model.LoginRecord{}).Error
+	})
 }
 
 func (s *UserService) LoadTokens() ([]byte, error) {

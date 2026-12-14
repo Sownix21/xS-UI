@@ -79,6 +79,7 @@ export default {
     system: "跟隨系統",
   },
   pages: {
+    pulse: "Pulse",
     login: "登入",
     home: "首頁",
     inbounds: "入站管理",
@@ -310,6 +311,9 @@ export default {
     calendarMonth: "曆月",
     billingDay: "帳單日（1–31）",
     ipLimit: "同時使用的 IP 上限",
+    deviceLimit: "裝置限制",
+    uploadMbps: "上傳 (Mbps)",
+    downloadMbps: "下載 (Mbps)",
     connectionLimit: "同時連線上限",
     limitHint: "0 表示無限制",
     name: "名稱",

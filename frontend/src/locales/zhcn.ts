@@ -79,6 +79,7 @@ export default {
     system: "跟随系统",
   },
   pages: {
+    pulse: "Pulse",
     login: "登录",
     home: "主页",
     inbounds: "入站管理",
@@ -310,6 +311,9 @@ export default {
     calendarMonth: "自然月",
     billingDay: "账单日（1–31）",
     ipLimit: "并发 IP 上限",
+    deviceLimit: "设备限制",
+    uploadMbps: "上传 (Mbps)",
+    downloadMbps: "下载 (Mbps)",
     connectionLimit: "并发连接上限",
     limitHint: "0 表示无限制",
     name: "名称",

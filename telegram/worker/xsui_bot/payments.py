@@ -2,8 +2,9 @@
 import asyncio
 import logging
 
-from telegram import InlineKeyboardButton, InlineKeyboardMarkup, LabeledPrice
-from telegram.error import Forbidden
+from telegram import WebAppInfo, InlineKeyboardButton, InlineKeyboardMarkup, LabeledPrice
+from telegram.error import BadRequest, Forbidden
+from .controls import label
 from telegram.ext import (
     ApplicationHandlerStop, CallbackQueryHandler, CommandHandler,
     MessageHandler, PreCheckoutQueryHandler, filters,
@@ -15,6 +16,9 @@ log = logging.getLogger(__name__)
 class Payments:
     def __init__(self, bot):
         self.b = bot
+
+    def text(self, uid, key):
+        return label(getattr(self.b, "user_language", lambda _: "en")(uid), key)
 
     async def request(self, action, **data):
         api = self.b.api_client
@@ -32,61 +36,134 @@ class Payments:
         # Settlement must not get intercepted by a wizard or membership check.
         app.add_handler(PreCheckoutQueryHandler(self.precheckout), group=-2)
         app.add_handler(MessageHandler(filters.SUCCESSFUL_PAYMENT, self.success), group=-2)
+        app.add_handler(CommandHandler("devices", self.devices, filters=filters.ChatType.PRIVATE))
         app.add_handler(CommandHandler("pay", self.menu, filters=filters.ChatType.PRIVATE))
         app.add_handler(CommandHandler("paysupport", self.support, filters=filters.ChatType.PRIVATE))
         app.add_handler(CallbackQueryHandler(self.choose, pattern=r"^xsp:"))
 
+    async def devices(self, update, context, cid=0, device=0):
+        uid = update.effective_user.id
+        if update.effective_chat.type != "private":
+            return
+        rows = []
+        text = "Devices"
+        if not cid:
+            ids = self.b.telegram_clients.get(uid, [])
+            clients = await self.b.get_client_map()
+            for item in (ids if isinstance(ids, list) else [ids]):
+                if item and self.b.user_has_client_access(uid, int(item)):
+                    label = (clients.get(int(item)) or {}).get("name") or str(item)
+                    rows.append([InlineKeyboardButton(label, callback_data=f"xsp:devices:{item}:0")])
+        elif self.b.user_has_client_access(uid, cid):
+            data = await self.request("forget" if device else "devices", ClientID=cid, UID=uid, Device=device)
+            text = f"{data['name']} · Devices · {data['limit'] or '∞'}"
+            for d in (data.get("devices") or [])[:25]:
+                name = (d["Label"] or d["App"] or "Device")[:38]
+                text += f"\n{name} · {d['System'][:28]}"
+                if data["forget"]:
+                    rows.append([InlineKeyboardButton("Forget " + name, callback_data=f"xsp:devices:{cid}:{d['ID']}")])
+        else:
+            return
+        await update.effective_message.reply_text(text, reply_markup=InlineKeyboardMarkup(rows[:60]) if rows else None)
+
     async def support(self, update, context):
         uid = update.effective_user.id
-        await context.bot.send_message(self.b.ADMIN_TELEGRAM_ID, f"xS-Pay · payment support requested by {uid}")
-        await update.message.reply_text("Payment support requested. Keep your Telegram transaction ID.")
+        if not await self.b.rate_limiter.check_rate_limit(uid):
+            return
+        await context.bot.send_message(self.b.ADMIN_TELEGRAM_ID, f"xS-Pay · {self.text(self.b.ADMIN_TELEGRAM_ID, 'help')} · {uid}")
+        await update.message.reply_text(self.text(uid, "support"))
 
-    async def menu(self, update, context):
+    async def menu(self, update, context, *, client=None, offset=0):
         uid = update.effective_user.id
+        if update.effective_chat.type != "private":
+            return
         ids = self.b.telegram_clients.get(uid, [])
         ids = ids if isinstance(ids, list) else [ids]
-        clients = [0] + [int(c) for c in ids if c and self.b.user_has_client_access(uid, int(c))]
-        page = 0
-        if update.callback_query:
-            page = int(update.callback_query.data.split(":")[-1])
+        ids = list(dict.fromkeys(int(c) for c in ids if c and self.b.user_has_client_access(uid, int(c))))
+        if client is not None and client != 0 and client not in ids:
+            return await update.effective_message.reply_text(self.b.tr(uid, "no_access"))
         rows = []
+        size = 8
+        title = "⭐ xS-Pay  ·  Telegram Stars"
+        if client is None and not ids:
+            client = 0
         try:
-            for cid in clients[page:page+6]:
-                menu = await self.request("menu", UID=uid, ClientID=cid)
-                for offer in menu.get("Offers") or []:
-                    text = f"{menu['Name']} · " if cid else ""
-                    text += f"{offer['Title']} · ⭐ {offer['Stars']}"
-                    callback = f"xsp:buy:{cid}:{offer['Index']}:{menu['Revision']}"
+            if client is None:
+                # One name lookup per page, independent of the number of offers.
+                clients = await self.b.get_client_map()
+                new = await self.request("menu", UID=uid, ClientID=0)
+                if new.get("Offers"):
+                    rows.append([InlineKeyboardButton("＋ " + self.text(uid, "new"), callback_data="xsp:client:0")])
+                for cid in ids[offset:offset+size]:
+                    name = (clients.get(cid) or {}).get("name") or f"#{cid}"
+                    rows.append([InlineKeyboardButton(str(name)[:56], callback_data=f"xsp:client:{cid}")])
+                count, prefix = len(ids), "xsp:page"
+                title += "\n" + self.b.tr(uid, "select_subscription", count=count)
+            else:
+                menu = await self.request("menu", UID=uid, ClientID=client)
+                offers = menu.get("Offers") or []
+                if client:
+                    title += "\n" + menu["Name"]
+                for offer in offers[offset:offset+size]:
+                    text = f"{offer['Title'][:44]}  ·  ⭐ {offer['Stars']}"
+                    callback = f"xsp:buy:{client}:{offer['Index']}:{menu['Revision']}"
                     rows.append([InlineKeyboardButton(text, callback_data=callback)])
+                count, prefix = len(offers), f"xsp:client:{client}"
+            store = (new if client is None else menu).get("Store")
+            if store:
+                rows.append([InlineKeyboardButton("◈ xS-Pay", web_app=WebAppInfo(url=store))])
+            if not rows:
+                title += "\n" + self.text(uid, "empty")
+            nav = []
+            if offset:
+                nav.append(InlineKeyboardButton("‹", callback_data=f"{prefix}:{max(0,offset-size)}"))
+            if offset+size < count:
+                nav.append(InlineKeyboardButton("›", callback_data=f"{prefix}:{offset+size}"))
+            if nav:
+                rows.append(nav)
+            if client is not None and ids:
+                rows.append([InlineKeyboardButton(self.b.tr(uid, "back_subscriptions"), callback_data="xsp:page:0")])
+            rows.append([InlineKeyboardButton(self.b.tr(uid, "main_menu"), callback_data="main_menu")])
+            markup = InlineKeyboardMarkup(rows)
+            if update.callback_query:
+                try:
+                    return await update.callback_query.edit_message_text(title, reply_markup=markup)
+                except BadRequest as exc:
+                    if "message is not modified" in str(exc).lower():
+                        return
+                    raise
+            await update.effective_message.reply_text(title, reply_markup=markup)
         except Exception:
-            await update.effective_message.reply_text("Payments are unavailable.")
-            return
-        if page:
-            rows.append([InlineKeyboardButton("‹", callback_data=f"xsp:page:{page-6}")])
-        if page+6 < len(clients):
-            rows.append([InlineKeyboardButton("›", callback_data=f"xsp:page:{page+6}")])
-        await update.effective_message.reply_text(
-            "xS-Pay · Telegram Stars" if rows else "No available offers.",
-            reply_markup=InlineKeyboardMarkup(rows) if rows else None,
-        )
+            log.warning("Payment menu unavailable")
+            await update.effective_message.reply_text(self.text(uid, "offline"))
 
     async def choose(self, update, context):
         query = update.callback_query
         await query.answer()
         if update.effective_chat.type != "private":
             return
-        if query.data.startswith("xsp:page:"):
-            return await self.menu(update, context)
         uid = update.effective_user.id
+        if not await self.b.rate_limiter.check_rate_limit(uid):
+            return
         try:
-            _, _, cid, idx, rev = query.data.split(":")
+            parts = query.data.split(":")
+            if len(parts) == 4 and parts[1] == "devices":
+                return await self.devices(update, context, int(parts[2]), int(parts[3]))
+            if parts[1] == "page" and len(parts) == 3:
+                return await self.menu(update, context, offset=max(0, int(parts[2])))
+            if parts[1] == "client" and len(parts) in (3, 4):
+                return await self.menu(update, context, client=int(parts[2]),
+                                       offset=max(0, int(parts[3])) if len(parts) == 4 else 0)
+            if len(parts) != 5 or parts[1] != "buy":
+                return
+            _, _, cid, idx, rev = parts
             if int(cid) and not self.b.user_has_client_access(uid, int(cid)):
                 return
             i = await self.request("invoice", UID=uid, ClientID=int(cid), Index=int(idx), Revision=rev)
             title = i["Title"]
-            detail = "Renew and reset quota" if i["Renew"] else "New subscription" if i["InboundIDs"] else "Wallet deposit" if i["TopUp"] else "Add-on"
+            detail = self.text(uid, "renew" if i["Renew"] else "new" if i["InboundIDs"] else "deposit" if i["TopUp"] else "extra")
             if i["Days"]:
-                detail += f" · {i['Days']} days"
+                detail += f" · {i['Days']} {self.text(uid, 'days')}"
             if i["GiB"]:
                 detail += f" · {i['GiB']} GiB"
             await context.bot.send_invoice(
@@ -95,7 +172,7 @@ class Payments:
                 prices=[LabeledPrice(title[:32], i["Units"])], start_parameter="xspay",
             )
         except Exception:
-            await query.message.reply_text("Offer unavailable. Refresh with /pay.")
+            await query.message.reply_text(self.text(uid, "expired"))
 
     async def precheckout(self, update, context):
         q = update.pre_checkout_query
@@ -109,7 +186,7 @@ class Payments:
                 ), timeout=6)
         except Exception:
             log.warning("xS-Pay checkout unavailable")
-        await q.answer(ok=bool(ok), error_message=None if ok else "Order expired or unavailable. Use /pay.")
+        await q.answer(ok=bool(ok), error_message=None if ok else self.text(q.from_user.id, "expired"))
         raise ApplicationHandlerStop
 
     async def success(self, update, context):
@@ -129,8 +206,29 @@ class Payments:
                 log.warning("xS-Pay settlement needs reconciliation")
         else:
             await context.bot.send_message(self.b.ADMIN_TELEGRAM_ID, f"Check Stars payment · {uid} · {key} · {payment.telegram_payment_charge_id}")
-            await update.message.reply_text("Payment received. Delivery is under review. /paysupport")
+            await update.message.reply_text(self.text(uid, "waiting") + " /paysupport")
         raise ApplicationHandlerStop
+
+    async def reminders(self, app):
+        pending = await self.request("reminders")
+        if not pending:
+            return
+        recipients = {}
+        for uid, ids in list(self.b.telegram_clients.items()):
+            for cid in ids if isinstance(ids, list) else [ids]:
+                if cid:
+                    recipients.setdefault(int(cid), set()).add(uid)
+        for item in pending:
+            cid, status = item["ClientID"], item["Status"]
+            if status != "Scheduled":
+                for uid in recipients.get(cid, ()):
+                    if not self.b.user_has_client_access(uid, cid):
+                        continue
+                    try:
+                        await app.bot.send_message(uid, f"xS-Pay · {item['Name']}\n{status} · /usage")
+                    except Forbidden:
+                        log.info("Buyer unavailable for renewal reminder")
+            await self.request("reminded", ClientID=cid, Born=item["Born"], Revision=status)
 
     async def notifications(self, app):
         while True:
@@ -141,19 +239,28 @@ class Payments:
                         uid = i.get("TelegramID")
                         if uid and i["State"] == "delivered" and i["IssuedID"]:
                             self.b.add_client_assignment(uid, i["IssuedID"])
-                        text = f"xS-Pay · {i['State']} · {i['Title']} · {i['Amount']:,} toman · {i['Method']}"
+                        def summary(recipient):
+                            return (f"xS-Pay  ·  {self.text(recipient, i['State'])}\n"
+                                    f"{i['Title']}  ·  {i['Amount']:,} {self.text(recipient, 'toman')}\n"
+                                    f"{i['Method']}  ·  #{i['ID'][-8:]}")
                         if uid and i["State"] == "delivered":
                             try:
-                                await app.bot.send_message(uid, text + "\n/usage")
+                                await app.bot.send_message(uid, summary(uid) + "\n/usage")
                             except Forbidden:
                                 # A buyer blocking the bot must not block the admin queue.
                                 log.info("Buyer unavailable for payment notification")
-                        await app.bot.send_message(self.b.ADMIN_TELEGRAM_ID,
-                                                   text + f"\n{i['Name']} · Settings → xS-Pay")
+                        admin = self.b.ADMIN_TELEGRAM_ID
+                        location = self.b.tr(admin, "settings") if hasattr(self.b, "tr") else "Settings"
+                        await app.bot.send_message(admin, summary(admin) + f"\n{i['Name']} · {location} → xS-Pay")
                         await self.request("ack", ID=i["ID"], Revision=i["State"])
                     except Exception:
                         log.warning("Payment notification pending")
             except Exception:
                 self.b.xs_pay_enabled = False
                 log.debug("xS-Pay notification poll unavailable")
+            if getattr(self.b, "telegram_clients", None):
+                try:
+                    await self.reminders(app)
+                except Exception:
+                    log.warning("Renewal reminder pending")
             await asyncio.sleep(30)

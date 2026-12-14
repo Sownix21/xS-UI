@@ -128,7 +128,13 @@ func checkoutHost(raw, domain string) bool {
 	u, e := url.Parse(raw)
 	return e == nil && u.Scheme == "https" && u.User == nil && u.Port() == "" && (u.Hostname() == domain || strings.HasSuffix(u.Hostname(), "."+domain))
 }
-func createPayment(i model.Invoice, p PaymentConfig) (string, string, error) {
+
+const kartikPayments = "https://panel.kartik.club/api/web/v1/payments"
+
+var kartikID = regexp.MustCompile("^[a-zA-Z0-9_-]{1,100}$")
+
+func createPayment(invoice *model.Invoice, p PaymentConfig) (string, string, error) {
+	i := *invoice
 	g := p.Gateways[i.Method]
 	key := g.Key
 	back := strings.TrimRight(p.Base, "/") + "/pay/callback/" + i.Callback
@@ -138,6 +144,23 @@ func createPayment(i model.Invoice, p PaymentConfig) (string, string, error) {
 	var r fields
 	var ref, link string
 	switch i.Method {
+	case "kartik":
+		if !strings.HasPrefix(key, "kartik_live_") || i.Amount < 1000 || i.Amount > 100000000 {
+			return "", "", errCheckout
+		}
+		r = provider(kartikPayments, fields{"orderId": i.ID, "amountToman": i.Amount, "callbackUrl": back}, map[string]string{"Authorization": "Bearer " + key}).obj("payment")
+		expires, e := time.Parse(time.RFC3339, r.str("expiresAt"))
+		payable, err := strconv.ParseInt(r.str("amountToman"), 10, 64)
+		u, badURL := url.Parse(r.str("payUrl"))
+		if e != nil || expires.Unix() <= time.Now().Unix() || err != nil || payable < i.Amount || r["test"] != false ||
+			r.str("orderId") != i.ID || !r.amount("priceToman", i.Amount) || r.str("status") != "pending" || !kartikID.MatchString(r.str("id")) ||
+			badURL != nil || u.Scheme != "https" || u.Host != "panel.kartik.club" || u.User != nil || !strings.HasPrefix(u.Path, "/p/") {
+			return "", "", errCheckout
+		}
+		// The provider reserves a unique amount for its own payment window.
+		// Fulfillment and wallet credit use the original order price.
+		invoice.Units, invoice.Expires = payable, expires.Unix()
+		return r.str("id"), u.String(), nil
 	case "zarinpal":
 		r = provider(zarin+"request.json", fields{"merchant_id": key, "amount": rial, "currency": "IRR", "description": "Subscription " + order, "callback_url": back}, nil).obj("data")
 		if r.str("code") == "100" {
@@ -216,6 +239,19 @@ func checkPayment(i model.Invoice, g Gateway, f url.Values) (string, error) {
 	var r fields
 	ok := false
 	switch i.Method {
+	case "kartik":
+		if !strings.HasPrefix(key, "kartik_live_") || !kartikID.MatchString(ref) || i.Units < i.Amount {
+			break
+		}
+		r = provider(kartikPayments+"/"+ref+"/verify", fields{"orderId": i.ID, "amountToman": i.Amount}, map[string]string{"Authorization": "Bearer " + key})
+		p := r.obj("payment")
+		if p.str("id") != ref || p.str("orderId") != i.ID || !p.amount("priceToman", i.Amount) || !p.amount("amountToman", i.Units) || p["test"] == true {
+			break
+		}
+		if r["verified"] == false && (p.str("status") == "expired" || p.str("status") == "canceled") {
+			database.GetDB().Model(&model.Invoice{}).Where("id=? AND state='open'", i.ID).Update("state", "expired")
+		}
+		ok = r["verified"] == true && r["alreadyVerified"] == false && p.str("status") == "paid"
 	case "zarinpal":
 		if f.Get("Authority") != ref || f.Get("Status") != "OK" {
 			break

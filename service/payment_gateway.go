@@ -21,11 +21,13 @@ import (
 
 type Gateway struct {
 	Enabled                bool
+	RateSource             string
+	Margin                 int
 	Key, Merchant, Address string
 	Rate                   int64 // toman per whole currency unit
 }
 
-var webMethods = []string{"zarinpal", "zibal", "nextpay", "aqaye", "vandar", "paystar", "bitpay", "nowpayments", "plisio", "trx", "ton"}
+var webMethods = []string{"kartik", "zarinpal", "zibal", "nextpay", "aqaye", "vandar", "paystar", "bitpay", "nowpayments", "plisio", "trx", "ton"}
 
 const hiddenKey = "••••••••"
 
@@ -51,6 +53,9 @@ func (p PaymentConfig) validateMethods() error {
 		return errors.New("receipt assistance needs card transfers and an OpenAI key")
 	}
 	for name, g := range p.Gateways {
+		if g.Margin < 0 || g.Margin > 50 || g.RateSource != "" && g.RateSource != "feed" {
+			return errors.New("invalid rate settings")
+		}
 		if !slices.Contains(webMethods, name) && name != "stars" {
 			return errors.New("unknown payment method")
 		}
@@ -63,6 +68,11 @@ func (p PaymentConfig) validateMethods() error {
 			}
 		}
 		switch name {
+		case "kartik":
+			needsBase = true
+			if !strings.HasPrefix(g.Key, "kartik_live_") || len(g.Key) <= len("kartik_live_") {
+				return errors.New("Kartik requires a live website API key")
+			}
 		case "stars":
 		case "trx":
 			if !validTron(g.Address) {
@@ -156,6 +166,7 @@ func scaled(amount, scale, rate int64) (int64, error) {
 }
 func prepareExternal(i *model.Invoice, p PaymentConfig) error {
 	g := p.Gateways[i.Method]
+	g.Rate = quoteRate(i.Method, g)
 	if !g.Enabled {
 		return errCheckout
 	}
@@ -188,12 +199,13 @@ func prepareExternal(i *model.Invoice, p PaymentConfig) error {
 }
 func openGateway(i model.Invoice, p PaymentConfig) error {
 	db := database.GetDB()
-	ref, link, err := createPayment(i, p)
+	ref, link, err := createPayment(&i, p)
+	reportGateway(i.Method, err == nil && ref != "" && link != "")
 	if err != nil || ref == "" || link == "" {
 		db.Model(&model.Invoice{}).Where("id=? AND state='creating'", i.ID).Update("state", "failed")
 		return errors.New("gateway did not open")
 	}
-	res := db.Model(&model.Invoice{}).Where("id=? AND state='creating'", i.ID).Updates(map[string]any{"provider_ref": ref, "payment_url": link, "state": "open"})
+	res := db.Model(&model.Invoice{}).Where("id=? AND state='creating' AND expires>?", i.ID, time.Now().Unix()).Updates(map[string]any{"provider_ref": ref, "payment_url": link, "state": "open", "units": i.Units, "expires": i.Expires})
 	if res.Error != nil || res.RowsAffected != 1 {
 		return errCheckout
 	}
@@ -284,11 +296,11 @@ func grantPaid(id string) error {
 		if inv.State == "delivered" {
 			return nil
 		}
-		if inv.State != "paid" {
+		if inv.State != "paid" || inv.RefundPending != "" {
 			return errCheckout
 		}
 		var c model.Client
-		newBuyer := inv.Method == "stars" && inv.ClientID == 0 && inv.InboundIDs != ""
+		newBuyer := inv.ClientID == 0 && inv.InboundIDs != ""
 		if !newBuyer && tx.Where("id=? AND created_at=?", inv.ClientID, inv.ClientCreated).First(&c).Error != nil {
 			return errCheckout
 		}
@@ -297,6 +309,12 @@ func grantPaid(id string) error {
 		}
 		return tx.Save(&inv).Error
 	})
+	if err != nil {
+		result := database.GetDB().Model(&model.Invoice{}).Where("id=? AND state='paid' AND refund_pending=''", id).UpdateColumn("failures", gorm.Expr("failures+1"))
+		if result.RowsAffected > 0 {
+			noteFailure(id)
+		}
+	}
 	if err == nil {
 		syncPayments()
 	}
@@ -307,7 +325,7 @@ func ReconcilePayments() {
 	now := time.Now().Unix()
 	cleanPayments(db, now)
 	var pending []model.Invoice
-	if db.Omit("receipt").Where("state='paid' OR (state='open' AND expires>? AND (method IN ('plisio','trx','ton') OR (method='nowpayments' AND tx_hash<>'')))", now-86400).Order("checked ASC").Limit(16).Find(&pending).Error != nil {
+	if db.Omit("receipt").Where("(state='paid' AND failures<5 AND refund_pending='') OR (state='open' AND expires>? AND (method IN ('kartik','plisio','trx','ton') OR (method='nowpayments' AND tx_hash<>'')))", now-86400).Order("checked ASC").Limit(16).Find(&pending).Error != nil {
 		return
 	}
 	for _, i := range pending {

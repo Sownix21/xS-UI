@@ -726,3 +726,7 @@ func (b *Box) RecentIPRejections() map[string]int64 {
 func (b *Box) SetClientLimits(limits map[string]manager.ClientLimit) {
 	b.inbound.ClientLimits.Replace(limits)
 }
+
+func (b *Box) ActiveConnections() map[string]uint32 {
+	return b.inbound.ClientLimits.ActiveConnections()
+}

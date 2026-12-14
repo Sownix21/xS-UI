@@ -27,8 +27,14 @@ func TestPaymentProviders(t *testing.T) {
 			g := Gateway{Enabled: true, Key: "fixture", Merchant: "merchant", Address: "receiver", Rate: 240}
 			p := PaymentConfig{Gateways: map[string]Gateway{method: g}, Base: "https://shop.example/sub/"}
 			order := orderNumber(i)
+			if method == "kartik" {
+				i.Amount = 3000
+				g.Key = "kartik_live_fixture"
+				p.Gateways[method] = g
+			}
 			inputs := url.Values{"Authority": {"42"}, "Status": {"OK"}, "trackId": {"42"}, "trans_id": {"42"}, "order_id": {order}, "transid": {"42"}, "token": {"42"}, "payment_status": {"OK"}, "ref_num": {"42"}, "status": {"1"}, "id_get": {"42"}, "payment_id": {"987"}}
 			responses := map[string][2]string{
+				"kartik":      {`{"payment":{"id":"42","status":"pending","orderId":"test-1234","test":false,"priceToman":3000,"amountToman":3142,"expiresAt":"2099-01-01T00:00:00Z","payUrl":"https://panel.kartik.club/p/abc"}}`, `{"verified":true,"alreadyVerified":false,"payment":{"id":"42","orderId":"test-1234","priceToman":3000,"amountToman":3142,"status":"paid"}}`},
 				"zarinpal":    {`{"data":{"authority":"42","code":100}}`, `{"data":{"code":100,"ref_id":13}}`},
 				"zibal":       {`{"trackId":42,"result":100}`, `{"amount":3000,"orderId":"` + order + `","result":100}`},
 				"nextpay":     {`{"trans_id":"42","code":-1}`, `{"code":0}`},
@@ -53,7 +59,7 @@ func TestPaymentProviders(t *testing.T) {
 				return response
 			})}
 			if response != "" {
-				ref, link, e := createPayment(i, p)
+				ref, link, e := createPayment(&i, p)
 				if e != nil || ref != "42" || link == "" {
 					t.Fatalf("invoice %s %v", ref, e)
 				}
@@ -67,7 +73,7 @@ func TestPaymentProviders(t *testing.T) {
 			if _, e := checkPayment(i, g, inputs); e != nil {
 				t.Fatal(e)
 			}
-			if method == "trx" || method == "ton" || method == "plisio" || method == "nowpayments" {
+			if method == "kartik" || method == "trx" || method == "ton" || method == "plisio" || method == "nowpayments" {
 				i.Units++
 				if _, e := checkPayment(i, g, inputs); e == nil {
 					t.Fatal("underpayment accepted")

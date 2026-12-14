@@ -59,6 +59,10 @@ type Client struct {
 	Remark             string          `json:"remark" form:"remark"`
 
 	IPLimit         uint32 `json:"ipLimit" gorm:"default:0;not null"`
+	DeviceLimit     uint32 `json:"deviceLimit" gorm:"default:0;not null"`
+	DeviceStrict    bool   `json:"deviceStrict" gorm:"default:0;not null"`
+	UploadMbps      uint32 `json:"uploadMbps" gorm:"default:0;not null"`
+	DownloadMbps    uint32 `json:"downloadMbps" gorm:"default:0;not null"`
 	ConnectionLimit uint32 `json:"connectionLimit" gorm:"default:0;not null"`
 
 	// Timestamps (unix seconds): creation time and last time the client had traffic

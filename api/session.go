@@ -71,6 +71,11 @@ func requestIsHTTPS(c *gin.Context) bool {
 
 func SetLoginUser(c *gin.Context, userName string, maxAge int) error {
 	s := sessions.Default(c)
+	id, err := newLogin(c, userName, maxAge)
+	if err != nil {
+		return err
+	}
+	s.Set("sid", id)
 	s.Set(loginUser, userName)
 	s.Options(sessionOptions(c, maxAge))
 	return s.Save()
@@ -92,6 +97,10 @@ func GetLoginUser(c *gin.Context) string {
 	if !ok {
 		return ""
 	}
+	id, _ := s.Get("sid").(string)
+	if !validLogin(c, id, objStr) {
+		return ""
+	}
 	return objStr
 }
 
@@ -101,6 +110,7 @@ func IsLogin(c *gin.Context) bool {
 
 func ClearSession(c *gin.Context) {
 	s := sessions.Default(c)
+	endLogin(c)
 	s.Clear()
 	// Same attributes as the cookie being replaced. A browser matches the
 	// deletion against Path and Secure, so an expiry written with different

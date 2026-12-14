@@ -35,8 +35,13 @@ func (a *APIHandler) initRouter(g *gin.RouterGroup) {
 func (a *APIHandler) postHandler(c *gin.Context) {
 	loginUser := GetLoginUser(c)
 	action := c.Param("postAction")
+	if action != "login" && action != "logout" && !stepUp(c, loginUser) {
+		return
+	}
 
 	switch action {
+	case "operations":
+		operations(c, loginUser)
 	case "payments":
 		var req struct {
 			Revision, ID, Reference string
@@ -95,8 +100,16 @@ func (a *APIHandler) postHandler(c *gin.Context) {
 
 func (a *APIHandler) getHandler(c *gin.Context) {
 	action := c.Param("getAction")
+	if (action == "getdb" || action == "payments" || action == "users") && !stepUp(c, GetLoginUser(c)) {
+		return
+	}
 
 	switch action {
+	case "plans":
+		plans, err := service.Plans()
+		jsonObj(c, plans, err)
+	case "pulse":
+		jsonObj(c, service.Pulse(), nil)
 	case "payments":
 		c.Header("Cache-Control", "no-store")
 		if id := c.Query("receipt"); id != "" {

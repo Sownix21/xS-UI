@@ -1,4 +1,5 @@
 <template>
+  <AccountSecurity />
   <AdminModal
     v-model="editModal.visible"
     :visible="editModal.visible"
@@ -110,6 +111,7 @@
 </template>
 
 <script lang="ts" setup>
+import AccountSecurity from "@/components/AccountSecurity.vue"
 import AdminModal from '@/layouts/modals/Admin.vue'
 import ChangeModal  from '@/layouts/modals/Changes.vue'
 import TokenModal from '@/layouts/modals/Token.vue'

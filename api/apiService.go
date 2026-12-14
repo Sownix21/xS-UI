@@ -354,7 +354,7 @@ func (a *ApiService) postActions(c *gin.Context) (string, json.RawMessage, error
 
 func (a *ApiService) Login(c *gin.Context) {
 	remoteIP := getRemoteIp(c)
-	loginUser, err := a.UserService.Login(c.Request.FormValue("user"), c.Request.FormValue("pass"), remoteIP)
+	loginUser, err := a.UserService.LoginCode(c.Request.FormValue("user"), c.Request.FormValue("pass"), remoteIP, c.Request.FormValue("otp"))
 	if err != nil {
 		jsonMsg(c, "", err)
 		return

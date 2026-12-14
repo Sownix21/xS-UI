@@ -3,15 +3,29 @@
     v-if="config"
     class="xs-pay"
   >
+    <details
+      class="guide"
+      :open="!config.Offers.length"
+    >
+      <summary>{{ t('setup') }}</summary>
+      <ol>
+        <li
+          v-for="step in ['step1','step2','step3']"
+          :key="step"
+        >
+          {{ t(step) }}
+        </li>
+      </ol>
+    </details>
     <div class="line">
       <v-switch
         v-model="config.CardEnabled"
-        label="Card transfer"
+        :label="t('card')"
         hide-details
       />
       <v-switch
         v-model="config.WalletEnabled"
-        label="Subscriber wallet"
+        :label="t('wallet')"
         hide-details
         @update:model-value="v => { if (!v && config) config.Cashback = 0 }"
       />
@@ -20,39 +34,42 @@
         :loading="busy"
         @click="save"
       >
-        Save payments
+        {{ t('save') }}
       </v-btn>
     </div>
-    <p>Prices in toman. Verify deposits in your bank before approving. Access to a dashboard allows spending its wallet on that subscription.</p>
+    <p>{{ t('safety') }}</p>
     <div class="line">
       <v-text-field
         v-model.number="config.Minutes"
         type="number"
-        label="Invoice lifetime (minutes)"
+        :label="t('minutes')"
         hide-details
       />
       <v-text-field
         v-if="config.WalletEnabled"
         v-model.number="config.Cashback"
         type="number"
-        label="Card purchase cashback (%)"
+        :label="t('reward')"
         hide-details
       />
       <v-text-field
         v-if="config.WalletEnabled"
         v-model.number="config.Minimum"
         type="number"
-        label="Cashback minimum"
+        :label="t('minimum')"
         hide-details
       />
     </div>
-    <div class="line">
-      <h3>Destination cards</h3>
+    <div
+      v-if="config.CardEnabled || config.Cards.length"
+      class="line"
+    >
+      <h3>{{ t('cards') }}</h3>
       <v-btn
         variant="tonal"
         @click="config.Cards.push({ Number: '', Holder: '' })"
       >
-        Add card
+        {{ t('addCard') }}
       </v-btn>
     </div>
     <div
@@ -62,19 +79,19 @@
     >
       <v-text-field
         v-model.trim="card.Number"
-        label="Card number"
+        :label="t('number')"
         maxlength="16"
         dir="ltr"
         hide-details
       />
       <v-text-field
         v-model.trim="card.Holder"
-        label="Cardholder"
+        :label="t('holder')"
         hide-details
       />
       <v-btn
         icon="mdi-delete-outline"
-        aria-label="Remove card"
+        :aria-label="t('removeCard')"
         @click="config.Cards.splice(i,1)"
       />
     </div>
@@ -84,27 +101,45 @@
     >
       <v-switch
         v-model="config.SMSEnabled"
-        label="Match forwarded deposits for review"
+        :label="t('sms')"
         hide-details
       />
       <template v-if="config.SMSEnabled">
         <v-switch
           v-model="config.MatchDiscount"
-          label="Discount overlapping purchases by up to 20 toman for matching"
+          :label="t('discount')"
           hide-details
         />
-        <p>Wallet deposits keep their full amount. An SMS never approves a payment.</p>
+        <p>{{ t('smsNote') }}</p>
         <v-text-field
           v-model.trim="config.SMSKey"
           type="password"
           autocomplete="new-password"
-          label="SMS bearer token · 32+ random characters"
+          :label="t('token')"
         />
-        <p>POST deposit notifications as JSON {"text":"…"} to your HTTPS subscription base + /pay/deposit. Use Authorization Bearer with this token. Only matching hints are retained.</p>
+        <p>{{ t('pair') }}</p>
+        <div class="line">
+          <v-btn
+            variant="tonal"
+            @click="generateToken"
+          >
+            {{ t('generate') }}
+          </v-btn>
+          <v-btn
+            v-if="config.SMSKey && config.SMSKey !== '••••••••'"
+            @click="copyToken"
+          >
+            {{ t('copy') }}
+          </v-btn>
+        </div>
+        <code
+          v-if="config.Base"
+          dir="ltr"
+        >{{ config.Base.replace(/\/+$/, '') }}/pay/deposit</code>
       </template>
       <v-switch
         v-model="config.AIEnabled"
-        label="Offer optional OpenAI receipt analysis"
+        :label="t('ai')"
         hide-details
       />
       <v-text-field
@@ -112,16 +147,16 @@
         v-model.trim="config.AIKey"
         autocomplete="new-password"
         type="password"
-        label="OpenAI API key"
+        :label="t('aiKey')"
       />
     </div>
-    <h3>Payment providers</h3>
+    <h3>{{ t('providers') }}</h3>
     <v-text-field
       v-model.trim="config.Base"
-      label="Public HTTPS subscription base, including path"
+      :label="t('base')"
       placeholder="https://example.com/sub/"
       persistent-hint
-      hint="Required for hosted providers and new subscriptions. Use the same public path as subscriber dashboards."
+      :hint="t('baseHint')"
     />
     <div class="providers">
       <div
@@ -139,7 +174,7 @@
           <v-text-field
             v-if="id === 'paystar'"
             v-model.trim="config.Gateways[id].Merchant"
-            label="Gateway ID"
+            :label="t('gateway')"
             hide-details
           />
           <v-text-field
@@ -153,7 +188,7 @@
           <v-text-field
             v-if="['trx','ton'].includes(id)"
             v-model.trim="config.Gateways[id].Address"
-            :label="id === 'trx' ? 'TRON address' : 'TON raw address · 0:…'"
+            :label="id === 'trx' ? t('tron') : t('ton')"
             dir="ltr"
             hide-details
           />
@@ -162,21 +197,65 @@
             v-model.number="config.Gateways[id].Rate"
             type="number"
             min="1"
-            :label="'Toman per ' + rateUnits[id]"
+            :label="t('rate', { unit: rateUnits[id] })"
             hide-details
           />
-          <small v-if="id === 'stars'">In the connected Telegram bot, use /pay for assigned clients.</small>
+          <template v-if="rateUnits[id]">
+            <v-select
+              v-model="config.Gateways[id].RateSource"
+              :items="[{title:'Manual',value:''},{title:'Automatic with manual fallback',value:'feed'}]"
+              label="Exchange rate source"
+            />
+            <v-text-field
+              v-if="config.Gateways[id].RateSource"
+              v-model.number="config.Gateways[id].Margin"
+              label="Margin (%)"
+              min="0"
+              max="50"
+              type="number"
+            />
+          </template>
+          <small v-if="overview?.Health?.[id]?.Last">
+            {{ overview.Health[id].Down?'Unavailable · hidden':overview.Health[id].Failures?'Probe failed':'Reachable' }} · {{ new Date(overview.Health[id].Last*1000).toLocaleTimeString(numberLocale) }}
+          </small>
+          <small v-if="config.Gateways[id].RateSource==='feed'">
+            {{ overview?.Health?.[id]?.Rate && Date.now()-overview.Health[id].Quoted*1000 < 1800000 ? 'Feed · '+overview.Health[id].Rate : 'Using manual fallback' }}
+          </small>
+          <small v-if="id === 'stars'">{{ t('stars') }}</small>
+          <small v-if="id === 'kartik'">
+            {{ t('kartikHint') }}
+            <a
+              href="https://kartik.club/docs"
+              target="_blank"
+              rel="noreferrer"
+            >Kartik API</a>
+          </small>
         </template>
       </div>
     </div>
-    <p>Rates are manual. Outstanding orders keep their original price. Settle outstanding invoices before replacing credentials.</p>
+    <p>{{ t('rates') }}</p>
     <div class="line">
-      <h3>Subscriber offers</h3>
+      <v-switch
+        v-model="config.Storefront"
+        label="Public storefront and Telegram Mini App"
+      />
+      <v-switch
+        v-model="config.AutoRenew"
+        :disabled="!config.WalletEnabled"
+        label="Offer wallet auto-renewal"
+      />
+    </div>
+    <small v-if="config.Storefront">{{ config.Base.replace(/\/$/,'') }}/store/ · New subscriptions only</small>
+    <v-alert v-if="overview?.Paused">
+      New sales paused after repeated provisioning failures. Check paid invoices.
+    </v-alert>
+    <div class="line">
+      <h3>{{ t('offers') }}</h3>
       <v-btn
         variant="tonal"
         @click="config.Offers.push({ Title: '', Amount: 0, Days: 0, GiB: 0, TopUp: false, InboundIDs: '', Renew: false })"
       >
-        Add offer
+        {{ t('addOffer') }}
       </v-btn>
     </div>
     <div
@@ -186,34 +265,34 @@
     >
       <v-text-field
         v-model.trim="o.Title"
-        label="Title"
+        :label="t('title')"
         hide-details
       />
       <v-text-field
         v-model.number="o.Amount"
         type="number"
-        label="Price"
+        :label="t('price')"
         hide-details
       />
       <v-switch
         v-model="o.TopUp"
-        label="Deposit"
+        :label="t('deposit')"
         hide-details
-        @update:model-value="v => { if (v) { o.Days = o.GiB = 0; o.Renew = false; o.InboundIDs = '' } }"
+        @update:model-value="v => { if (v) { o.Days = o.GiB = 0; o.Renew = false; o.Policy = null; o.InboundIDs = '' } }"
       />
       <template v-if="!o.TopUp">
         <v-select
           :model-value="o.Renew ? 'Renew' : o.InboundIDs ? 'New' : 'Add-on'"
-          label="Fulfilment"
-          :items="['Add-on','Renew','New']"
+          :label="t('fulfil')"
+          :items="[{title:t('addon'),value:'Add-on'},{title:t('renew'),value:'Renew'},{title:t('new'),value:'New'}]"
           hide-details
-          @update:model-value="v => { o.Renew = v === 'Renew'; o.InboundIDs = v === 'New' ? ' ' : '' }"
+          @update:model-value="v => { o.Renew = v === 'Renew'; o.InboundIDs = v === 'New' ? ' ' : ''; if(v === 'Add-on') o.Policy = null; if(o.Renew && o.Policy) o.Policy.FirstUse = false }"
         />
         <v-select
           v-if="o.InboundIDs"
           :model-value="o.InboundIDs.split(',').map(Number).filter(Boolean)"
           :items="inboundItems"
-          label="Inbounds"
+          :label="t('inbounds')"
           multiple
           chips
           hide-details
@@ -222,56 +301,155 @@
         <v-text-field
           v-model.number="o.Days"
           type="number"
-          :label="o.Renew || o.InboundIDs ? 'Plan days' : 'Extra days'"
+          :label="o.Renew || o.InboundIDs ? t('days') : t('extra')"
           hide-details
         />
         <v-text-field
           v-model.number="o.GiB"
           type="number"
-          :label="o.Renew || o.InboundIDs ? 'Quota (GiB)' : 'Extra GiB'"
+          :label="o.Renew || o.InboundIDs ? t('quota') : t('gib')"
           hide-details
         />
       </template>
+      <details
+        v-if="!o.TopUp&&(o.InboundIDs||o.Renew)"
+        style="flex-basis:100%"
+      >
+        <summary>Plan limits and activation</summary>
+        <v-switch
+          :model-value="!!o.Policy"
+          label="Apply plan policy"
+          @update:model-value="v=>o.Policy=v?defaults():null"
+        />
+        <div
+          v-if="o.Policy"
+          class="line"
+        >
+          <v-text-field
+            v-for="k in planFields"
+            :key="k"
+            v-model.number="o.Policy[k]"
+            :label="planLabels[k]"
+            :disabled="k==='ResetDays' && o.Policy.FirstUse"
+            type="number"
+            min="0"
+          />
+          <v-switch
+            v-if="o.Policy.DeviceLimit"
+            v-model="o.Policy.DeviceStrict"
+            label="Require device ID"
+          />
+          <v-switch
+            v-if="!o.Renew&&!o.Policy.ResetDays"
+            v-model="o.Policy.FirstUse"
+            label="Start on first traffic"
+          />
+        </div>
+      </details>
       <v-btn
         icon="mdi-delete-outline"
-        aria-label="Remove offer"
+        :aria-label="t('removeOffer')"
         @click="config.Offers.splice(i,1)"
       />
     </div>
-    <p>Add-ons preserve usage. Renewals reset usage and set a new quota. New subscriptions use fresh credentials. Renewals and new plans need both days and GiB.</p>
+    <p>{{ t('how') }}</p>
+    <v-btn
+      :loading="busy"
+      color="primary"
+      @click="save"
+    >
+      {{ t('save') }}
+    </v-btn>
     <v-divider />
     <div class="line">
-      <h3>Invoices</h3>
+      <h3>{{ t('invoices') }}</h3>
       <v-btn
         :loading="busy"
         variant="tonal"
         @click="load(false)"
       >
-        Refresh
+        {{ t('refresh') }}
       </v-btn>
     </div>
+    <details>
+      <summary>Bank messages · {{ overview?.Deposits?.length||0 }}</summary>
+      <v-text-field
+        v-model="search"
+        label="Search amounts and matches"
+      />
+      <p
+        v-for="d in overview?.Deposits?.filter(d=>[d.Amount,d.Result,d.Invoice].join(' ').includes(search))"
+        :key="d.ID"
+      >
+        {{ new Date(d.Created*1000).toLocaleString() }} · {{ d.Amount }} · {{ d.Result }} {{ d.Invoice }}
+        <v-btn
+          v-if="d.Result==='unmatched'"
+          size="small"
+          @click="attachDeposit(d.ID)"
+        >
+          Link for review
+        </v-btn>
+      </p>
+    </details>
+    <details>
+      <summary>Refund history</summary><p
+        v-for="r in overview?.Refunds"
+        :key="r.ID"
+      >
+        {{ r.Invoice }} · {{ r.Mode }} · {{ r.Amount }} · {{ r.Reason }} · {{ r.Actor }}
+      </p>
+    </details>
+    <p v-if="!invoices.length">
+      {{ t('empty') }}
+    </p>
     <div
       v-for="inv in invoices"
       :key="inv.ID"
       class="line invoice"
     >
-      <span><b>{{ inv.Name }} · {{ inv.Title }}</b><br>{{ new Date(inv.CreatedAt*1000).toLocaleString() }}</span>
-      <span>{{ inv.Amount.toLocaleString() }} toman · {{ inv.Method }} {{ inv.Card.slice(-4) }}</span>
-      <v-chip>{{ inv.State === 'open' && inv.Expires*1000 <= Date.now() ? 'expired' : inv.State }}</v-chip>
-      <span v-if="inv.SMSMatch">Matching SMS · verify deposit</span>
-      <span v-if="inv.Hint">{{ inv.Hint }}</span>
+      <span><b>{{ inv.Name }} · {{ inv.Title }}</b><br><small style="overflow-wrap:anywhere;user-select:all">{{ inv.ID }}</small><br>{{ new Date(inv.CreatedAt*1000).toLocaleString(numberLocale) }}</span>
+      <span>{{ (inv.Method === 'kartik' && inv.Units ? inv.Units : inv.Amount).toLocaleString(numberLocale) }} {{ t('toman') }} · {{ methods[inv.Method] || t(inv.Method) }} {{ inv.Card.slice(-4) }}</span>
+      <v-chip>{{ t(inv.State === 'open' && inv.Expires*1000 <= Date.now() ? 'expired' : inv.State) }}</v-chip>
+      <v-btn
+        v-if="inv.Similar"
+        color="warning"
+        @click="viewReceipt(inv.ID,inv.Similar)"
+      >
+        Similar receipt · compare
+      </v-btn>
+      <v-btn
+        v-if="(inv.State==='paid'||inv.Sync)&&!inv.RefundPending"
+        @click="retry(inv.ID)"
+      >
+        Retry delivery · {{ inv.Failures }}
+      </v-btn>
+      <v-btn
+        v-if="!inv.RefundPending&&['paid','delivered'].includes(inv.State)&&!inv.Sync&&inv.Method!=='refund'&&inv.Amount>inv.Refunded"
+        @click="refund(inv)"
+      >
+        Refund · {{ inv.Amount-inv.Refunded }}
+      </v-btn>
+      <v-btn
+        v-if="inv.RefundPending"
+        color="warning"
+        @click="resolveStars(inv)"
+      >
+        Reconcile pending refund
+      </v-btn>
+      <span v-if="inv.SMSMatch">{{ t('match') }}</span>
+      <span v-if="inv.Hint">{{ t(inv.Hint === 'OCR unavailable' ? 'ocrError' : inv.Hint.startsWith('OCR fields match') ? 'ocrMatch' : 'ocrMismatch') }}</span>
       <v-btn
         v-if="inv.HasReceipt"
         variant="tonal"
         @click="viewReceipt(inv.ID)"
       >
-        Receipt
+        {{ t('receipt') }}
       </v-btn>
-      <span v-if="inv.Claim">Claim {{ inv.Claim }}</span>
+      <span v-if="inv.Claim">{{ t('claim') }} {{ inv.Claim }}</span>
       <template v-if="inv.State === 'review'">
         <v-text-field
           v-model.trim="refs[inv.ID]"
-          label="Verified bank reference"
+          :label="t('bankRef')"
           hide-details
         />
         <v-btn
@@ -279,7 +457,7 @@
           color="primary"
           @click="review(inv,true)"
         >
-          Approve
+          {{ t('approve') }}
         </v-btn>
         <v-btn
           :disabled="busy"
@@ -287,27 +465,38 @@
           variant="text"
           @click="review(inv,false)"
         >
-          Reject
+          {{ t('reject') }}
         </v-btn>
       </template>
       <span v-else-if="inv.Reviewer">{{ inv.Reviewer }} {{ inv.BankRef }}</span>
     </div>
     <v-dialog
       :model-value="!!receipt"
-      max-width="550"
+      :max-width="priorReceipt?1000:550"
       @update:model-value="closeReceipt"
     >
       <v-card>
         <v-card-actions>
           <v-btn @click="closeReceipt">
-            Close receipt
+            {{ t('close') }}
           </v-btn>
         </v-card-actions>
-        <img
-          :src="receipt"
-          alt="Bank receipt"
-          style="max-width:100%"
-        >
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(320px,100%),1fr));gap:12px;padding:12px">
+          <div>
+            <b>{{ t('receipt') }}</b><img
+              :src="receipt"
+              :alt="t('bank')"
+              style="width:100%"
+            >
+          </div>
+          <div v-if="priorReceipt">
+            <b>Similar submission</b><img
+              :src="priorReceipt"
+              alt="Earlier receipt"
+              style="width:100%"
+            >
+          </div>
+        </div>
       </v-card>
     </v-dialog>
   </div>
@@ -318,33 +507,65 @@ import HttpUtils from '@/plugins/httputil'
 import { computed, onMounted, onBeforeUnmount, ref } from 'vue'
 import Data from '@/store/modules/data'
 import { push } from 'notivue'
+import { useI18n } from 'vue-i18n'
+import { payMessages } from '@/locales/pay'
+
+const { t, locale } = useI18n({ useScope:'local', messages: payMessages })
+const numberLocale = computed(() => locale.value.replace(/^zh(Han[st])$/, 'zh-$1'))
+function generateToken() {
+  if (config.value) config.value.SMSKey = Array.from(crypto.getRandomValues(new Uint8Array(32)), n => n.toString(16).padStart(2,'0')).join('')
+}
+async function copyToken() {
+  if (!config.value) return
+  try {
+    await navigator.clipboard.writeText(config.value.SMSKey)
+    push.success({ message: t('copied') })
+  } catch { push.error({ message: t('check') }) }
+}
 
 const inboundItems = computed(() => Data().inbounds
   .filter(i => i.enable && ['mixed','socks','http','naive','shadowsocks','shadowtls','vmess','vless','anytls','trojan','hysteria','hysteria2','snell','tuic'].includes(i.type))
   .map(i => ({ title: i.tag, value: i.id })))
 const methods: Record<string,string> = {
+  kartik:'Kartik · کارتیک',
   zarinpal:'Zarinpal', zibal:'Zibal', nextpay:'NextPay', aqaye:'Aqaye Pardakht', vandar:'Vandar', paystar:'PayStar', bitpay:'BitPay.ir',
   trx:'TRON · TRX', ton:'TON', nowpayments:'NOWPayments', plisio:'Plisio', stars:'Telegram Stars',
 }
-const rateUnits: Record<string,string> = { trx:'TRX', ton:'TON', nowpayments:'USD', plisio:'USD', stars:'Star' }
+const rateUnits: Record<string,string> = { trx:'TRX', ton:'TON', nowpayments:'USD', plisio:'USD', stars:'XTR' }
 function keyLabel(id:string) {
-  return ({ zarinpal:'Merchant ID', zibal:'Merchant', aqaye:'PIN', paystar:'Signature key', trx:'TRONSCAN API key', ton:'TON Center API key' } as Record<string,string>)[id] || 'API key'
+  if (id === 'zarinpal' || id === 'zibal') return t('merchant')
+  if (id === 'aqaye') return 'PIN'
+  if (id === 'paystar') return t('signature')
+  return (id === 'trx' ? 'TRONSCAN ' : id === 'ton' ? 'TON Center ' : '') + t('apiKey')
 }
-const receipt = ref('')
+const receipt = ref(''),priorReceipt=ref('')
 function closeReceipt() {
   if (receipt.value) URL.revokeObjectURL(receipt.value)
   receipt.value = ''
+  if(priorReceipt.value)URL.revokeObjectURL(priorReceipt.value)
+  priorReceipt.value=''
 }
 onBeforeUnmount(closeReceipt)
-async function viewReceipt(id:string) {
+async function viewReceipt(id:string,prior?:string) {
+  if(!await operation("verify"))return
   const r = await fetch('api/payments?receipt='+encodeURIComponent(id), {headers:{'X-Requested-With':'XMLHttpRequest'}})
   if (r.ok && r.headers.get('Content-Type')?.startsWith('image/jpeg')) {
     closeReceipt()
     receipt.value = URL.createObjectURL(await r.blob())
+    if(prior){
+      const other=await fetch('api/payments?receipt='+encodeURIComponent(prior),{headers:{'X-Requested-With':'XMLHttpRequest'}})
+      if(other.ok&&other.headers.get('Content-Type')?.startsWith('image/jpeg'))priorReceipt.value=URL.createObjectURL(await other.blob())
+    }
   }
 }
+import {operation} from '@/plugins/operations'
+const planFields=['IPLimit','ConnectionLimit','DeviceLimit','UploadMbps','DownloadMbps','ResetDays'] as const
+const planLabels = { IPLimit:'Concurrent IPs', ConnectionLimit:'Connections', DeviceLimit:'Registered devices', UploadMbps:'Upload (Mbps)', DownloadMbps:'Download (Mbps)', ResetDays:'Reset interval (days)' }
+const defaults=()=>({IPLimit:0,ConnectionLimit:0,DeviceLimit:0,UploadMbps:0,DownloadMbps:0,DeviceStrict:false,ResetDays:0,FirstUse:false})
 interface Config {
-  Gateways: Record<string,{ Enabled:boolean, Key:string, Merchant:string, Rate:number, Address:string }>
+  Storefront:boolean
+  AutoRenew:boolean
+  Gateways: Record<string,{ Enabled:boolean, Margin?:number,RateSource?:string, Key:string, Merchant:string, Rate:number, Address:string }>
   Base: string
   AIEnabled:boolean
   SMSEnabled:boolean
@@ -357,9 +578,14 @@ interface Config {
   Minutes: number
   Minimum: number
   Cards: { Number: string, Holder: string }[]
-  Offers: { Title: string, Amount: number, Days: number, GiB: number, TopUp: boolean, Renew: boolean, InboundIDs: string }[]
+  Offers: { Policy?: ReturnType<typeof defaults>|null, Title: string, Amount: number, Days: number, GiB: number, TopUp: boolean, Renew: boolean, InboundIDs: string }[]
 }
 interface Invoice {
+  Similar:string
+  RefundPending:string
+  Refunded:number
+  Sync:boolean
+  Failures:number
   Hint:string
   HasReceipt:boolean
   SMSMatch:boolean
@@ -367,6 +593,7 @@ interface Invoice {
   Name: string
   Title: string
   Amount: number
+  Units: number
   CreatedAt: number
   Expires: number
   Method: string
@@ -381,17 +608,46 @@ const invoices = ref<Invoice[]>([])
 const refs = ref<Record<string,string>>({})
 const busy = ref(false)
 let revision = ''
+interface Overview {Config:Config,Revision:string,Invoices:Invoice[],Paused:boolean,Health:Record<string,{Failures:number,Down:boolean,Rate:number,Last:number,Quoted:number}>,Deposits:{ID:number,Amount:number,Result:string,Invoice:string,Created:number}[],Refunds:{ID:string,Invoice:string,Mode:string,Amount:number,Reason:string,Actor:string}[]}
+const overview=ref<Overview>(),search=ref('')
+async function attachDeposit(Device:number){
+ const ID=prompt('Paste the matching card invoice ID. This does not approve payment.')
+ if(ID){await operation('deposit',{Device,ID:ID.trim()});await load(false)}
+}
+async function retry(ID:string){await operation('retry',{ID});await load(false)}
+async function resolveStars(inv:Invoice){
+ const Mode=prompt('Check Telegram first. Type confirmed or refused only after verification.')
+ if(Mode!=='confirmed'&&Mode!=='refused')return
+ const Reference=prompt('Confirmation reference')
+ if(!Reference)return
+ await operation('resolveStars',{ID:inv.ID,Request:inv.RefundPending,Mode,Reference})
+ await load(false)
+}
+async function refund(inv:Invoice){
+ const Amount=Number(prompt('Amount in toman',String(inv.Amount-inv.Refunded)))
+ if(!Amount)return
+ const Mode=prompt('wallet = credit wallet · external = record a completed payout'+(inv.Method==='stars'?' · stars = issue full Telegram refund':''),inv.Method==='stars'?'stars':'wallet')
+ if(!Mode)return
+ const Reference=Mode==='external'?prompt('Already refunded externally? Enter verified payout ID'):''
+ const Reason=prompt('Reason for refund')
+ if(!Reason||!confirm(Mode+' · '+Amount+' · '+inv.Name+'? This leaves access unchanged.'))return
+ await operation('refund',{ID:inv.ID,Request:crypto.randomUUID(),Amount,Mode,Reason,Reference})
+ await load(false)
+}
 async function load(settings: boolean) {
-  const { success, obj } = await HttpUtils.get<{ Config: Config, Revision: string, Invoices: Invoice[] }>('api/payments')
+  const { success, obj } = await HttpUtils.get<Overview>('api/payments')
   if (!success || !obj) return
   if (settings) {
     obj.Config.Gateways ??= {}
     for (const id of Object.keys(methods)) {
       obj.Config.Gateways[id] ??= { Enabled:false, Key:'', Merchant:'', Rate:0, Address:'' }
+      obj.Config.Gateways[id].RateSource ??= ''
+      obj.Config.Gateways[id].Margin ??= 0
     }
     config.value = obj.Config
     revision = obj.Revision
   }
+  overview.value=obj
   invoices.value = obj.Invoices
 }
 async function submit(body: object, settings: boolean) {
@@ -399,19 +655,31 @@ async function submit(body: object, settings: boolean) {
   try {
     const result = await HttpUtils.post('api/payments', body, { headers: { 'Content-Type': 'application/json' } })
     if (result.success) {
-      push.success({ message: settings ? 'Payments saved' : 'Invoice updated' })
+      push.success({ message: settings ? t('saved') : t('updated') })
       await load(settings)
     }
   } finally { busy.value = false }
 }
 function save() {
+  const c = config.value
+  if (!c || (c.Storefront && !c.Base) || c.Minutes < 5 || c.Minutes > 1440 ||
+    (c.CardEnabled && (!c.Cards.length || c.Cards.some(card => !/^\d{16}$/.test(card.Number) || !card.Holder))) ||
+    c.Offers.some(o => !o.Title || !o.Amount || (o.TopUp ? !c.WalletEnabled : (o.Renew || o.InboundIDs) ? (!o.Days || !o.GiB || o.InboundIDs === ' ') : !o.Days && !o.GiB))) {
+    push.error({message:t('check')})
+    return
+  }
+  if (!c.WalletEnabled) c.AutoRenew = false
+  for (const offer of c.Offers) {
+    if (!offer.Renew && !offer.InboundIDs) offer.Policy = null
+    if (offer.Policy && !offer.Policy.DeviceLimit) offer.Policy.DeviceStrict = false
+  }
   if (config.value && !config.value.CardEnabled) {
     config.value.AIEnabled = false
     config.value.SMSEnabled = false
   }
   return submit({ Config: config.value, Revision: revision },true) }
 function review(i: Invoice, approve: boolean) {
-  if (window.confirm((approve ? 'Confirm bank deposit' : 'Reject claim') + ' · ' + i.Name + ' · ' + i.Amount.toLocaleString() + ' toman?')) {
+  if (window.confirm((approve ? t('confirm') : t('deny')) + ' · ' + i.Name + ' · ' + i.Amount.toLocaleString() + ' ' + t('toman') + '?')) {
     return submit({ ID: i.ID, Approve: approve, Reference: refs.value[i.ID] },false)
   }
 }
@@ -419,6 +687,14 @@ onMounted(() => load(true))
 </script>
 
 <style scoped>
+.guide { background:rgba(var(--v-theme-primary),.08); border-radius:20px; padding:16px 20px; }
+.guide summary { font-weight:650; cursor:pointer; }
+.guide ol { padding-inline-start:1.4rem; margin-top:10px; }
+.guide li + li { margin-block-start:6px; }
+.xs-pay > *, .methods > * { min-inline-size:0; overflow-wrap:anywhere; }
+.xs-pay :deep(.v-btn:not(.v-btn--icon)) { white-space: normal; height:auto; min-height:40px; padding-block:8px; }
+.xs-pay :deep(.v-btn__content) { white-space: inherit; }
+
 .providers { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,255px),1fr)); gap:12px; align-items:start; }
 .methods { display:grid; gap:16px; padding:16px; border-radius:20px; background:rgba(var(--v-theme-on-surface),.045); min-width:0; }
 .xs-pay { display:grid; gap:20px; padding-block:16px; }

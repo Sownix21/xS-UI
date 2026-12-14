@@ -38,8 +38,11 @@ func (c *CronJob) Start(loc *time.Location, trafficAge int, statsBucketSeconds i
 		}
 	}
 
+	addJob("@daily", cron.FuncJob(service.ScheduledBackup), "encrypted backup")
 	// Start stats job
 	addJob("@every 10s", NewStatsJob(trafficAge > 0, statsBucketSeconds), "stats job")
+	addJob("@every 30s", cron.FuncJob(service.SamplePulse), "Pulse")
+	addJob("@every 1m", cron.FuncJob(service.Operate), "operations")
 	addJob("@every 1m", cron.FuncJob(service.ReconcilePayments), "payments")
 	// Start expiry job
 	addJob("@every 1m", NewDepleteJob(), "deplete job")

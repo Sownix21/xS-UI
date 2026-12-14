@@ -160,7 +160,9 @@ watch(() => props.visible, (v) => {
 
 const sleep = (ms: number) => new Promise(resolve => setTimeout(resolve, ms))
 
-function backup() {
+async function backup() {
+  const valid=await HttpUtils.post('api/operations',{Action:'verify'},{headers:{'Content-Type':'application/json'}})
+  if(!valid.success)return
   const excludeOption = exclude.value.length>0 ? '?exclude=' +exclude.value.join(',') : ''
   window.location.href = 'api/getdb' + excludeOption
 }

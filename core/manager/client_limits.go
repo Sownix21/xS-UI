@@ -13,11 +13,13 @@ import (
 )
 
 type ClientLimit struct {
-	IPs         uint32
-	Connections uint32
+	IPs              uint32
+	Connections      uint32
+	Upload, Download uint32
 }
 
 type clientUsage struct {
+	speed bandwidth
 	total uint32
 	ips   map[netip.Addr]uint32
 }
@@ -36,6 +38,9 @@ const rejectionWindow = 5 * time.Minute
 func (l *ClientLimits) Replace(limits map[string]ClientLimit) {
 	l.mu.Lock()
 	l.limits = limits
+	for name, u := range l.active {
+		u.speed.set(limits[name])
+	}
 	cutoff := time.Now().Add(-rejectionWindow)
 	for name := range l.rejected {
 		if limits[name].IPs == 0 || l.rejected[name].Before(cutoff) {
@@ -94,6 +99,7 @@ func (l *ClientLimits) admit(user string, ip netip.Addr, onClose N.CloseHandlerF
 			l.active = make(map[string]*clientUsage)
 		}
 		u = &clientUsage{ips: make(map[netip.Addr]uint32)}
+		u.speed.set(limit)
 		l.active[user] = u
 	}
 	if limit.IPs > 0 && u.ips[ip] == 0 && uint32(len(u.ips)) >= limit.IPs {
@@ -134,30 +140,34 @@ func (l *ClientLimits) admit(user string, ip netip.Addr, onClose N.CloseHandlerF
 type limitConn struct {
 	net.Conn
 	release N.CloseHandlerFunc
+	pace    *flowPacer
 }
 
 func (c *limitConn) Close() error {
 	err := c.Conn.Close()
+	c.pace.stop()
 	c.release(err)
 	return err
 }
 func (c *limitConn) Upstream() any           { return c.Conn }
-func (c *limitConn) ReaderReplaceable() bool { return true }
-func (c *limitConn) WriterReplaceable() bool { return true }
+func (c *limitConn) ReaderReplaceable() bool { return false }
+func (c *limitConn) WriterReplaceable() bool { return false }
 
 type limitPacketConn struct {
 	N.PacketConn
 	release N.CloseHandlerFunc
+	pace    *flowPacer
 }
 
 func (c *limitPacketConn) Close() error {
 	err := c.PacketConn.Close()
+	c.pace.stop()
 	c.release(err)
 	return err
 }
 func (c *limitPacketConn) Upstream() any           { return c.PacketConn }
-func (c *limitPacketConn) ReaderReplaceable() bool { return true }
-func (c *limitPacketConn) WriterReplaceable() bool { return true }
+func (c *limitPacketConn) ReaderReplaceable() bool { return false }
+func (c *limitPacketConn) WriterReplaceable() bool { return false }
 
 type limitedRouter struct {
 	adapter.Router
@@ -171,7 +181,9 @@ func (r *limitedRouter) RouteConnectionEx(ctx context.Context, conn net.Conn, m 
 		return
 	}
 	if done != nil {
-		conn = &limitConn{conn, done}
+		pace := r.limits.pacer(ctx, m.User)
+		conn = &limitConn{conn, done, pace}
+		onClose = N.AppendClose(onClose, func(error) { pace.stop() })
 		onClose = N.AppendClose(onClose, done)
 	}
 	r.Router.RouteConnectionEx(ctx, conn, m, onClose)
@@ -184,7 +196,9 @@ func (r *limitedRouter) RoutePacketConnectionEx(ctx context.Context, conn N.Pack
 		return
 	}
 	if done != nil {
-		conn = &limitPacketConn{conn, done}
+		pace := r.limits.pacer(ctx, m.User)
+		conn = &limitPacketConn{conn, done, pace}
+		onClose = N.AppendClose(onClose, func(error) { pace.stop() })
 		onClose = N.AppendClose(onClose, done)
 	}
 	r.Router.RoutePacketConnectionEx(ctx, conn, m, onClose)
@@ -200,6 +214,11 @@ func (r *limitedRouter) RouteConnection(ctx context.Context, conn net.Conn, m ad
 	if release != nil {
 		defer release(nil)
 	}
+	if release != nil {
+		pace := r.limits.pacer(ctx, m.User)
+		defer pace.stop()
+		conn = &limitConn{conn, release, pace}
+	}
 	return r.Router.RouteConnection(ctx, conn, m)
 }
 
@@ -212,5 +231,20 @@ func (r *limitedRouter) RoutePacketConnection(ctx context.Context, conn N.Packet
 	if release != nil {
 		defer release(nil)
 	}
+	if release != nil {
+		pace := r.limits.pacer(ctx, m.User)
+		defer pace.stop()
+		conn = &limitPacketConn{conn, release, pace}
+	}
 	return r.Router.RoutePacketConnection(ctx, conn, m)
+}
+
+func (l *ClientLimits) ActiveConnections() map[string]uint32 {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	out := make(map[string]uint32, len(l.active))
+	for name, u := range l.active {
+		out[name] = u.total
+	}
+	return out
 }

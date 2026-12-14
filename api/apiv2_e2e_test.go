@@ -208,7 +208,7 @@ func TestAPIv2SetClientLimits(t *testing.T) {
 	if err := database.GetDB().Create(&client).Error; err != nil {
 		t.Fatal(err)
 	}
-	form := url.Values{"object": {"clients"}, "action": {"setLimits"}, "data": {fmt.Sprintf(`{"ids":[%d],"ipLimit":0}`, client.Id)}}
+	form := url.Values{"object": {"clients"}, "action": {"setLimits"}, "data": {fmt.Sprintf(`{"ids":[%d],"ipLimit":0,"deviceLimit":3,"deviceStrict":true,"uploadMbps":20,"downloadMbps":30}`, client.Id)}}
 	req, err := http.NewRequest(http.MethodPost, srv.URL+"/apiv2/save", strings.NewReader(form.Encode()))
 	if err != nil {
 		t.Fatal(err)
@@ -244,7 +244,7 @@ func TestAPIv2SetClientLimits(t *testing.T) {
 		t.Fatalf("expected one client, got %d", len(body.Obj.Clients))
 	}
 	got := body.Obj.Clients[0]
-	if got.IPLimit != 0 || got.ConnectionLimit != 4 || got.Desc != "keep" {
+	if got.DeviceLimit != 3 || !got.DeviceStrict || got.UploadMbps != 20 || got.DownloadMbps != 30 || got.IPLimit != 0 || got.ConnectionLimit != 4 || got.Desc != "keep" {
 		t.Fatal("GET did not return the updated limits and original description")
 	}
 }

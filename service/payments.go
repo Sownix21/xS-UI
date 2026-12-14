@@ -15,13 +15,20 @@ import (
 )
 
 type PayCard struct{ Number, Holder string }
+type Policy struct {
+	IPLimit, ConnectionLimit, DeviceLimit, UploadMbps, DownloadMbps uint32
+	DeviceStrict, FirstUse                                          bool
+	ResetDays                                                       int
+}
 type Offer struct {
+	Policy            *Policy
 	Title             string
 	Amount, Days, GiB int64
 	TopUp, Renew      bool
 	InboundIDs        string
 }
 type PaymentConfig struct {
+	Storefront, AutoRenew                bool
 	CardEnabled, WalletEnabled           bool
 	Cashback, Minimum, Minutes           int64
 	Base                                 string
@@ -52,6 +59,9 @@ func (p PaymentConfig) validate() error {
 		}
 	}
 	for _, o := range p.Offers {
+		if o.Policy != nil && (o.Policy.ResetDays < 0 || o.Policy.ResetDays > 3650 || o.Policy.FirstUse && (o.Renew || o.Policy.ResetDays > 0)) {
+			return errors.New("first-use duration needs a new, non-periodic plan")
+		}
 		if (o.Renew || o.InboundIDs != "") && (o.TopUp || o.Days == 0 || o.GiB == 0 || o.Renew && o.InboundIDs != "") {
 			return errors.New("renewals and new plans require days and GiB")
 		}
@@ -132,6 +142,10 @@ type PaymentAdmin struct {
 	Config   PaymentConfig
 	Revision string
 	Invoices []model.Invoice
+	Deposits []model.Deposit
+	Refunds  []model.Refund
+	Health   map[string]health
+	Paused   bool
 }
 
 func PaymentOverview() (a PaymentAdmin, err error) {
@@ -139,13 +153,21 @@ func PaymentOverview() (a PaymentAdmin, err error) {
 	a.Config, a.Revision, err = paymentConfig(db)
 	if err == nil {
 		a.Config.mask()
-		err = db.Omit("receipt").Order("CASE WHEN state = 'review' THEN 0 ELSE 1 END, created_at DESC").Limit(200).Find(&a.Invoices).Error
+		a.Health = healthView()
+		a.Paused = salesPaused()
+		db.Order("id DESC").Limit(100).Find(&a.Deposits)
+		db.Order("created DESC").Limit(100).Find(&a.Refunds)
+		err = db.Omit("receipt").Order("CASE WHEN state = 'paid' OR sync=true THEN 0 WHEN state = 'review' THEN 1 ELSE 2 END, created_at DESC").Limit(200).Find(&a.Invoices).Error
 	}
 	return
 }
 
 func buyer(db *gorm.DB, c *model.Client) *gorm.DB {
-	return db.Model(&model.Invoice{}).Where("client_id=? AND client_created=?", c.Id, c.CreatedAt)
+	q := db.Model(&model.Invoice{}).Where("client_id=? AND client_created=?", c.Id, c.CreatedAt)
+	if c.Id == 0 {
+		return q.Where("guest=?", digest(c.PortalKey))
+	}
+	return q
 }
 func balance(db *gorm.DB, c *model.Client) (int64, error) {
 	var amount int64
@@ -170,6 +192,12 @@ func eligibleOffers(p PaymentConfig, c *model.Client, credit int64, stars bool) 
 	}
 	var out []Choice
 	for i, o := range p.Offers {
+		if c.Id == 0 && !stars && (o.InboundIDs == "" || !p.Storefront) {
+			continue
+		}
+		if o.InboundIDs != "" && salesPaused() {
+			continue
+		}
 		if o.Renew && c.DelayStart || !c.Enable && !o.Renew {
 			continue
 		}
@@ -181,14 +209,14 @@ func eligibleOffers(p PaymentConfig, c *model.Client, credit int64, stars bool) 
 			choice.Methods = append(choice.Methods, "card")
 		}
 		for _, name := range webMethods {
-			if p.Gateways[name].Enabled {
+			if available(name) && p.Gateways[name].Enabled && (name != "kartik" || o.Amount >= 1000 && o.Amount <= 100000000) {
 				choice.Methods = append(choice.Methods, name)
 			}
 		}
-		if !o.TopUp && o.Amount >= p.Minimum {
+		if c.Id != 0 && !o.TopUp && o.Amount >= p.Minimum {
 			choice.Reward = o.Amount * p.Cashback / 100
 		}
-		if p.WalletEnabled && !o.TopUp && credit >= o.Amount {
+		if c.Id != 0 && p.WalletEnabled && !o.TopUp && credit >= o.Amount {
 			choice.Methods = append(choice.Methods, "wallet")
 		}
 		if stars || len(choice.Methods) > 0 {
@@ -199,6 +227,8 @@ func eligibleOffers(p PaymentConfig, c *model.Client, credit int64, stars bool) 
 }
 
 type Shop struct {
+	AutoRenew   bool
+	Renewal     string
 	WalletQuote string
 	Revision    string
 	Balance     int64
@@ -230,7 +260,15 @@ func SubscriberShop(db *gorm.DB, c *model.Client) (*Shop, error) {
 		return nil, e
 	}
 	s := &Shop{Issued: map[string]string{}, AI: p.AIEnabled, Exact: p.SMSEnabled && p.MatchDiscount, Revision: v, Wallet: p.WalletEnabled, Offers: choices(p, c, credit)}
-	if p.WalletEnabled {
+	s.AutoRenew = c.Id != 0 && p.WalletEnabled && p.AutoRenew
+	var subscription model.Renewal
+	if db.Where("client_id=? AND born=?", c.Id, c.CreatedAt).Take(&subscription).Error == nil {
+		s.Renewal = subscription.Status
+	}
+	if c.Id == 0 {
+		s.Wallet = false
+	}
+	if c.Id != 0 && p.WalletEnabled {
 		s.Balance = credit
 		s.WalletQuote, e = walletQuote(db, c, v, credit)
 		if e != nil {
@@ -268,17 +306,25 @@ func SubscriberShop(db *gorm.DB, c *model.Client) (*Shop, error) {
 
 type CheckoutRequest struct {
 	Analyze                     bool
+	Device                      uint
 	Revision, Method, ID, Claim string
 	Index                       int
 	Receipt                     string
 }
 
-func Checkout(key string, r CheckoutRequest) error {
+func Checkout(key string, r CheckoutRequest) error      { return checkout(key, r, false) }
+func StoreCheckout(key string, r CheckoutRequest) error { return checkout(key, r, true) }
+func checkout(key string, r CheckoutRequest, guest bool) error {
 	var created model.Invoice
 	var config PaymentConfig
 	err := database.GetDB().Transaction(func(tx *gorm.DB) error {
 		var c model.Client
-		if key == "" || tx.Where("portal_key=? OR legacy_portal_key=?", key, key).Take(&c).Error != nil {
+		if guest {
+			if len(key) != 32 || r.Method == "renewal" || r.Method == "wallet" {
+				return errCheckout
+			}
+			c = model.Client{Enable: true, Name: "Store", PortalKey: key}
+		} else if key == "" || tx.Where("portal_key=? OR legacy_portal_key=?", key, key).Take(&c).Error != nil {
 			return errCheckout
 		}
 		p, v, e := paymentConfig(tx)
@@ -297,11 +343,21 @@ func Checkout(key string, r CheckoutRequest) error {
 			if e != nil {
 				return e
 			}
-			res := buyer(tx, &c).Where("id=? AND method='card' AND state='open' AND expires>?", r.ID, now).Updates(map[string]any{"claim": r.Claim, "state": "review", "receipt": receipt, "has_receipt": len(receipt) > 0})
+			fp, err := receiptFingerprint(tx, receipt)
+			if err != nil {
+				return err
+			}
+			res := buyer(tx, &c).Where("id=? AND method='card' AND state='open' AND expires>?", r.ID, now).Updates(map[string]any{"claim": r.Claim, "receipt_digest": fp.ReceiptDigest, "visual": fp.Visual, "similar": fp.Similar, "state": "review", "receipt": receipt, "has_receipt": len(receipt) > 0})
 			if res.Error != nil || res.RowsAffected != 1 {
 				return errCheckout
 			}
 			return nil
+		}
+		if r.Method == "forget" && !guest && SelfManage() && r.Device != 0 {
+			return tx.Where("client_id=? AND born=? AND id=?", c.Id, c.CreatedAt, r.Device).Delete(&model.Device{}).Error
+		}
+		if r.Method == "renewal" && v == r.Revision {
+			return setRenewal(tx, &c, p, r.Index)
 		}
 		if v != r.Revision {
 			return errCheckout
@@ -318,7 +374,10 @@ func Checkout(key string, r CheckoutRequest) error {
 				if r.Method != m {
 					continue
 				}
-				inv := model.Invoice{ID: model.NewAccessToken(), ClientID: c.Id, ClientCreated: c.CreatedAt, Name: c.Name, CreatedAt: now, Expires: now + p.Minutes*60, Method: m, Title: o.Title, Amount: o.Amount, Days: o.Days, GiB: o.GiB, TopUp: o.TopUp, Renew: o.Renew, InboundIDs: o.InboundIDs, State: "open"}
+				inv := model.Invoice{ID: model.NewAccessToken(), ClientID: c.Id, ClientCreated: c.CreatedAt, Name: c.Name, CreatedAt: now, Expires: now + p.Minutes*60, Method: m, Title: o.Title, Amount: o.Amount, Days: o.Days, GiB: o.GiB, TopUp: o.TopUp, Renew: o.Renew, InboundIDs: o.InboundIDs, Plan: encodePolicy(o.Policy), State: "open"}
+				if guest {
+					inv.Guest = digest(key)
+				}
 				if o.InboundIDs != "" {
 					if _, e = saleInbounds(tx, o.InboundIDs); e != nil {
 						return e
@@ -366,7 +425,9 @@ func Checkout(key string, r CheckoutRequest) error {
 						if inv.Amount < p.Minimum {
 							inv.Reward = 0
 						} else {
-							inv.Reward = inv.Amount * p.Cashback / 100
+							if !guest {
+								inv.Reward = inv.Amount * p.Cashback / 100
+							}
 						}
 					}
 				}
@@ -423,6 +484,7 @@ func deliver(tx *gorm.DB, c *model.Client, inv *model.Invoice, now int64) error 
 }
 
 func ReviewInvoice(id, ref, actor string, accept bool) error {
+	pending := false
 	err := database.GetDB().Transaction(func(tx *gorm.DB) error {
 		var inv model.Invoice
 		if actor == "" || tx.Where("id=? AND state='review' AND method='card'", id).Take(&inv).Error != nil {
@@ -439,11 +501,15 @@ func ReviewInvoice(id, ref, actor string, accept bool) error {
 			return errors.New("enter the verified bank reference")
 		}
 		var c model.Client
-		if tx.Where("id=? AND created_at=?", inv.ClientID, inv.ClientCreated).Take(&c).Error != nil {
+		if !(inv.ClientID == 0 && inv.InboundIDs != "") && tx.Where("id=? AND created_at=?", inv.ClientID, inv.ClientCreated).Take(&c).Error != nil {
 			return errCheckout
 		}
 		inv.BankRef = &ref
-		if e := deliver(tx, &c, &inv, now); e != nil {
+		if inv.InboundIDs != "" {
+			// Capture the verified payment even if provisioning must wait.
+			inv.State = "paid"
+			pending = true
+		} else if e := deliver(tx, &c, &inv, now); e != nil {
 			return e
 		}
 		if tx.Save(&inv).Error != nil {
@@ -451,6 +517,9 @@ func ReviewInvoice(id, ref, actor string, accept bool) error {
 		}
 		return nil
 	})
+	if err == nil && pending {
+		return grantPaid(id)
+	}
 	if err == nil {
 		syncPayments()
 	}

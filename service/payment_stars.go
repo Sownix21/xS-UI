@@ -5,21 +5,26 @@ import (
 	"github.com/Sownix21/xS-UI/database/model"
 	"gorm.io/gorm"
 	"strconv"
+	"strings"
 	"time"
 )
 
 type BotPayment struct {
 	Action, ID, Charge, Currency, Revision string
 	ClientID                               uint
-	UID, Stars                             int64
+	UID, Stars, Born                       int64
 	Index                                  int
+	Device                                 uint
 }
 type StarOffer struct {
-	Title string
-	Index int
-	Stars int64
+	Policy    *Policy
+	Days, GiB int64
+	Title     string
+	Index     int
+	Stars     int64
 }
 type StarMenu struct {
+	Store    string
 	Name     string
 	Revision string
 	Offers   []StarOffer
@@ -33,6 +38,16 @@ func BotPayments(r BotPayment) (any, error) {
 	case "status":
 		p, _, e := paymentConfig(db)
 		return p.Gateways["stars"].Enabled && len(p.Offers) > 0, e
+	case "reminders":
+		var items []struct {
+			ClientID     uint
+			Born         int64
+			Status, Name string
+		}
+		err := db.Table("renewals").Select("renewals.client_id, renewals.born, renewals.status, clients.name").Joins("JOIN clients ON clients.id=renewals.client_id AND clients.created_at=renewals.born").Where("renewals.status<>renewals.notified").Order("renewals.next").Limit(32).Scan(&items).Error
+		return items, err
+	case "reminded":
+		return true, db.Model(&model.Renewal{}).Where("client_id=? AND born=? AND status=?", r.ClientID, r.Born, r.Revision).Update("notified", r.Revision).Error
 	case "events":
 		var events []model.Invoice
 		e := db.Select("id,state,name,title,amount,method,telegram_id,issued_id,has_receipt").Where("state IN ('review','paid','delivered','rejected','failed') AND notified<>state").Order("created_at ASC").Limit(16).Find(&events).Error
@@ -42,6 +57,22 @@ func BotPayments(r BotPayment) (any, error) {
 	}
 	if r.UID <= 0 {
 		return nil, errCheckout
+	}
+	if r.Action == "devices" || r.Action == "forget" {
+		var client model.Client
+		if r.ClientID == 0 || db.First(&client, r.ClientID).Error != nil {
+			return nil, errCheckout
+		}
+		if r.Action == "forget" {
+			if !SelfManage() || r.Device == 0 {
+				return nil, errCheckout
+			}
+			if e := ForgetDevice(&client, r.Device, false); e != nil {
+				return nil, e
+			}
+		}
+		items, e := Devices(&client, false)
+		return map[string]any{"devices": items, "forget": SelfManage(), "name": client.Name, "limit": client.DeviceLimit}, e
 	}
 	if r.Action == "check" || r.Action == "paid" {
 		var inv model.Invoice
@@ -95,22 +126,28 @@ func BotPayments(r BotPayment) (any, error) {
 				return errCheckout
 			}
 		}
+		if len(v) < 16 {
+			return errCheckout
+		}
 		menu := StarMenu{Revision: v[:16], Name: c.Name}
+		if cfg.Storefront && cfg.Base != "" {
+			menu.Store = strings.TrimRight(cfg.Base, "/") + "/store/mini"
+		}
 		// Use the same eligibility rules as the web store, without exposing other methods.
 		for _, o := range eligibleOffers(cfg, &c, 0, true) {
 			if c.Id == 0 && o.InboundIDs == "" {
 				continue
 			}
-			stars, e := scaled(o.Amount, 1, g.Rate)
+			stars, e := scaled(o.Amount, 1, quoteRate("stars", g))
 			if e != nil || stars > 10000 {
 				continue
 			}
-			menu.Offers = append(menu.Offers, StarOffer{Title: o.Title, Index: o.Index, Stars: stars})
+			menu.Offers = append(menu.Offers, StarOffer{Policy: o.Policy, Days: o.Days, GiB: o.GiB, Title: o.Title, Index: o.Index, Stars: stars})
 			if r.Action != "invoice" || r.Index != o.Index || menu.Revision != r.Revision {
 				continue
 			}
 			now := time.Now().Unix()
-			inv := model.Invoice{ID: model.NewAccessToken(), ClientID: c.Id, ClientCreated: c.CreatedAt, Name: c.Name, CreatedAt: now, Expires: now + 60*cfg.Minutes, Method: "stars", Title: o.Title, Amount: o.Amount, Days: o.Days, GiB: o.GiB, TopUp: o.TopUp, Renew: o.Renew, InboundIDs: o.InboundIDs, State: "open", Units: stars, TelegramID: r.UID, Reward: o.Reward}
+			inv := model.Invoice{ID: model.NewAccessToken(), ClientID: c.Id, ClientCreated: c.CreatedAt, Name: c.Name, CreatedAt: now, Expires: now + 60*cfg.Minutes, Method: "stars", Title: o.Title, Amount: o.Amount, Days: o.Days, GiB: o.GiB, TopUp: o.TopUp, Renew: o.Renew, InboundIDs: o.InboundIDs, Plan: encodePolicy(o.Policy), State: "open", Units: stars, TelegramID: r.UID, Reward: o.Reward}
 			result = inv
 			return tx.Create(&inv).Error
 		}
@@ -121,4 +158,21 @@ func BotPayments(r BotPayment) (any, error) {
 		return nil
 	})
 	return result, e
+}
+
+func StoreEnabled() bool {
+	p, _, e := paymentConfig(database.GetDB())
+	return e == nil && p.Storefront && p.Base != ""
+}
+func StarLink(i model.Invoice, token string) string {
+	title := []rune(i.Title)
+	if len(title) > 32 {
+		title = title[:32]
+	}
+	data := fields{"title": string(title), "description": i.Title, "payload": "xsp:0:" + i.ID, "currency": "XTR", "provider_token": "", "prices": []fields{{"label": "Subscription", "amount": i.Units}}}
+	res := provider("https://api.telegram.org/bot"+token+"/createInvoiceLink", data, nil)
+	if s := res.str("result"); strings.HasPrefix(s, "https://t.me/") {
+		return s
+	}
+	return ""
 }

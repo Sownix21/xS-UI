@@ -63,6 +63,7 @@ defineEmits<{ toggleDrawer: [] }>()
 
 const menu = [
   { title: 'pages.home', icon: 'mdi-home',  path: '/' },
+  { title: 'pages.pulse', icon: 'mdi-pulse', path: '/pulse' },
   { title: 'pages.inbounds', icon: 'mdi-cloud-download',  path: '/inbounds' },
   { title: 'pages.clients', icon: 'mdi-account-multiple',  path: '/clients' },
   { title: 'pages.outbounds', icon: 'mdi-cloud-upload',  path: '/outbounds' },
