@@ -4,14 +4,11 @@ import (
 	"context"
 	"crypto/tls"
 	"embed"
-	"html/template"
 	"io"
-	"io/fs"
 	"net"
 	"net/http"
 	"path/filepath"
 	"strconv"
-	"strings"
 	"time"
 
 	"github.com/Sownix21/xS-UI/api"
@@ -75,14 +72,6 @@ func (s *Server) initRouter() (*gin.Engine, error) {
 		return nil, err
 	}
 
-	// Load the HTML template
-	t := template.New("").Funcs(engine.FuncMap)
-	template, err := t.ParseFS(content, "html/index.html")
-	if err != nil {
-		return nil, err
-	}
-	engine.SetHTMLTemplate(template)
-
 	base_url, err := s.settingService.GetWebPath()
 	if err != nil {
 		return nil, err
@@ -103,7 +92,6 @@ func (s *Server) initRouter() (*gin.Engine, error) {
 	}
 
 	engine.Use(gzip.Gzip(gzip.DefaultCompression))
-	assetsBasePath := base_url + "assets/"
 
 	sessionMaxAge, err := s.settingService.GetSessionMaxAge()
 	if err != nil {
@@ -132,23 +120,10 @@ func (s *Server) initRouter() (*gin.Engine, error) {
 		c.Header("X-Frame-Options", "DENY")
 		c.Header("X-Content-Type-Options", "nosniff")
 		c.Header("Referrer-Policy", "same-origin")
+		// Only the frontend shell and known static assets opt into caching.
+		c.Header("Cache-Control", "no-store")
 		c.Next()
 	})
-
-	engine.Use(func(c *gin.Context) {
-		uri := c.Request.RequestURI
-		if strings.HasPrefix(uri, assetsBasePath) {
-			c.Header("Cache-Control", "max-age=31536000")
-		}
-	})
-
-	// Serve the assets folder
-	assetsFS, err := fs.Sub(content, "html/assets")
-	if err != nil {
-		panic(err)
-	}
-
-	engine.StaticFS(assetsBasePath, http.FS(assetsFS))
 
 	group_apiv2 := engine.Group(base_url + "apiv2")
 	apiv2 := api.NewAPIv2Handler(group_apiv2)
@@ -160,27 +135,9 @@ func (s *Server) initRouter() (*gin.Engine, error) {
 	api.NewAPIHandler(group_api, apiv2)
 	api.RegisterTelegram(group_api, s.bot)
 
-	// Serve index.html as the entry point
-	// Handle all other routes by serving index.html
-	engine.NoRoute(func(c *gin.Context) {
-		if c.Request.URL.Path == strings.TrimSuffix(base_url, "/") {
-			c.Redirect(http.StatusTemporaryRedirect, base_url)
-			return
-		}
-		if !strings.HasPrefix(c.Request.URL.Path, base_url) {
-			c.String(404, "")
-			return
-		}
-		if c.Request.URL.Path != base_url+"login" && !api.IsLogin(c) {
-			c.Redirect(http.StatusTemporaryRedirect, base_url+"login")
-			return
-		}
-		if c.Request.URL.Path == base_url+"login" && api.IsLogin(c) {
-			c.Redirect(http.StatusTemporaryRedirect, base_url)
-			return
-		}
-		c.HTML(http.StatusOK, "index.html", gin.H{"BASE_URL": base_url})
-	})
+	if err := mountFrontend(engine, content, base_url, api.IsLogin); err != nil {
+		return nil, err
+	}
 
 	return engine, nil
 }
