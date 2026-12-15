@@ -1,4 +1,4 @@
-# Operating xS-UI 1.3.0
+# Operating xS-UI 1.3.1
 
 ## Upgrade and sign-in
 
@@ -6,7 +6,7 @@ Back up the panel database before upgrading. Existing browser sessions need a fr
 
 ## Distribution and maintenance
 
-Use the [1.3.0 guide](../docs/en/README.md) for application imports, per-client format bits, webhook-independent Telegram alert preferences and the rule-set schedule. Panel backups include these settings. Cached SRS revisions under `geo-cache/` and the Telegram worker data directory are separate. Reinstall geographic files on a replacement server. Restore worker data only with its corresponding panel database.
+Use the [1.3.1 guide](../docs/en/README.md) for application imports, per-client format bits, webhook-independent Telegram alert preferences and the rule-set schedule. Panel backups include these settings. Cached SRS revisions under `geo-cache/` and the Telegram worker data directory are separate. Reinstall geographic files on a replacement server. Restore worker data only with its corresponding panel database.
 
 ## Clients and Pulse
 

@@ -1,43 +1,52 @@
 <template>
-  <details
-    v-if="config"
-    class="my-5"
-  >
-    <summary class="py-3 font-weight-bold">
-      {{ $t('release.alerts') }}
-    </summary>
-    <p>{{ $t('release.notifyHint') }}</p>
-    <v-switch
-      v-model="config.Enabled"
-      :label="$t('release.Enabled')"
-      hide-details
-    />
-    <div class="categories">
+  <OptionFields>
+    <details
+      v-if="config"
+      class="mt-5 option-box option-form"
+    >
+      <summary class="font-weight-bold">
+        {{ $t('release.alerts') }}
+      </summary>
       <v-switch
-        v-for="key in Object.keys(config.Categories)"
-        :key="key"
-        v-model="config.Categories[key]"
+        v-model="config.Enabled"
+        :label="$t('release.Enabled')"
         hide-details
-        :disabled="!config.Enabled"
-        :label="$t('release.alert_'+key)"
-      />
-    </div>
-    <div class="d-flex flex-wrap ga-3">
-      <v-btn
-        color="primary"
-        :loading="busy"
-        @click="send(false)"
       >
-        {{ $t('actions.save') }}
-      </v-btn>
-      <v-btn
-        :disabled="busy"
-        @click="send(true)"
-      >
-        {{ $t('release.test') }}
-      </v-btn>
-    </div>
-  </details>
+        <template #append>
+          <HelpTip :text="$t('release.notifyHint')" />
+        </template>
+      </v-switch>
+      <div class="categories">
+        <v-switch
+          v-for="key in Object.keys(config.Categories)"
+          :key="key"
+          v-model="config.Categories[key]"
+          hide-details
+          :disabled="!config.Enabled"
+          :label="$t('release.alert_'+key)"
+        >
+          <template #append>
+            <HelpTip :text="$t('release.alert_'+key)+' · '+$t('release.alertHelp')" />
+          </template>
+        </v-switch>
+      </div>
+      <div class="d-flex flex-wrap ga-3">
+        <v-btn
+          color="primary"
+          :loading="busy"
+          @click="send(false)"
+        >
+          {{ $t('actions.save') }}
+        </v-btn>
+        <v-btn
+          :disabled="busy"
+          @click="send(true)"
+        >
+          {{ $t('release.test') }}
+        </v-btn>
+      </div>
+    </details>
+  </OptionFields>
 </template>
 <script setup lang="ts">
 import {ref,onMounted} from 'vue'

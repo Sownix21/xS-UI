@@ -1,5 +1,6 @@
 {
   "en": {
+    "scanOnly": "Scan only",
     "choose": "Choose your subscription",
     "new": "New subscription",
     "stars": "Pay with Stars",
@@ -79,6 +80,7 @@
     "noneEligible": "No import options available"
   },
   "fa": {
+    "scanOnly": "فقط اسکن",
     "choose": "انتخاب اشتراک",
     "new": "اشتراک جدید",
     "stars": "پرداخت با استارز",
@@ -158,6 +160,7 @@
     "noneEligible": "گزینه‌ای برای ورود موجود نیست"
   },
   "vi": {
+    "scanOnly": "Chỉ quét",
     "choose": "Chọn gói",
     "new": "Gói mới",
     "stars": "Trả bằng Stars",
@@ -237,6 +240,7 @@
     "noneEligible": "Không có cách nhập phù hợp"
   },
   "zh": {
+    "scanOnly": "仅扫描",
     "choose": "选择订阅",
     "new": "新订阅",
     "stars": "使用星币支付",
@@ -316,6 +320,7 @@
     "noneEligible": "没有可用的导入方式"
   },
   "zh-Hant": {
+    "scanOnly": "僅掃描",
     "choose": "選擇訂閱",
     "new": "新訂閱",
     "stars": "使用星幣付款",
@@ -395,6 +400,7 @@
     "noneEligible": "沒有可用的匯入方式"
   },
   "ru": {
+    "scanOnly": "Только сканирование",
     "choose": "Выберите подписку",
     "new": "Новая подписка",
     "stars": "Оплатить звёздами",

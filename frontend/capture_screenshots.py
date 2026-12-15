@@ -56,7 +56,7 @@ def capture(browser, width, height, mobile=False, appearance="classic", path="")
             sent += int(1.1e6 + 4e5 * math.sin(tick * .62))
             recv += int(2.5e6 + 8e5 * math.cos(tick * .43))
             payload = dict(sys={"hostName": HOST, "cpuCount": 4, "ipv4": ["192.0.2.10"],
-                                "appVersion": "1.3.0", "bootTime": 1767175200}, cpu=18,
+                                "appVersion": "1.3.1", "bootTime": 1767175200}, cpu=18,
                            mem={"current": 3 * 2**30, "total": 8 * 2**30},
                            dsk={"current": 32 * 2**30, "total": 128 * 2**30},
                            swp={"current": 0, "total": 2**30},

@@ -1,91 +1,155 @@
 <template>
-  <div
-    v-if="config"
-    class="center-form"
-  >
-    <FormatMask
-      v-model="config.Disabled"
-      global
-    />
-    <v-switch
-      v-model="config.Browser"
-      hide-details
-      :label="$t('release.browser')"
-    />
-    <v-switch
-      v-model="config.Profile"
-      hide-details
-      :label="$t('release.profile')"
-    />
-    <p>{{ $t('release.privacy') }}</p>
-    <h3>{{ $t('release.appCenter') }}</h3>
-    <p>{{ $t('release.controlHint') }}</p>
-    <details
-      v-for="(app,index) in config.Apps"
-      :key="app.ID"
+  <OptionFields>
+    <div
+      v-if="config"
+      class="center-form option-form"
     >
-      <summary>{{ app.Enabled ? '●' : '○' }} {{ app.Name }} · {{ app.Format }}</summary>
-      <div class="toggles">
-        <v-switch
-          v-for="k in flags"
-          v-show="k !== 'Open' || index>1"
-          :key="k"
-          v-model="app[k]"
-          hide-details
-          :label="$t('release.'+k)"
+      <section class="option-box">
+        <FormatMask
+          v-model="config.Disabled"
+          global
         />
+        <div class="option-grid discovery">
+          <v-switch
+            v-model="config.Browser"
+            hide-details
+            :label="$t('release.browser')"
+          >
+            <template #append>
+              <HelpTip :text="$t('release.browserHelp')+' '+$t('release.privacy')" />
+            </template>
+          </v-switch>
+          <v-switch
+            v-model="config.Profile"
+            hide-details
+            :label="$t('release.profile')"
+          >
+            <template #append>
+              <HelpTip :text="$t('release.profileHelp')" />
+            </template>
+          </v-switch>
+        </div>
+      </section>
+      <div class="center-heading">
+        <v-icon icon="mdi-apps" />
+        <h3>{{ $t('release.appCenter') }}</h3>
+        <HelpTip :text="$t('release.controlHint')" />
       </div>
-      <v-alert
-        v-if="app.Enabled && !app.Open && !app.Copy && !app.QR"
-        type="warning"
+      <details
+        v-for="(app,index) in config.Apps"
+        :key="app.ID"
+        class="option-box"
       >
-        {{ $t('release.noneEligible') }}
-      </v-alert>
-      <div class="fields">
-        <v-text-field
-          v-model.number="app.Rank"
-          type="number"
-          min="0"
-          max="999"
-          :label="$t('release.rank')"
-        />
-        <v-text-field
-          v-model="app.Minimum"
-          :label="$t('release.minimum')"
-          maxlength="64"
-        />
-        <v-combobox
-          v-model="app.Protocols"
-          multiple
-          chips
-          closable-chips
-          :items="protocols"
-          :label="$t('release.protocols')"
-        />
-        <v-text-field
-          v-for="os in platforms"
-          :key="os"
-          v-model="app.Downloads[os]"
-          :label="os + ' · HTTPS'"
-          dir="ltr"
-        />
-      </div>
-      <v-textarea
-        v-model="app.Guide"
-        :label="$t('release.guide')"
-        maxlength="4096"
-        rows="2"
-        auto-grow
-      />
-    </details>
-    <v-btn
-      color="primary"
-      :loading="saving"
-      @click="save"
-    >
-      {{ $t('actions.save') }}
-    </v-btn>
-  </div>
+        <summary>
+          <span class="app-name">
+            <v-icon
+              size="11"
+              :color="app.Enabled ? 'primary' : undefined"
+              :icon="app.Enabled ? 'mdi-circle' : 'mdi-circle-outline'"
+            />
+            {{ app.ID==='json' ? 'JSON · URL' : app.Name }}
+          </span>
+          <v-chip
+            v-if="app.QR && !app.Copy && !app.Open"
+            size="small"
+            color="primary"
+          >
+            {{ $t('ops.scan') }}
+          </v-chip>
+          <v-icon
+            class="chevron"
+            icon="mdi-chevron-down"
+          />
+        </summary>
+        <div class="toggles">
+          <v-switch
+            v-for="k in flags"
+            v-show="k !== 'Open' || index>1"
+            :key="k"
+            v-model="app[k]"
+            hide-details
+            :label="$t('release.'+k)"
+          >
+            <template #append>
+              <HelpTip :text="$t('release.'+k+'Help')" />
+            </template>
+          </v-switch>
+        </div>
+        <v-alert
+          v-if="app.Enabled && !app.Open && !app.Copy && !app.QR"
+          type="warning"
+        >
+          {{ $t('release.noneEligible') }}
+        </v-alert>
+        <div class="option-grid preferences">
+          <v-text-field
+            v-model.number="app.Rank"
+            type="number"
+            min="0"
+            max="999"
+            :label="$t('release.rank')"
+          >
+            <template #append>
+              <HelpTip :text="$t('release.controlHint')" />
+            </template>
+          </v-text-field>
+          <v-text-field
+            v-model="app.Minimum"
+            :label="$t('release.minimum')"
+            maxlength="64"
+          >
+            <template #append>
+              <HelpTip :text="$t('release.minimumHelp')" />
+            </template>
+          </v-text-field>
+          <v-combobox
+            v-model="app.Protocols"
+            multiple
+            chips
+            closable-chips
+            :items="protocols"
+            :label="$t('release.protocols')"
+          >
+            <template #append>
+              <HelpTip :text="$t('release.protocolsHelp')" />
+            </template>
+          </v-combobox>
+        </div>
+        <div class="option-grid downloads">
+          <v-text-field
+            v-for="os in platforms"
+            :key="os"
+            v-model="app.Downloads[os]"
+            :label="os + ' · HTTPS'"
+            dir="ltr"
+          >
+            <template #append>
+              <HelpTip :text="$t('release.downloadsHelp')" />
+            </template>
+          </v-text-field>
+        </div>
+        <v-textarea
+          v-model="app.Guide"
+          class="mt-3"
+          :label="$t('release.guide')"
+          maxlength="4096"
+          rows="2"
+          auto-grow
+        >
+          <template #append>
+            <HelpTip :text="$t('release.guideHelp')" />
+          </template>
+        </v-textarea>
+      </details>
+      <v-btn
+        color="primary"
+        :loading="saving"
+        @click="save"
+      >
+        {{ $t('actions.save') }}
+      </v-btn>
+    </div>
+  </OptionFields>
 </template>
 <script setup lang="ts">
 import { onMounted,ref,computed } from 'vue'
@@ -110,10 +174,17 @@ async function save(){
 }
 </script>
 <style scoped>
-.center-form{display:grid;gap:.85rem;min-width:0;grid-template-columns:minmax(0,1fr)}
-.center-form p{opacity:.85;font-size:.92rem}
-.toggles{display:flex;gap:1rem;flex-wrap:wrap;margin-bottom:1rem}
-.fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,17rem),1fr));gap:1rem}
-details{border-top:1px solid var(--edge);min-width:0}
-summary{padding:1rem .2rem;cursor:pointer;font-weight:600}
+.center-form { display:grid; gap:10px; min-width:0; grid-template-columns:minmax(0,1fr); padding:4px; }
+.center-heading,summary,.app-name { display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
+.center-heading { margin-top:10px; }
+summary { list-style:none; }
+summary::-webkit-details-marker { display:none; }
+.app-name { flex:1; }
+.chevron { transition:transform .2s; }
+details[open] .chevron { transform:rotate(180deg); }
+details[open] { border-color:rgba(var(--v-theme-primary),.4); }
+.toggles { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,12rem),1fr)); gap:6px 12px; }
+.preferences,.discovery { padding-top:14px; margin-top:12px; border-top:1px solid var(--edge); }
+.downloads { margin-top:12px; grid-template-columns:repeat(auto-fit,minmax(min(100%,13rem),1fr)); }
+.center-form > .v-btn { justify-self:start; margin-block:8px; }
 </style>

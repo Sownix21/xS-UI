@@ -54,12 +54,10 @@
               />
             </v-col>
           </v-row>
-          <p
+          <HelpTip
             v-if="['mixed','socks','http','shadowsocks','shadowtls'].includes(inbound.type)"
-            class="text-body-2 mb-3"
-          >
-            {{ $t('release.sharedHint') }}
-          </p>
+            :text="$t('release.sharedHint')"
+          />
           <v-tabs
             v-if="HasInData.includes(inbound.type)"
             v-model="side"

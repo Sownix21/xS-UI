@@ -142,25 +142,29 @@
                   <v-text-field
                     v-model.number="client.ipLimit"
                     :label="$t('client.ipLimit')"
-                    :hint="$t('client.limitHint')"
                     :rules="[validLimit]"
-                    persistent-hint
                     type="number"
                     min="0"
                     step="1"
-                  />
+                  >
+                    <template #append>
+                      <HelpTip :text="$t('client.limitHint')" />
+                    </template>
+                  </v-text-field>
                 </div>
                 <div>
                   <v-text-field
                     v-model.number="client.connectionLimit"
                     :label="$t('client.connectionLimit')"
-                    :hint="$t('client.limitHint')"
                     :rules="[validLimit]"
-                    persistent-hint
                     type="number"
                     min="0"
                     step="1"
-                  />
+                  >
+                    <template #append>
+                      <HelpTip :text="$t('client.limitHint')" />
+                    </template>
+                  </v-text-field>
                 </div>
               </div>
               <div class="client-form-row">
@@ -176,20 +180,23 @@
                     min="0"
                     step="1"
                     placeholder="0"
-                  />
+                  >
+                    <template #append>
+                      <HelpTip :text="$t('client.limitHint')" />
+                    </template>
+                  </v-text-field>
                 </div>
                 <v-switch
                   v-if="client.deviceLimit"
                   v-model="client.deviceStrict"
                   :label="$t('ops.strictDevice')"
-                />
+                >
+                  <template #append>
+                    <HelpTip :text="$t('release.hwidHint')" />
+                  </template>
+                </v-switch>
               </div>
-              <p
-                v-if="client.deviceLimit"
-                class="my-3"
-              >
-                {{ $t('release.hwidHint') }}
-              </p>
+
               <FormatMask
                 v-model="client.disabledFormats"
                 class="my-4"

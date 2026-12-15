@@ -1,4 +1,4 @@
-# xS-UI 1.3.0 · Hướng dẫn quản trị và sử dụng
+# xS-UI 1.3.1 · Hướng dẫn quản trị và sử dụng
 
 [English](../en/README.md) · [فارسی](../fa/README.md) · [Русский](../ru/README.md) · [Tiếng Việt](../vi/README.md) · [简体中文](../zh-Hans/README.md) · [繁體中文](../zh-Hant/README.md)
 
@@ -54,10 +54,10 @@ Trong Quy tắc thêm bộ từ danh mục, tham chiếu thẻ trong định tuy
 
 Tạo bot qua BotFather, bắt đầu trò chuyện riêng. Trong cài đặt bot lưu token và ID quản trị dạng số rồi bật bot. Cài thủ công cần Python 3.10+ và venv. Lưu công tắc chung và các nhóm đăng nhập, bảo mật, Pulse, IP, thiết bị, biên lai, thanh toán, lỗi, cổng, gia hạn, hạn mức, sao lưu, hệ thống và quy tắc. Gửi thử. Xác nhận cho khách và phê duyệt thủ công cần thiết vẫn hoạt động.
 
-Trong Bán hàng → Gói, đặt giá toman, số ngày, lưu lượng, đầu vào và giới hạn. Gói mới cấp tài khoản, gia hạn đặt lại mức dùng và bổ sung giữ nguyên mức dùng. Hóa đơn lưu điều kiện lúc mua. Chỉ bật phương thức đã có thông tin người bán và tỷ giá phù hợp. Thử mua và cấp dịch vụ. Kiểm tra khoản tiền và mã tham chiếu duy nhất tại ngân hàng. So ảnh biên lai và khớp SMS qua Relay chỉ hỗ trợ xét duyệt. Kiểm tra hóa đơn trước khi cấp lại. Ghi lý do hoàn tiền và kiểm tra riêng khoản chuyển ngoài cùng quyền truy cập đã cấp.
+Trong Cài đặt → xS-Pay, đặt giá toman, số ngày, lưu lượng, đầu vào và giới hạn. Gói mới cấp tài khoản, gia hạn đặt lại mức dùng và bổ sung giữ nguyên mức dùng. Hóa đơn lưu điều kiện lúc mua. Chỉ bật phương thức đã có thông tin người bán và tỷ giá phù hợp. Thử mua và cấp dịch vụ. Kiểm tra khoản tiền và mã tham chiếu duy nhất tại ngân hàng. So ảnh biên lai và khớp SMS qua Relay chỉ hỗ trợ xét duyệt. Kiểm tra hóa đơn trước khi cấp lại. Ghi lý do hoàn tiền và kiểm tra riêng khoản chuyển ngoài cùng quyền truy cập đã cấp.
 
 Bật cửa hàng với địa chỉ HTTPS. Nếu đường dẫn là `/sub/`, cửa hàng ở `/sub/store/`, Mini App ở `/sub/store/mini`. Bật Stars, liên kết người dùng Telegram rồi mở `/pay`. Chọn tài khoản để xem gói và trung tâm ứng dụng. Sau mười phút hãy mở lại nếu xác thực hết hạn.
 
 ## Giao diện và phục hồi
 
-Chọn Classic hoặc Liquid Glass và màu nhấn tùy ý trong bảng màu. Ngôn ngữ và độ sáng độc lập. Trình duyệt lưu màu và nhóm thu gọn. Bản SQLite chứa bí mật, định dạng, thông báo và lịch quy tắc. Xem trước khi khôi phục, kiểm tra quyền quản trị cùng đường dẫn chứng chỉ. Sao lưu riêng TLS, dữ liệu bot và lịch sử Pulse. Bản định kỳ thông thường không mã hóa. Giữ riêng khóa cho kho mã hóa tùy chọn.
+Chọn Classic hoặc Liquid Glass trong bảng màu. Di chuột hoặc chạm vào dấu hỏi để xem hướng dẫn. Chạm mã QR của khách để sao chép URL, trừ mã chỉ cho phép quét. Bản SQLite chứa bí mật, định dạng, thông báo và lịch quy tắc. Xem trước khi khôi phục, kiểm tra quyền quản trị cùng đường dẫn chứng chỉ. Sao lưu riêng TLS, dữ liệu bot và lịch sử Pulse. Bản định kỳ thông thường không mã hóa. Giữ riêng khóa cho kho mã hóa tùy chọn.

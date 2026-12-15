@@ -358,7 +358,7 @@
         const download=app.Downloads?.[platform];
         if(!download&&Object.keys(app.Downloads||{}).length)continue;
         const card=el('article','');
-        card.append(el('b',(app.Recommended?'★ ':'')+app.Name+(app.Minimum?' ≥ '+app.Minimum:'')));
+        card.append(el('b',(app.Recommended?'★ ':'')+(app.ID==='json'?'JSON · URL':app.Name)+(app.QR&&!app.URL&&!app.Launch?' · '+t.scanOnly:'')+(app.Minimum?' ≥ '+app.Minimum:'')));
         if(app.Protocols?.length)card.append(el('small',app.Protocols.join(' · ')));
         if(app.Guide)card.append(el('p',app.Guide));
         if(data.stats.strict&&data.stats.deviceLimit&&!app.HWID)card.append(el('p','⚠ '+t.hwidHint));

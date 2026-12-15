@@ -11,9 +11,7 @@
       </v-card-title>
       <v-divider />
       <v-card-text>
-        <p class="text-body-2 mb-3">
-          {{ $t('release.tlsHint') }}
-        </p>
+        <HelpTip :text="$t('release.tlsHint')" />
         <v-card class="rounded-lg">
           <v-row>
             <v-col

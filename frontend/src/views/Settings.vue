@@ -426,7 +426,6 @@
           <AppCenterSettings v-if="tab==='apps'" />
         </v-window-item>
         <v-window-item value="telegram">
-          <AlertSettings v-if="tab==='telegram'" />
           <section
             class="dashboard-presets"
             aria-labelledby="preset-title"
@@ -465,6 +464,7 @@
             </v-btn>
           </section>
           <TelegramSettings v-if="tab === 'telegram'" />
+          <AlertSettings v-if="tab === 'telegram'" />
         </v-window-item>
       </v-window>
     </v-card-text>

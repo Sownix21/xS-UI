@@ -138,10 +138,11 @@
               :text="$t('actions.del')"
             />
           </v-btn>
-          <v-overlay
+          <v-dialog
             v-model="delOverlay[index]"
-            contained
-            class="align-center justify-center"
+            width="320"
+            class="delete-confirm"
+            :aria-label="$t('actions.del')"
           >
             <v-card
               :title="$t('actions.del')"
@@ -166,7 +167,7 @@
                 </v-btn>
               </v-card-actions>
             </v-card>
-          </v-overlay>
+          </v-dialog>
           <v-btn
             :aria-label="$t('actions.clone')"
             icon="mdi-content-duplicate"
@@ -302,10 +303,11 @@
               :text="$t('actions.del')"
             />
           </v-btn>
-          <v-overlay
+          <v-dialog
             v-model="delProviderOverlay[index]"
-            contained
-            class="align-center justify-center"
+            width="320"
+            class="delete-confirm"
+            :aria-label="$t('actions.del')"
           >
             <v-card
               :title="$t('actions.del')"
@@ -330,7 +332,7 @@
                 </v-btn>
               </v-card-actions>
             </v-card>
-          </v-overlay>
+          </v-dialog>
           <v-btn
             :aria-label="$t('actions.clone')"
             icon="mdi-content-duplicate"

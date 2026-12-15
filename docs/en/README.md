@@ -1,4 +1,4 @@
-# xS-UI 1.3.0 · Operator and subscriber guide
+# xS-UI 1.3.1 · Operator and subscriber guide
 
 [English](../en/README.md) · [فارسی](../fa/README.md) · [Русский](../ru/README.md) · [Tiếng Việt](../vi/README.md) · [简体中文](../zh-Hans/README.md) · [繁體中文](../zh-Hant/README.md)
 
@@ -55,12 +55,12 @@ Only recognized catalog sources without a custom transport are eligible. Rules s
 ## 6. Telegram and xS-Pay
 
 1. Create a bot with BotFather, start a private conversation with it and save its token and the administrator's numeric ID in **Bot & Sub Dashboard**. Enable the worker. Manual installations need Python 3.10+ and venv. Select Telegram admin notifications, save the master and category switches, then send a test. Test messages are explicit. Login, security, Pulse, IP, device, receipt, payment, failure, gateway, renewal, quota, backup, system and rule-set alerts can be selected individually. Required approvals and buyer messages continue.
-2. In **Commerce → Plans**, configure a priced offer in toman, days, quota and enabled inbounds. New creates credentials, Renew resets usage and Add-on preserves it. Set plan limits before saving. Existing invoices retain the policy at purchase. Configure only the payment methods you accept. Test one purchase, delivery and refresh on a disposable account.
+2. In **Settings → xS-Pay → Subscriber offers**, configure a priced offer in toman, days, quota and enabled inbounds. New creates credentials, Renew resets usage and Add-on preserves it. Set plan limits before saving. Existing invoices retain the policy at purchase. Configure only the payment methods you accept. Test one purchase, delivery and refresh on a disposable account.
 3. Use the [payment guide](../../frontend/payments.md) to set gateway credentials, exchange rates, callbacks, wallet credit and renewal. For manual transfers verify the actual bank deposit and unique reference. Similar-image and [Android Relay](../../android/relay/README.md) matches assist review. A match alone never establishes payment. Check **Invoices** for pending delivery before retrying. Record a refund reason and verify external payouts independently. Review issued access separately.
 4. Enable the public storefront with an HTTPS subscription base. For `https://example.org/sub/` use `/sub/store/` for web checkout and `/sub/store/mini` for the Telegram Mini App. Enable Stars, link a client to the Telegram user and open `/pay` in the bot. Select the linked account to see eligible offers and Application Center. Reopen after ten minutes if launch verification expires.
 
 ## 7. Appearance and recovery
 
-Use the palette menu for Classic or Liquid Glass and a preset or custom accent. Brightness and language stay independent. Each browser remembers accent and collapsed sidebar groups. Color contrast adjusts to the current brightness. Open the sidebar with the menu button on touch screens.
+Use the palette menu to select Classic or Liquid Glass. Hover over, focus or tap a question mark for help. In Clients → QR, select a code to copy its subscription URL. Scan-only codes cannot be copied.
 
 Normal backups are SQLite databases containing sensitive settings, client credentials, format preferences, notification preferences and rule-set schedules. Preview the restore, verify admin access and certificate paths, then confirm. Keep separate copies of TLS files, Telegram worker data and any required Pulse history. Local rule files can be fetched again. Scheduled snapshots are plain databases. Optional encrypted archives use a separate key. See [backup settings and recovery](../../frontend/operations.md#database-backups).

@@ -1,5 +1,4 @@
 <template>
-  <AccountSecurity />
   <AdminModal
     v-model="editModal.visible"
     :visible="editModal.visible"
@@ -108,6 +107,7 @@
       </v-card>
     </v-col>
   </v-row>
+  <AccountSecurity class="option-box mt-5" />
 </template>
 
 <script lang="ts" setup>

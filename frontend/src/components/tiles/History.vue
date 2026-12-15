@@ -13,7 +13,6 @@
 </template>
 
 <script lang="ts" setup>
-import { accentColor } from '@/plugins/accent'
 import { computed, ref, watch } from 'vue'
 import { useTheme } from 'vuetify'
 import { useI18n } from 'vue-i18n'
@@ -81,7 +80,7 @@ watch(() => props.tilesData, (reading) => {
 
 const data = computed(() => {
   const labels = percent.value ? ['%'] : props.type === 'h-dio' ? [t('main.chart.write'), t('main.chart.read')] : [t('stats.upload'), t('stats.download')]
-  const colors = theme.current.value.dark ? [accentColor(true,'#85dfbe'), '#efb580'] : [accentColor(false,'#087766'), '#a65e2b']
+  const colors = theme.current.value.dark ? ['#85dfbe', '#efb580'] : ['#087766', '#a65e2b']
   return {
     labels: samples.value.map(s => new Date(s.at).toLocaleTimeString(locale.value)),
     datasets: labels.map((label, i) => ({ ...areaSeries(colors[i]), label, data: samples.value.map(s => s.values[i]) })),

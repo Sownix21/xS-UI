@@ -1,6 +1,6 @@
 # xS-UI
 
-**1.3.0 · Administrator and subscriber guides**
+**1.3.1 · Administrator and subscriber guides**
 
 [English](docs/en/README.md) · [فارسی](docs/fa/README.md) · [Русский](docs/ru/README.md) · [Tiếng Việt](docs/vi/README.md) · [简体中文](docs/zh-Hans/README.md) · [繁體中文](docs/zh-Hant/README.md)
 
@@ -45,7 +45,7 @@ xS-UI is a sing-box administration panel forked from [alireza0’s original pane
 | Application Center with per-system downloads, protocol filters, installation guides and import actions | :heavy_check_mark: |
 | Global and per-client subscription formats, app detection and a restricted browser page | :heavy_check_mark: |
 | Geographic rule-set validation, scheduled refresh and rollback | :heavy_check_mark: |
-| Grouped navigation, independent accents and contextual help | :heavy_check_mark: |
+| Localized help on hover, focus or tap | :heavy_check_mark: |
 | Telegram administrator alerts by category | :heavy_check_mark: |
 | Responsive glass interface with traffic history and live speed charts | :heavy_check_mark: |
 | Per-client IP and connection limits with an indicator for recent IP rejections | :heavy_check_mark: |

@@ -1,520 +1,592 @@
 <template>
-  <div
-    v-if="config"
-    class="xs-pay"
-  >
-    <details
-      class="guide"
-      :open="!config.Offers.length"
-    >
-      <summary>{{ t('setup') }}</summary>
-      <p class="text-body-2 mb-3">
-        {{ $t('release.payHint') }}
-      </p>
-      <ol>
-        <li
-          v-for="step in ['step1','step2','step3']"
-          :key="step"
-        >
-          {{ t(step) }}
-        </li>
-      </ol>
-    </details>
-    <div class="line">
-      <v-switch
-        v-model="config.CardEnabled"
-        :label="t('card')"
-        hide-details
-      />
-      <v-switch
-        v-model="config.WalletEnabled"
-        :label="t('wallet')"
-        hide-details
-        @update:model-value="v => { if (!v && config) config.Cashback = 0 }"
-      />
-      <v-btn
-        color="primary"
-        :loading="busy"
-        @click="save"
-      >
-        {{ t('save') }}
-      </v-btn>
-    </div>
-    <p>{{ t('safety') }}</p>
-    <div class="line">
-      <v-text-field
-        v-model.number="config.Minutes"
-        type="number"
-        :label="t('minutes')"
-        hide-details
-      />
-      <v-text-field
-        v-if="config.WalletEnabled"
-        v-model.number="config.Cashback"
-        type="number"
-        :label="t('reward')"
-        hide-details
-      />
-      <v-text-field
-        v-if="config.WalletEnabled"
-        v-model.number="config.Minimum"
-        type="number"
-        :label="t('minimum')"
-        hide-details
-      />
-    </div>
+  <OptionFields>
     <div
-      v-if="config.CardEnabled || config.Cards.length"
-      class="line"
+      v-if="config"
+      class="xs-pay option-form"
     >
-      <h3>{{ t('cards') }}</h3>
-      <v-btn
-        variant="tonal"
-        @click="config.Cards.push({ Number: '', Holder: '' })"
-      >
-        {{ t('addCard') }}
-      </v-btn>
-    </div>
-    <div
-      v-for="(card,i) in config.Cards"
-      :key="i"
-      class="line"
-    >
-      <v-text-field
-        v-model.trim="card.Number"
-        :label="t('number')"
-        maxlength="16"
-        dir="ltr"
-        hide-details
-      />
-      <v-text-field
-        v-model.trim="card.Holder"
-        :label="t('holder')"
-        hide-details
-      />
-      <v-btn
-        icon="mdi-delete-outline"
-        :aria-label="t('removeCard')"
-        @click="config.Cards.splice(i,1)"
-      />
-    </div>
-    <div
-      v-if="config.CardEnabled"
-      class="methods"
-    >
-      <v-switch
-        v-model="config.SMSEnabled"
-        :label="t('sms')"
-        hide-details
-      />
-      <template v-if="config.SMSEnabled">
-        <v-switch
-          v-model="config.MatchDiscount"
-          :label="t('discount')"
-          hide-details
-        />
-        <p>{{ t('smsNote') }}</p>
-        <v-text-field
-          v-model.trim="config.SMSKey"
-          type="password"
-          autocomplete="new-password"
-          :label="t('token')"
-        />
-        <p>{{ t('pair') }}</p>
+      <details class="guide">
+        <summary>{{ t('setup') }}</summary>
+
+        <ol>
+          <li
+            v-for="step in ['step1','step2','step3']"
+            :key="step"
+          >
+            {{ t(step) }}
+          </li>
+        </ol>
+      </details>
+      <section class="option-box checkout">
         <div class="line">
-          <v-btn
-            variant="tonal"
-            @click="generateToken"
+          <v-switch
+            v-model="config.CardEnabled"
+            :label="t('card')"
+            hide-details
           >
-            {{ t('generate') }}
-          </v-btn>
-          <v-btn
-            v-if="config.SMSKey && config.SMSKey !== '••••••••'"
-            @click="copyToken"
+            <template #append>
+              <HelpTip :text="$t('release.gatewayHelp')+' '+t('safety')" />
+            </template>
+          </v-switch>
+          <v-switch
+            v-model="config.WalletEnabled"
+            :label="t('wallet')"
+            hide-details
+            @update:model-value="v => { if (!v && config) config.Cashback = 0 }"
           >
-            {{ t('copy') }}
+            <template #append>
+              <HelpTip :text="$t('release.walletHelp')" />
+            </template>
+          </v-switch>
+          <v-btn
+            color="primary"
+            :loading="busy"
+            @click="save"
+          >
+            {{ t('save') }}
           </v-btn>
         </div>
-        <code
-          v-if="config.Base"
-          dir="ltr"
-        >{{ config.Base.replace(/\/+$/, '') }}/pay/deposit</code>
-      </template>
-      <v-switch
-        v-model="config.AIEnabled"
-        :label="t('ai')"
-        hide-details
-      />
-      <v-text-field
-        v-if="config.AIEnabled"
-        v-model.trim="config.AIKey"
-        autocomplete="new-password"
-        type="password"
-        :label="t('aiKey')"
-      />
-    </div>
-    <h3>{{ t('providers') }}</h3>
-    <v-text-field
-      v-model.trim="config.Base"
-      :label="t('base')"
-      placeholder="https://example.com/sub/"
-      persistent-hint
-      :hint="t('baseHint')"
-    />
-    <div class="providers">
-      <div
-        v-for="(label,id) in methods"
-        :key="id"
-        class="methods"
-      >
-        <v-switch
-          v-model="config.Gateways[id].Enabled"
-          :label="label"
-          hide-details
-          color="primary"
-        />
-        <template v-if="config.Gateways[id].Enabled">
+        <div class="line">
           <v-text-field
-            v-if="id === 'paystar'"
-            v-model.trim="config.Gateways[id].Merchant"
-            :label="t('gateway')"
+            v-model.number="config.Minutes"
+            type="number"
+            :label="t('minutes')"
             hide-details
           />
           <v-text-field
-            v-if="id !== 'stars'"
-            v-model.trim="config.Gateways[id].Key"
-            :label="keyLabel(id)"
-            type="password"
-            autocomplete="new-password"
+            v-if="config.WalletEnabled"
+            v-model.number="config.Cashback"
+            type="number"
+            :label="t('reward')"
             hide-details
           />
           <v-text-field
-            v-if="['trx','ton'].includes(id)"
-            v-model.trim="config.Gateways[id].Address"
-            :label="id === 'trx' ? t('tron') : t('ton')"
+            v-if="config.WalletEnabled"
+            v-model.number="config.Minimum"
+            type="number"
+            :label="t('minimum')"
+            hide-details
+          />
+        </div>
+        <div
+          v-if="config.CardEnabled || config.Cards.length"
+          class="line"
+        >
+          <h3>{{ t('cards') }}</h3>
+          <v-btn
+            variant="tonal"
+            @click="config.Cards.push({ Number: '', Holder: '' })"
+          >
+            {{ t('addCard') }}
+          </v-btn>
+        </div>
+        <div
+          v-for="(card,i) in config.Cards"
+          :key="i"
+          class="line"
+        >
+          <v-text-field
+            v-model.trim="card.Number"
+            :label="t('number')"
+            maxlength="16"
             dir="ltr"
             hide-details
           />
           <v-text-field
-            v-if="rateUnits[id]"
-            v-model.number="config.Gateways[id].Rate"
-            type="number"
-            min="1"
-            :label="t('rate', { unit: rateUnits[id] })"
+            v-model.trim="card.Holder"
+            :label="t('holder')"
             hide-details
           />
-          <template v-if="rateUnits[id]">
-            <v-select
-              v-model="config.Gateways[id].RateSource"
-              :items="[{title:op('manual'),value:''},{title:op('automatic'),value:'feed'}]"
-              :label="op('source')"
-            />
-            <v-text-field
-              v-if="config.Gateways[id].RateSource"
-              v-model.number="config.Gateways[id].Margin"
-              :label="op('margin')"
-              min="0"
-              max="50"
-              type="number"
-            />
-          </template>
-          <small v-if="overview?.Health?.[id]?.Last">
-            {{ overview.Health[id].Down?op('hidden'):overview.Health[id].Failures?op('failed'):op('reachable') }} · {{ new Date(overview.Health[id].Last*1000).toLocaleTimeString(numberLocale) }}
-          </small>
-          <small v-if="overview?.Health?.[id]?.LastSuccess">{{ op('verified') }} · {{ new Date(overview.Health[id].LastSuccess*1000).toLocaleString(numberLocale) }}</small>
-          <small v-if="config.Gateways[id].RateSource==='feed'">
-            {{ overview?.Health?.[id]?.Rate && Date.now()-overview.Health[id].Quoted*1000 < 1800000 ? op('feed')+' · '+overview.Health[id].Rate : op('fallback') }}
-          </small>
-          <small v-if="id === 'stars'">{{ t('stars') }}</small>
-          <small v-if="id === 'kartik'">
-            {{ t('kartikHint') }}
-            <a
-              href="https://kartik.club/docs"
-              target="_blank"
-              rel="noreferrer"
-            >Kartik API</a>
-          </small>
-        </template>
-      </div>
-    </div>
-    <p>{{ t('rates') }}</p>
-    <div class="line">
-      <v-switch
-        v-model="config.Storefront"
-        :label="op('store')"
-      />
-      <v-switch
-        v-model="config.AutoRenew"
-        :disabled="!config.WalletEnabled"
-        :label="op('renew')"
-      />
-    </div>
-    <small v-if="config.Storefront">{{ config.Base.replace(/\/$/,'') }}/store/ · New subscriptions only</small>
-    <v-alert v-if="overview?.Paused">
-      {{ op('paused') }}
-    </v-alert>
-    <div class="line">
-      <h3 id="offers">
-        {{ t('offers') }}
-      </h3>
-      <v-btn
-        variant="tonal"
-        @click="config.Offers.push({ Title: '', Amount: 0, Days: 0, GiB: 0, TopUp: false, InboundIDs: '', Renew: false })"
-      >
-        {{ t('addOffer') }}
-      </v-btn>
-    </div>
-    <div
-      v-for="(o,i) in config.Offers"
-      :key="i"
-      class="line"
-    >
-      <v-text-field
-        v-model.trim="o.Title"
-        :label="t('title')"
-        hide-details
-      />
-      <v-text-field
-        v-model.number="o.Amount"
-        type="number"
-        :label="t('price')"
-        hide-details
-      />
-      <v-switch
-        v-model="o.TopUp"
-        :label="t('deposit')"
-        hide-details
-        @update:model-value="v => { if (v) { o.Days = o.GiB = 0; o.Renew = false; o.Policy = null; o.InboundIDs = '' } }"
-      />
-      <template v-if="!o.TopUp">
-        <v-select
-          :model-value="o.Renew ? 'Renew' : o.InboundIDs ? 'New' : 'Add-on'"
-          :label="t('fulfil')"
-          :items="[{title:t('addon'),value:'Add-on'},{title:t('renew'),value:'Renew'},{title:t('new'),value:'New'}]"
-          hide-details
-          @update:model-value="v => { o.Renew = v === 'Renew'; o.InboundIDs = v === 'New' ? ' ' : ''; if(v === 'Add-on') o.Policy = null; if(o.Renew && o.Policy) o.Policy.FirstUse = false }"
-        />
-        <v-select
-          v-if="o.InboundIDs"
-          :model-value="o.InboundIDs.split(',').map(Number).filter(Boolean)"
-          :items="inboundItems"
-          :label="t('inbounds')"
-          multiple
-          chips
-          hide-details
-          @update:model-value="ids => o.InboundIDs = ids.join(',') || ' '"
-        />
-        <v-text-field
-          v-model.number="o.Days"
-          type="number"
-          :label="o.Renew || o.InboundIDs ? t('days') : t('extra')"
-          hide-details
-        />
-        <v-text-field
-          v-model.number="o.GiB"
-          type="number"
-          :label="o.Renew || o.InboundIDs ? t('quota') : t('gib')"
-          hide-details
-        />
-      </template>
-      <details
-        v-if="!o.TopUp&&(o.InboundIDs||o.Renew)"
-        style="flex-basis:100%"
-      >
-        <summary>{{ op('plan') }}</summary>
-        <v-switch
-          :model-value="!!o.Policy"
-          :label="op('apply')"
-          @update:model-value="v=>o.Policy=v?defaults():null"
-        />
+          <v-btn
+            icon="mdi-delete-outline"
+            :aria-label="t('removeCard')"
+            @click="config.Cards.splice(i,1)"
+          />
+        </div>
         <div
-          v-if="o.Policy"
-          class="line"
+          v-if="config.CardEnabled"
+          class="methods"
+        >
+          <v-switch
+            v-model="config.SMSEnabled"
+            :label="t('sms')"
+            hide-details
+          >
+            <template #append>
+              <HelpTip :text="t('pair')+' '+t('smsNote')" />
+            </template>
+          </v-switch>
+          <template v-if="config.SMSEnabled">
+            <v-switch
+              v-model="config.MatchDiscount"
+              :label="t('discount')"
+              hide-details
+            >
+              <template #append>
+                <HelpTip :text="t('discount')+' '+t('smsNote')" />
+              </template>
+            </v-switch>
+            <v-text-field
+              v-model.trim="config.SMSKey"
+              type="password"
+              autocomplete="new-password"
+              :label="t('token')"
+            >
+              <template #append>
+                <HelpTip :text="t('pair')" />
+              </template>
+            </v-text-field>
+            <div class="line">
+              <v-btn
+                variant="tonal"
+                @click="generateToken"
+              >
+                {{ t('generate') }}
+              </v-btn>
+              <v-btn
+                v-if="config.SMSKey && config.SMSKey !== '••••••••'"
+                @click="copyToken"
+              >
+                {{ t('copy') }}
+              </v-btn>
+            </div>
+            <code
+              v-if="config.Base"
+              dir="ltr"
+            >{{ config.Base.replace(/\/+$/, '') }}/pay/deposit</code>
+          </template>
+          <v-switch
+            v-model="config.AIEnabled"
+            :label="t('ai')"
+            hide-details
+          >
+            <template #append>
+              <HelpTip :text="$t('release.aiHelp')" />
+            </template>
+          </v-switch>
+          <v-text-field
+            v-if="config.AIEnabled"
+            v-model.trim="config.AIKey"
+            autocomplete="new-password"
+            type="password"
+            :label="t('aiKey')"
+          >
+            <template #append>
+              <HelpTip :text="$t('release.aiHelp')" />
+            </template>
+          </v-text-field>
+        </div>
+      </section>
+      <section class="option-box checkout">
+        <h3>
+          <v-icon
+            icon="mdi-credit-card-outline"
+            size="20"
+          /> {{ t('providers') }}
+        </h3>
+        <v-text-field
+          v-model.trim="config.Base"
+          :label="t('base')"
+          placeholder="https://example.com/sub/"
+        >
+          <template #append>
+            <HelpTip :text="t('baseHint')" />
+          </template>
+        </v-text-field>
+        <div class="providers">
+          <div
+            v-for="(label,id) in methods"
+            :key="id"
+            class="methods"
+            :class="{ active: config.Gateways[id].Enabled }"
+          >
+            <v-switch
+              v-model="config.Gateways[id].Enabled"
+              :label="label"
+              hide-details
+              color="primary"
+            >
+              <template #append>
+                <HelpTip :text="$t('release.gatewayHelp')+' '+(id==='stars'?t('stars'):id==='kartik'?t('kartikHint'):t('step1'))" />
+              </template>
+            </v-switch>
+            <template v-if="config.Gateways[id].Enabled">
+              <v-text-field
+                v-if="id === 'paystar'"
+                v-model.trim="config.Gateways[id].Merchant"
+                :label="t('gateway')"
+                hide-details
+              />
+              <v-text-field
+                v-if="id !== 'stars'"
+                v-model.trim="config.Gateways[id].Key"
+                :label="keyLabel(id)"
+                type="password"
+                autocomplete="new-password"
+                hide-details
+              />
+              <v-text-field
+                v-if="['trx','ton'].includes(id)"
+                v-model.trim="config.Gateways[id].Address"
+                :label="id === 'trx' ? t('tron') : t('ton')"
+                dir="ltr"
+                hide-details
+              />
+              <v-text-field
+                v-if="rateUnits[id]"
+                v-model.number="config.Gateways[id].Rate"
+                type="number"
+                min="1"
+                :label="t('rate', { unit: rateUnits[id] })"
+                hide-details
+              />
+              <template v-if="rateUnits[id]">
+                <v-select
+                  v-model="config.Gateways[id].RateSource"
+                  :items="[{title:op('manual'),value:''},{title:op('automatic'),value:'feed'}]"
+                  :label="op('source')"
+                />
+                <v-text-field
+                  v-if="config.Gateways[id].RateSource"
+                  v-model.number="config.Gateways[id].Margin"
+                  :label="op('margin')"
+                  min="0"
+                  max="50"
+                  type="number"
+                />
+              </template>
+              <small v-if="overview?.Health?.[id]?.Last">
+                {{ overview.Health[id].Down?op('hidden'):overview.Health[id].Failures?op('failed'):op('reachable') }} · {{ new Date(overview.Health[id].Last*1000).toLocaleTimeString(numberLocale) }}
+              </small>
+              <small v-if="overview?.Health?.[id]?.LastSuccess">{{ op('verified') }} · {{ new Date(overview.Health[id].LastSuccess*1000).toLocaleString(numberLocale) }}</small>
+              <small v-if="config.Gateways[id].RateSource==='feed'">
+                {{ overview?.Health?.[id]?.Rate && Date.now()-overview.Health[id].Quoted*1000 < 1800000 ? op('feed')+' · '+overview.Health[id].Rate : op('fallback') }}
+              </small>
+
+              <small v-if="id === 'kartik'">
+
+                <a
+                  href="https://kartik.club/docs"
+                  target="_blank"
+                  rel="noreferrer"
+                >Kartik API</a>
+              </small>
+            </template>
+          </div>
+        </div>
+      </section>
+      <section class="option-box checkout">
+        <div class="line">
+          <v-switch
+            v-model="config.Storefront"
+            :label="op('store')"
+          >
+            <template #append>
+              <HelpTip :text="$t('release.storeHelp')" />
+            </template>
+          </v-switch>
+          <v-switch
+            v-model="config.AutoRenew"
+            :disabled="!config.WalletEnabled"
+            :label="op('renew')"
+          >
+            <template #append>
+              <HelpTip :text="$t('release.renewHelp')" />
+            </template>
+          </v-switch>
+        </div>
+        <small v-if="config.Storefront">{{ config.Base.replace(/\/$/,'') }}/store/</small>
+        <v-alert v-if="overview?.Paused">
+          {{ op('paused') }}
+        </v-alert>
+        <div class="line">
+          <h3 id="offers">
+            {{ t('offers') }}
+            <HelpTip :text="$t('release.payHint')+' '+t('how')" />
+          </h3>
+          <v-btn
+            variant="tonal"
+            @click="config.Offers.push({ Title: '', Amount: 0, Days: 0, GiB: 0, TopUp: false, InboundIDs: '', Renew: false })"
+          >
+            {{ t('addOffer') }}
+          </v-btn>
+        </div>
+        <div
+          v-for="(o,i) in config.Offers"
+          :key="i"
+          class="line offer"
         >
           <v-text-field
-            v-for="k in planFields"
-            :key="k"
-            v-model.number="o.Policy[k]"
-            :label="op(k)"
-            :disabled="k==='ResetDays' && o.Policy.FirstUse"
+            v-model.trim="o.Title"
+            :label="t('title')"
+            hide-details
+          />
+          <v-text-field
+            v-model.number="o.Amount"
             type="number"
-            min="0"
+            :label="t('price')"
+            hide-details
           />
           <v-switch
-            v-if="o.Policy.DeviceLimit"
-            v-model="o.Policy.DeviceStrict"
-            :label="op('strict')"
-          />
-          <v-switch
-            v-if="!o.Renew&&!o.Policy.ResetDays"
-            v-model="o.Policy.FirstUse"
-            :label="op('firstUse')"
+            v-model="o.TopUp"
+            :label="t('deposit')"
+            hide-details
+            @update:model-value="v => { if (v) { o.Days = o.GiB = 0; o.Renew = false; o.Policy = null; o.InboundIDs = '' } }"
+          >
+            <template #append>
+              <HelpTip :text="t('step2')" />
+            </template>
+          </v-switch>
+          <template v-if="!o.TopUp">
+            <v-select
+              :model-value="o.Renew ? 'Renew' : o.InboundIDs ? 'New' : 'Add-on'"
+              :label="t('fulfil')"
+              :items="[{title:t('addon'),value:'Add-on'},{title:t('renew'),value:'Renew'},{title:t('new'),value:'New'}]"
+              hide-details
+              @update:model-value="v => { o.Renew = v === 'Renew'; o.InboundIDs = v === 'New' ? ' ' : ''; if(v === 'Add-on') o.Policy = null; if(o.Renew && o.Policy) o.Policy.FirstUse = false }"
+            >
+              <template #append>
+                <HelpTip :text="t('how')" />
+              </template>
+            </v-select>
+            <v-select
+              v-if="o.InboundIDs"
+              :model-value="o.InboundIDs.split(',').map(Number).filter(Boolean)"
+              :items="inboundItems"
+              :label="t('inbounds')"
+              multiple
+              chips
+              hide-details
+              @update:model-value="ids => o.InboundIDs = ids.join(',') || ' '"
+            />
+            <v-text-field
+              v-model.number="o.Days"
+              type="number"
+              :label="o.Renew || o.InboundIDs ? t('days') : t('extra')"
+              hide-details
+            />
+            <v-text-field
+              v-model.number="o.GiB"
+              type="number"
+              :label="o.Renew || o.InboundIDs ? t('quota') : t('gib')"
+              hide-details
+            />
+          </template>
+          <details
+            v-if="!o.TopUp&&(o.InboundIDs||o.Renew)"
+            style="flex-basis:100%"
+          >
+            <summary>{{ op('plan') }}</summary>
+            <v-switch
+              :model-value="!!o.Policy"
+              :label="op('apply')"
+              @update:model-value="v=>o.Policy=v?defaults():null"
+            >
+              <template #append>
+                <HelpTip :text="$t('release.policyHelp')" />
+              </template>
+            </v-switch>
+            <div
+              v-if="o.Policy"
+              class="line"
+            >
+              <v-text-field
+                v-for="k in planFields"
+                :key="k"
+                v-model.number="o.Policy[k]"
+                :label="op(k)"
+                :disabled="k==='ResetDays' && o.Policy.FirstUse"
+                type="number"
+                min="0"
+              >
+                <template #append>
+                  <HelpTip :text="$t('release.policyHelp')" />
+                </template>
+              </v-text-field>
+              <v-switch
+                v-if="o.Policy.DeviceLimit"
+                v-model="o.Policy.DeviceStrict"
+                :label="op('strict')"
+              >
+                <template #append>
+                  <HelpTip :text="$t('release.hwidHint')" />
+                </template>
+              </v-switch>
+              <v-switch
+                v-if="!o.Renew&&!o.Policy.ResetDays"
+                v-model="o.Policy.FirstUse"
+                :label="op('firstUse')"
+              >
+                <template #append>
+                  <HelpTip :text="$t('release.firstHelp')" />
+                </template>
+              </v-switch>
+            </div>
+          </details>
+          <v-btn
+            icon="mdi-delete-outline"
+            :aria-label="t('removeOffer')"
+            @click="config.Offers.splice(i,1)"
           />
         </div>
-      </details>
-      <v-btn
-        icon="mdi-delete-outline"
-        :aria-label="t('removeOffer')"
-        @click="config.Offers.splice(i,1)"
-      />
-    </div>
-    <p>{{ t('how') }}</p>
-    <v-btn
-      :loading="busy"
-      color="primary"
-      @click="save"
-    >
-      {{ t('save') }}
-    </v-btn>
-    <v-divider />
-    <div class="line">
-      <h3 id="invoices">
-        {{ t('invoices') }}
-      </h3>
-      <v-btn
-        :loading="busy"
-        variant="tonal"
-        @click="load(false)"
-      >
-        {{ t('refresh') }}
-      </v-btn>
-    </div>
-    <details>
-      <summary>{{ op('bank') }} · {{ overview?.Deposits?.length||0 }}</summary>
-      <v-text-field
-        v-model="search"
-        :label="op('search')"
-      />
-      <p
-        v-for="d in overview?.Deposits?.filter(d=>[d.Amount,d.Result,d.Invoice].join(' ').includes(search))"
-        :key="d.ID"
-      >
-        {{ new Date(d.Created*1000).toLocaleString() }} · {{ d.Amount }} · {{ depositResult(d.Result) }} {{ d.Invoice }}
         <v-btn
-          v-if="d.Result==='unmatched'"
-          size="small"
-          @click="attachDeposit(d.ID)"
-        >
-          {{ op('link') }}
-        </v-btn>
-      </p>
-    </details>
-    <details>
-      <summary>{{ op('refunds') }}</summary><p
-        v-for="r in overview?.Refunds"
-        :key="r.ID"
-      >
-        {{ r.Invoice }} · {{ r.Mode }} · {{ r.Amount }} · {{ r.Reason }} · {{ r.Actor }}
-      </p>
-    </details>
-    <p v-if="!invoices.length">
-      {{ t('empty') }}
-    </p>
-    <div
-      v-for="inv in invoices"
-      :key="inv.ID"
-      class="line invoice"
-    >
-      <span><b>{{ inv.Name }} · {{ inv.Title }}</b><br><small style="overflow-wrap:anywhere;user-select:all">{{ inv.ID }}</small><br>{{ new Date(inv.CreatedAt*1000).toLocaleString(numberLocale) }}</span>
-      <span>{{ (inv.Method === 'kartik' && inv.Units ? inv.Units : inv.Amount).toLocaleString(numberLocale) }} {{ t('toman') }} · {{ methods[inv.Method] || t(inv.Method) }} {{ inv.Card.slice(-4) }}</span>
-      <v-chip>{{ t(inv.State === 'open' && inv.Expires*1000 <= Date.now() ? 'expired' : inv.State) }}</v-chip>
-      <v-btn
-        v-if="inv.Similar"
-        color="warning"
-        @click="viewReceipt(inv.ID,inv.Similar)"
-      >
-        {{ op('similar') }}
-      </v-btn>
-      <v-btn
-        v-if="(inv.State==='paid'||inv.Sync)&&!inv.RefundPending"
-        @click="retry(inv.ID)"
-      >
-        {{ op('retry') }} · {{ inv.Failures }}
-      </v-btn>
-      <v-btn
-        v-if="!inv.RefundPending&&['paid','delivered'].includes(inv.State)&&!inv.Sync&&inv.Method!=='refund'&&inv.Amount>inv.Refunded"
-        @click="refund(inv)"
-      >
-        {{ op('refund') }} · {{ inv.Amount-inv.Refunded }}
-      </v-btn>
-      <v-btn
-        v-if="inv.RefundPending"
-        color="warning"
-        @click="resolveStars(inv)"
-      >
-        {{ op('resolve') }}
-      </v-btn>
-      <span v-if="inv.State==='paid'&&inv.FailureCode">{{ op(inv.FailureCode) }} · {{ op('next') }} {{ new Date(inv.NextRetry*1000).toLocaleString(numberLocale) }}</span>
-      <v-btn
-        v-if="inv.State==='open'&&inv.ProviderRef"
-        @click="retry(inv.ID)"
-      >
-        {{ op('recheck') }}
-      </v-btn>
-      <span v-if="inv.SMSMatch">{{ t('match') }}</span>
-      <span v-if="inv.Hint">{{ t(inv.Hint === 'OCR unavailable' ? 'ocrError' : inv.Hint.startsWith('OCR fields match') ? 'ocrMatch' : 'ocrMismatch') }}</span>
-      <v-btn
-        v-if="inv.HasReceipt"
-        variant="tonal"
-        @click="viewReceipt(inv.ID)"
-      >
-        {{ t('receipt') }}
-      </v-btn>
-      <span v-if="inv.Claim">{{ t('claim') }} {{ inv.Claim }}</span>
-      <template v-if="inv.State === 'review'">
-        <v-text-field
-          v-model.trim="refs[inv.ID]"
-          :label="t('bankRef')"
-          hide-details
-        />
-        <v-btn
-          :disabled="busy || !refs[inv.ID]"
+          :loading="busy"
           color="primary"
-          @click="review(inv,true)"
+          @click="save"
         >
-          {{ t('approve') }}
+          {{ t('save') }}
         </v-btn>
-        <v-btn
-          :disabled="busy"
-          color="error"
-          variant="text"
-          @click="review(inv,false)"
-        >
-          {{ t('reject') }}
-        </v-btn>
-      </template>
-      <span v-else-if="inv.Reviewer">{{ inv.Reviewer }} {{ inv.BankRef }}</span>
-    </div>
-    <v-dialog
-      :model-value="!!receipt"
-      :max-width="priorReceipt?1000:550"
-      @update:model-value="closeReceipt"
-    >
-      <v-card>
-        <v-card-actions>
-          <v-btn @click="closeReceipt">
-            {{ t('close') }}
+      </section>
+      <section class="option-box checkout">
+        <div class="line">
+          <h3 id="invoices">
+            {{ t('invoices') }}
+          </h3>
+          <v-btn
+            :loading="busy"
+            variant="tonal"
+            @click="load(false)"
+          >
+            {{ t('refresh') }}
           </v-btn>
-        </v-card-actions>
-        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(320px,100%),1fr));gap:12px;padding:12px">
-          <div>
-            <b>{{ t('receipt') }}</b><img
-              :src="receipt"
-              :alt="t('bank')"
-              style="width:100%"
-            >
-          </div>
-          <div v-if="priorReceipt">
-            <b>{{ op('earlier') }}</b><img
-              :src="priorReceipt"
-              :alt="op('earlier')"
-              style="width:100%"
-            >
-          </div>
         </div>
-      </v-card>
-    </v-dialog>
-  </div>
+        <details>
+          <summary>{{ op('bank') }} · {{ overview?.Deposits?.length||0 }}</summary>
+          <v-text-field
+            v-model="search"
+            :label="op('search')"
+          />
+          <p
+            v-for="d in overview?.Deposits?.filter(d=>[d.Amount,d.Result,d.Invoice].join(' ').includes(search))"
+            :key="d.ID"
+          >
+            {{ new Date(d.Created*1000).toLocaleString() }} · {{ d.Amount }} · {{ depositResult(d.Result) }} {{ d.Invoice }}
+            <v-btn
+              v-if="d.Result==='unmatched'"
+              size="small"
+              @click="attachDeposit(d.ID)"
+            >
+              {{ op('link') }}
+            </v-btn>
+          </p>
+        </details>
+        <details>
+          <summary>{{ op('refunds') }}</summary><p
+            v-for="r in overview?.Refunds"
+            :key="r.ID"
+          >
+            {{ r.Invoice }} · {{ r.Mode }} · {{ r.Amount }} · {{ r.Reason }} · {{ r.Actor }}
+          </p>
+        </details>
+        <p v-if="!invoices.length">
+          {{ t('empty') }}
+        </p>
+        <div
+          v-for="inv in invoices"
+          :key="inv.ID"
+          class="line invoice"
+        >
+          <span><b>{{ inv.Name }} · {{ inv.Title }}</b><br><small style="overflow-wrap:anywhere;user-select:all">{{ inv.ID }}</small><br>{{ new Date(inv.CreatedAt*1000).toLocaleString(numberLocale) }}</span>
+          <span>{{ (inv.Method === 'kartik' && inv.Units ? inv.Units : inv.Amount).toLocaleString(numberLocale) }} {{ t('toman') }} · {{ methods[inv.Method] || t(inv.Method) }} {{ inv.Card.slice(-4) }}</span>
+          <v-chip>{{ t(inv.State === 'open' && inv.Expires*1000 <= Date.now() ? 'expired' : inv.State) }}</v-chip>
+          <v-btn
+            v-if="inv.Similar"
+            color="warning"
+            @click="viewReceipt(inv.ID,inv.Similar)"
+          >
+            {{ op('similar') }}
+          </v-btn>
+          <v-btn
+            v-if="(inv.State==='paid'||inv.Sync)&&!inv.RefundPending"
+            @click="retry(inv.ID)"
+          >
+            {{ op('retry') }} · {{ inv.Failures }}
+          </v-btn>
+          <v-btn
+            v-if="!inv.RefundPending&&['paid','delivered'].includes(inv.State)&&!inv.Sync&&inv.Method!=='refund'&&inv.Amount>inv.Refunded"
+            @click="refund(inv)"
+          >
+            {{ op('refund') }} · {{ inv.Amount-inv.Refunded }}
+          </v-btn>
+          <v-btn
+            v-if="inv.RefundPending"
+            color="warning"
+            @click="resolveStars(inv)"
+          >
+            {{ op('resolve') }}
+          </v-btn>
+          <span v-if="inv.State==='paid'&&inv.FailureCode">{{ op(inv.FailureCode) }} · {{ op('next') }} {{ new Date(inv.NextRetry*1000).toLocaleString(numberLocale) }}</span>
+          <v-btn
+            v-if="inv.State==='open'&&inv.ProviderRef"
+            @click="retry(inv.ID)"
+          >
+            {{ op('recheck') }}
+          </v-btn>
+          <span v-if="inv.SMSMatch">{{ t('match') }}</span>
+          <span v-if="inv.Hint">{{ t(inv.Hint === 'OCR unavailable' ? 'ocrError' : inv.Hint.startsWith('OCR fields match') ? 'ocrMatch' : 'ocrMismatch') }}</span>
+          <v-btn
+            v-if="inv.HasReceipt"
+            variant="tonal"
+            @click="viewReceipt(inv.ID)"
+          >
+            {{ t('receipt') }}
+          </v-btn>
+          <span v-if="inv.Claim">{{ t('claim') }} {{ inv.Claim }}</span>
+          <template v-if="inv.State === 'review'">
+            <v-text-field
+              v-model.trim="refs[inv.ID]"
+              :label="t('bankRef')"
+              hide-details
+            />
+            <v-btn
+              :disabled="busy || !refs[inv.ID]"
+              color="primary"
+              @click="review(inv,true)"
+            >
+              {{ t('approve') }}
+            </v-btn>
+            <v-btn
+              :disabled="busy"
+              color="error"
+              variant="text"
+              @click="review(inv,false)"
+            >
+              {{ t('reject') }}
+            </v-btn>
+          </template>
+          <span v-else-if="inv.Reviewer">{{ inv.Reviewer }} {{ inv.BankRef }}</span>
+        </div>
+      </section>
+      <v-dialog
+        :model-value="!!receipt"
+        :max-width="priorReceipt?1000:550"
+        @update:model-value="closeReceipt"
+      >
+        <v-card>
+          <v-card-actions>
+            <v-btn @click="closeReceipt">
+              {{ t('close') }}
+            </v-btn>
+          </v-card-actions>
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(320px,100%),1fr));gap:12px;padding:12px">
+            <div>
+              <b>{{ t('receipt') }}</b><img
+                :src="receipt"
+                :alt="t('bank')"
+                style="width:100%"
+              >
+            </div>
+            <div v-if="priorReceipt">
+              <b>{{ op('earlier') }}</b><img
+                :src="priorReceipt"
+                :alt="op('earlier')"
+                style="width:100%"
+              >
+            </div>
+          </div>
+        </v-card>
+      </v-dialog>
+    </div>
+  </OptionFields>
 </template>
 
 <script lang="ts" setup>
@@ -727,8 +799,23 @@ onMounted(async()=>{await load(true);await focusSection()})
 .xs-pay :deep(.v-btn__content) { white-space: inherit; }
 
 .providers { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,255px),1fr)); gap:12px; align-items:start; }
-.methods { display:grid; gap:16px; padding:16px; border-radius:20px; background:rgba(var(--v-theme-on-surface),.045); min-width:0; }
-.xs-pay { display:grid; gap:20px; padding-block:16px; }
+.methods,.offer { padding:12px; border-radius:16px; background:rgba(var(--v-theme-on-surface),.045); border:1px solid var(--edge); min-width:0; }
+.methods { display:grid; grid-template-columns:minmax(0,1fr); gap:12px; }
+.providers .methods { padding:6px 10px; }
+.providers .active { padding-bottom:14px; border-color:rgba(var(--v-theme-primary),.4); background:rgba(var(--v-theme-primary),.065); }
+.checkout { display:grid; grid-template-columns:minmax(0,1fr); gap:14px; }
+.checkout > .v-btn { justify-self:start; }
+.checkout h3 { font-size:1rem; }
+.checkout summary { cursor:pointer; padding-block:6px; font-weight:600; }
+.offer > .v-input { flex-basis:190px; }
+.xs-pay .v-switch { min-width:min(100%,190px); }
+.xs-pay .methods .v-switch { min-width:0; }
+.xs-pay .line > span { min-width:0; overflow-wrap:anywhere; }
+@media (max-width:600px) {
+  .checkout { padding:12px; }
+  .checkout .line > .v-input { flex-basis:100%; }
+}
+.xs-pay { display:grid; grid-template-columns:minmax(0,1fr); gap:14px; padding-block:16px; }
 .line { display:flex; flex-wrap:wrap; gap:14px; align-items:center; }
 .line .v-input { flex:1 1 152px; min-width:0; }
 .invoice { padding:14px; border:1px solid rgba(var(--v-theme-on-surface),.13); border-radius:18px; overflow-wrap:anywhere; }

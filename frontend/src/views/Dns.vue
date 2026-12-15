@@ -21,9 +21,7 @@
     @close="closeDnsRuleModal"
     @save="saveDnsRuleModal"
   />
-  <p class="text-body-2 mb-3">
-    {{ $t('release.dnsHint') }}
-  </p>
+  <HelpTip :text="$t('release.dnsHint')" />
   <v-row>
     <v-col
       cols="12"
@@ -214,10 +212,11 @@
               :text="$t('actions.del')"
             />
           </v-btn>
-          <v-overlay
+          <v-dialog
             v-model="delDnsOverlay[index]"
-            contained
-            class="align-center justify-center"
+            width="320"
+            class="delete-confirm"
+            :aria-label="$t('actions.del')"
           >
             <v-card
               :title="$t('actions.del')"
@@ -242,7 +241,7 @@
                 </v-btn>
               </v-card-actions>
             </v-card>
-          </v-overlay>
+          </v-dialog>
         </v-card-actions>
       </v-card>
     </v-col>
@@ -356,10 +355,11 @@
               :text="$t('actions.moveDown')"
             />
           </v-btn>
-          <v-overlay
+          <v-dialog
             v-model="delDnsRuleOverlay[index]"
-            contained
-            class="align-center justify-center"
+            width="320"
+            class="delete-confirm"
+            :aria-label="$t('actions.del')"
           >
             <v-card
               :title="$t('actions.del')"
@@ -384,7 +384,7 @@
                 </v-btn>
               </v-card-actions>
             </v-card>
-          </v-overlay>
+          </v-dialog>
         </v-card-actions>
       </v-card>
     </v-col>

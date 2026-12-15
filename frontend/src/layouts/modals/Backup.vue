@@ -7,7 +7,7 @@
     <v-card class="rounded-lg">
       <v-card-title>
         <v-row>
-          <v-col>{{ $t('main.backup.title') }}</v-col>
+          <v-col>{{ $t('main.backup.title') }} <HelpTip :text="$t('release.backupHint')" /></v-col>
           <v-col cols="auto">
             <v-icon
               :aria-label="$t('actions.close')"
@@ -19,9 +19,6 @@
       </v-card-title>
       <v-divider />
       <v-card-text class="backup-controls">
-        <p class="text-body-2 mb-3">
-          {{ $t('release.backupHint') }}
-        </p>
         <div class="backup-options">
           <v-checkbox
             v-model="exclude"
@@ -87,28 +84,31 @@
           </div>
         </div>
         <details @toggle="scheduleLoad">
-          <summary>{{ $t('ops.schedule') }}</summary>
+          <summary>{{ $t('ops.schedule') }} <HelpTip :text="$t('ops.local')" /></summary>
           <div
             v-if="schedule"
-            class="d-flex flex-column ga-4 mt-4"
+            class="option-form d-flex flex-column align-start ga-3 mt-4"
           >
-            <small>{{ $t('ops.local') }}</small>
-            <v-text-field
-              v-model.number="schedule.Hours"
-              type="number"
-              min="0"
-              max="168"
-              :label="$t('ops.interval')"
-              hide-details
-            />
-            <v-text-field
-              v-model.number="schedule.Days"
-              type="number"
-              min="1"
-              max="365"
-              :label="$t('ops.keep')"
-              hide-details
-            />
+            <OptionFields>
+              <div class="option-grid schedule-fields w-100">
+                <v-text-field
+                  v-model.number="schedule.Hours"
+                  type="number"
+                  min="0"
+                  max="168"
+                  :label="$t('ops.interval')"
+                  hide-details
+                />
+                <v-text-field
+                  v-model.number="schedule.Days"
+                  type="number"
+                  min="1"
+                  max="365"
+                  :label="$t('ops.keep')"
+                  hide-details
+                />
+              </div>
+            </OptionFields>
             <small v-if="schedule.Last">{{ $t('ops.last') }} · {{ new Date(schedule.Last*1000).toLocaleString() }}</small>
             <v-btn
               :disabled="saving"

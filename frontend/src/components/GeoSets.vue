@@ -1,75 +1,85 @@
 <template>
-  <details
-    ref="panel"
-    class="my-4"
-    @toggle="onToggle"
-  >
-    <summary class="font-weight-bold py-3">
-      {{ $t('release.geo') }}
-    </summary>
-    <p>{{ $t('release.geoHint') }}</p>
-    <v-btn
-      variant="text"
-      :disabled="busy"
-      @click="run('geoStatus')"
+  <OptionFields>
+    <details
+      ref="panel"
+      class="my-4 option-box option-form"
+      @toggle="onToggle"
     >
-      {{ $t('release.reload') }}
-    </v-btn>
-    <p v-if="sets && !Object.keys(sets).length">
-      {{ $t('release.noSets') }}
-    </p>
-    <article
-      v-for="(item,tag) in sets"
-      :key="tag"
-    >
-      <div>
-        <b>{{ tag }}</b> · {{ (item.Bytes/1024).toFixed(1) }} KiB
-        <p>{{ $t('pages.rules') }} {{ references(route.rules,tag) }} · DNS {{ references(dns,tag) }}</p>
-        <p>{{ $t('release.successAt') }} · {{ item.Success?new Date(item.Success*1000).toLocaleString():'—' }}</p>
-        <p
-          v-if="item.Error"
-          class="text-error"
-          role="alert"
+      <summary class="font-weight-bold">
+        {{ $t('release.geo') }}
+      </summary>
+      <HelpTip :text="$t('release.geoHint')" />
+      <v-btn
+        variant="text"
+        :disabled="busy"
+        @click="run('geoStatus')"
+      >
+        {{ $t('release.reload') }}
+      </v-btn>
+      <p v-if="sets && !Object.keys(sets).length">
+        {{ $t('release.noSets') }}
+      </p>
+      <article
+        v-for="(item,tag) in sets"
+        :key="tag"
+      >
+        <div>
+          <b>{{ tag }}</b> · {{ (item.Bytes/1024).toFixed(1) }} KiB
+          <p>{{ $t('pages.rules') }} {{ references(route.rules,tag) }} · DNS {{ references(dns,tag) }}</p>
+          <p>{{ $t('release.successAt') }} · {{ item.Success?new Date(item.Success*1000).toLocaleString():'—' }}</p>
+          <p
+            v-if="item.Error"
+            class="text-error"
+            role="alert"
+          >
+            {{ item.Error }}
+          </p>
+        </div>
+        <v-switch
+          v-model="item.Auto"
+          :label="$t('release.auto')"
+          hide-details
         >
-          {{ item.Error }}
-        </p>
-      </div>
-      <v-switch
-        v-model="item.Auto"
-        :label="$t('release.auto')"
-        hide-details
-      />
-      <v-text-field
-        v-model.number="item.Hours"
-        style="flex:0 1 9rem"
-        hide-details
-        type="number"
-        min="1"
-        max="720"
-        :label="$t('release.hours')"
-      />
-      <v-btn
-        :disabled="busy"
-        @click="run('geoSave',tag,item)"
-      >
-        {{ $t('actions.save') }}
-      </v-btn>
-      <v-btn
-        :disabled="busy"
-        color="primary"
-        @click="run('geoRefresh',tag,item)"
-      >
-        {{ $t('release.refresh') }}
-      </v-btn>
-      <v-btn
-        v-if="item.Previous"
-        :disabled="busy"
-        @click="run('geoRollback',tag,item)"
-      >
-        {{ $t('release.undo') }}
-      </v-btn>
-    </article>
-  </details>
+          <template #append>
+            <HelpTip :text="$t('release.autoHelp')" />
+          </template>
+        </v-switch>
+        <v-text-field
+          v-model.number="item.Hours"
+          style="flex:0 1 11rem"
+          hide-details
+          type="number"
+          min="1"
+          max="720"
+          :label="$t('release.hours')"
+        >
+          <template #append>
+            <HelpTip :text="$t('release.autoHelp')" />
+          </template>
+        </v-text-field>
+        <v-btn
+          :disabled="busy"
+          @click="run('geoSave',tag,item)"
+        >
+          {{ $t('actions.save') }}
+        </v-btn>
+        <v-btn
+          :disabled="busy"
+          color="primary"
+          @click="run('geoRefresh',tag,item)"
+        >
+          {{ $t('release.refresh') }}
+        </v-btn>
+        <v-btn
+          v-if="item.Previous"
+          :disabled="busy"
+          @click="run('geoRollback',tag,item)"
+        >
+          {{ $t('release.undo') }}
+        </v-btn>
+      </article>
+    </details>
+  </OptionFields>
 </template>
 <script setup lang="ts">
 import {ref,watch,nextTick} from 'vue'

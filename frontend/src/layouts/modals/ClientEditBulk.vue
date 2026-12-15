@@ -75,7 +75,11 @@
                   v-model="replaceFormats"
                   :label="$t('release.replace')"
                   hide-details
-                />
+                >
+                  <template #append>
+                    <HelpTip :text="$t('release.maskHint')" />
+                  </template>
+                </v-checkbox>
                 <FormatMask
                   v-if="replaceFormats"
                   v-model="disabledFormats"
@@ -95,9 +99,11 @@
                     max="4294967295"
                     step="1"
                     :label="$t('client.' + key)"
-                    :hint="$t('bulk.limitHint')"
-                    persistent-hint
-                  />
+                  >
+                    <template #append>
+                      <HelpTip :text="$t('bulk.limitHint')" />
+                    </template>
+                  </v-text-field>
                 </v-col>
               </v-row>
               <v-row v-if="actionMode === 'add_inbounds' || actionMode === 'remove_inbounds'">

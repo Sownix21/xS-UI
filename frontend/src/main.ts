@@ -52,7 +52,12 @@ document.addEventListener('keydown', (e) => {
 
 const loading = ref(false)
 
+import HelpTip from './components/HelpTip.vue'
+import OptionFields from './components/OptionFields.vue'
+
 const app = createApp(App)
+app.component('HelpTip', HelpTip)
+app.component('OptionFields', OptionFields)
 app.provide('loading', loading)
 
 registerPlugins(app)

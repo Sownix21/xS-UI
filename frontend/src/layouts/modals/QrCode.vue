@@ -108,21 +108,29 @@
                   :key="app.ID"
                   class="my-6"
                 >
-                  <h4>{{ app.Name }} {{ app.Code && !app.URL && !app.Launch ? $t('ops.scan') : '' }}</h4>
-                  <QrcodeVue
-                    v-if="app.Code"
-                    :value="app.Code"
-                    :size="size"
-                    :margin="1"
-                    style="border-radius:1rem"
-                  />
-                  <div class="d-flex flex-wrap justify-center ga-2 mt-2">
-                    <v-btn
-                      v-if="app.URL"
-                      @click="copyToClipboard(app.URL)"
+                  <component
+                    :is="app.URL ? 'button' : 'div'"
+                    :type="app.URL ? 'button' : undefined"
+                    class="profile-qr"
+                    :aria-label="app.URL ? $t('release.Copy')+' · '+app.Name : undefined"
+                    @click="app.URL && copyToClipboard(app.URL)"
+                  >
+                    <strong>{{ app.ID==='json' ? 'JSON · URL' : app.Name }}</strong>
+                    <v-chip
+                      v-if="app.Code && !app.URL && !app.Launch"
+                      size="small"
+                      color="primary"
                     >
-                      {{ $t('release.Copy') }}
-                    </v-btn>
+                      {{ $t('ops.scan') }}
+                    </v-chip>
+                    <QrcodeVue
+                      v-if="app.Code"
+                      :value="app.Code"
+                      :size="size"
+                      :margin="4"
+                    />
+                  </component>
+                  <div class="d-flex flex-wrap justify-center ga-2 mt-2">
                     <v-btn
                       v-if="app.Launch"
                       :href="app.Launch"
@@ -166,8 +174,8 @@
                   :value="l.uri"
                   :size="size"
                   :margin="1"
-                  style="border-radius: .5rem; cursor: copy;"
-                  @click="copyToClipboard(l.uri)"
+                  :style="{ cursor: canCopyLinks ? 'copy' : 'default' }"
+                  @click="canCopyLinks && copyToClipboard(l.uri)"
                 />
               </v-col>
             </v-row>
@@ -203,6 +211,9 @@ export default {
     }
   },
   computed: {
+    canCopyLinks() {
+      return !!this.client.imports?.find(app => app.ID === 'links')?.URL
+    },
     clientLinks() {
       return this.client.imports?.find(a=>a.ID==="links" && a.Code) ? this.client.links?? [] : []
     },
@@ -277,3 +288,9 @@ export default {
   }
 }
 </script>
+<style scoped>
+.profile-qr { display:flex; flex-direction:column; align-items:center; gap:8px; max-width:100%; margin:auto; }
+button.profile-qr { background:transparent; color:inherit; border:0; padding:0; cursor:copy; border-radius:14px; }
+button.profile-qr:hover strong { color:rgb(var(--v-theme-primary)); }
+.profile-qr :deep(canvas) { border-radius:14px; max-width:100%; height:auto !important; }
+</style>

@@ -220,10 +220,11 @@
               :text="$t('actions.del')"
             />
           </v-btn>
-          <v-overlay
+          <v-dialog
             v-model="delOverlay[index]"
-            contained
-            class="align-center justify-center"
+            width="320"
+            class="delete-confirm"
+            :aria-label="$t('actions.del')"
           >
             <v-card
               :title="$t('actions.del')"
@@ -248,7 +249,7 @@
                 </v-btn>
               </v-card-actions>
             </v-card>
-          </v-overlay>
+          </v-dialog>
           <v-icon
             v-if="item.type == 'wireguard' && item.peers?.length>0"
             :aria-label="$t('a11y.qrCode')"

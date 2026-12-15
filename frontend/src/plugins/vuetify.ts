@@ -1,4 +1,3 @@
-import './accent'
 /**
  * plugins/vuetify.ts
  *
