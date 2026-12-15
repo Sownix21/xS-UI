@@ -58,12 +58,15 @@ type Client struct {
 	Group              string          `json:"group" form:"group"`
 	Remark             string          `json:"remark" form:"remark"`
 
-	IPLimit         uint32 `json:"ipLimit" gorm:"default:0;not null"`
-	DeviceLimit     uint32 `json:"deviceLimit" gorm:"default:0;not null"`
-	DeviceStrict    bool   `json:"deviceStrict" gorm:"default:0;not null"`
-	UploadMbps      uint32 `json:"uploadMbps" gorm:"default:0;not null"`
-	DownloadMbps    uint32 `json:"downloadMbps" gorm:"default:0;not null"`
-	ConnectionLimit uint32 `json:"connectionLimit" gorm:"default:0;not null"`
+	IPLimit         uint32          `json:"ipLimit" gorm:"default:0;not null"`
+	DisabledFormats uint32          `json:"disabledFormats" gorm:"default:0;not null"`
+	Imports         json.RawMessage `json:"imports,omitempty" gorm:"-"`
+	AppCenter       string          `json:"appCenter,omitempty" gorm:"-"`
+	DeviceLimit     uint32          `json:"deviceLimit" gorm:"default:0;not null"`
+	DeviceStrict    bool            `json:"deviceStrict" gorm:"default:0;not null"`
+	UploadMbps      uint32          `json:"uploadMbps" gorm:"default:0;not null"`
+	DownloadMbps    uint32          `json:"downloadMbps" gorm:"default:0;not null"`
+	ConnectionLimit uint32          `json:"connectionLimit" gorm:"default:0;not null"`
 
 	// Timestamps (unix seconds): creation time and last time the client had traffic
 	CreatedAt int64 `json:"createdAt" form:"createdAt" gorm:"default:0;not null"`
@@ -84,6 +87,12 @@ func (c *Client) SubscriptionAddress(base string) string {
 		path = "t/" + c.SubscriptionToken
 	}
 	return strings.TrimRight(base, "/") + "/" + path
+}
+
+// Distribution stores versioned settings separately from public subscriber data.
+type Distribution struct {
+	ID      string `gorm:"primaryKey"`
+	Payload []byte
 }
 
 type Stats struct {

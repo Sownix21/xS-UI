@@ -21,10 +21,11 @@ type ClientService struct{}
 // Older API clients omit these fields on a full edit. Only an explicit zero
 // clears an existing limit.
 type limitFields struct {
-	DeviceLimit  *uint32 `json:"deviceLimit"`
-	DeviceStrict *bool   `json:"deviceStrict"`
-	UploadMbps   *uint32 `json:"uploadMbps"`
-	DownloadMbps *uint32 `json:"downloadMbps"`
+	DisabledFormats *uint32 `json:"disabledFormats"`
+	DeviceLimit     *uint32 `json:"deviceLimit"`
+	DeviceStrict    *bool   `json:"deviceStrict"`
+	UploadMbps      *uint32 `json:"uploadMbps"`
+	DownloadMbps    *uint32 `json:"downloadMbps"`
 
 	MonthDay    *int    `json:"resetMonthDay"`
 	IPs         *uint32 `json:"ipLimit"`
@@ -53,7 +54,7 @@ func (s *ClientService) GetAll() (*[]model.Client, error) {
 	db := database.GetDB()
 	var clients []model.Client
 	err := db.Model(model.Client{}).
-		Select("`id`, `enable`, `name`, `desc`, `group`, `remark`, `inbounds`, `up`, `down`, `volume`, `ip_limit`, `connection_limit`, device_limit, device_strict, upload_mbps, download_mbps, `expiry`, `created_at`, `online_at`").
+		Select("`id`, `enable`, `name`, `desc`, `group`, `remark`, `inbounds`, `up`, `down`, `volume`, `ip_limit`, `connection_limit`, disabled_formats, device_limit, device_strict, upload_mbps, download_mbps, `expiry`, `created_at`, `online_at`").
 		Scan(&clients).Error
 	if err != nil {
 		return nil, err
@@ -82,6 +83,9 @@ func (s *ClientService) validateClientName(tx *gorm.DB, client *model.Client) er
 	if count > 0 {
 		return common.NewErrorf("client name %q is already in use", name)
 	}
+	if client.DisabledFormats > AllFormats {
+		return common.NewError("invalid format mask")
+	}
 	if client.ResetMonthDay < 0 || client.ResetMonthDay > 31 {
 		return common.NewError("billing day must be between 1 and 31, or zero for a fixed interval")
 	}
@@ -103,6 +107,12 @@ func (s *ClientService) Save(tx *gorm.DB, act string, data json.RawMessage, host
 			return nil, err
 		}
 		updates := map[string]any{}
+		if patch.DisabledFormats != nil {
+			if *patch.DisabledFormats > AllFormats {
+				return nil, common.NewError("invalid format mask")
+			}
+			updates["disabled_formats"] = *patch.DisabledFormats
+		}
 		if patch.DeviceLimit != nil {
 			updates["device_limit"] = *patch.DeviceLimit
 		}
@@ -619,6 +629,11 @@ func (s *ClientService) DepleteClients() ([]uint, error) {
 		}
 
 		for _, client := range clients {
+			kind := "quota.used"
+			if client.Expiry > 0 && client.Expiry <= dt {
+				kind = "quota.expired"
+			}
+			RecordEvent(tx, kind, client.Name)
 			logger.Debug("Client ", client.Name, " is going to be disabled")
 			var userInbounds []uint
 			json.Unmarshal(client.Inbounds, &userInbounds)
@@ -871,6 +886,9 @@ func (s *ClientService) findInboundsChanges(tx *gorm.DB, client *model.Client, f
 		client.NextReset = 0
 	} else if oldClient.ResetMonthDay > 0 && client.AutoReset && !client.DelayStart {
 		client.NextReset = time.Now().Unix() + int64(max(1, client.ResetDays))*86400
+	}
+	if fields.DisabledFormats == nil {
+		client.DisabledFormats = oldClient.DisabledFormats
 	}
 	if fields.DeviceLimit == nil {
 		client.DeviceLimit = oldClient.DeviceLimit

@@ -9,7 +9,7 @@ import (
 
 func TestClientLimitEdits(t *testing.T) {
 	db := clientTestDB(t)
-	client := createClient(t, db, &model.Client{Name: "alice", IPLimit: 2, ConnectionLimit: 8})
+	client := createClient(t, db, &model.Client{Name: "alice", DisabledFormats: 20, IPLimit: 2, ConnectionLimit: 8})
 	var svc ClientService
 	for _, test := range []struct {
 		act              string
@@ -42,7 +42,7 @@ func TestClientLimitEdits(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if got.IPLimit != test.wantIP || got.ConnectionLimit != test.wantConn ||
+		if got.DisabledFormats != 20 || got.IPLimit != test.wantIP || got.ConnectionLimit != test.wantConn ||
 			limits["alice"].IPs != test.wantIP || limits["alice"].Connections != test.wantConn {
 			t.Fatalf("wrong persisted or runtime limits after %s: %d, %d, %v", test.act, got.IPLimit, got.ConnectionLimit, limits)
 		}

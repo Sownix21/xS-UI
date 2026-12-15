@@ -4314,25 +4314,27 @@ async def button_callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
                 await query.edit_message_text("❌ User Not Found")
                 return
             name = clients[0].get("name", "Unknown")
-            main_url = clients[0].get("subscriptionURL")
-            if main_url:
-                json_url, clash_url = f"{main_url}?format=json", f"{main_url}?format=clash"
+            client = clients[0]
+            keyboard = []
+            lines = [tr(user_id, 'subscription_links')]
+            if "imports" in client:
+                center = client.get("appCenter")
+                if center:
+                    label = tr(user_id, "app_center")
+                    keyboard.append([InlineKeyboardButton("📲 " + label, url=center)])
+                for entry in sorted(client["imports"], key=lambda row: row["Rank"]):
+                    if entry.get("URL"):
+                        lines.append(f'{html.escape(entry["Name"])}\n<code>{html.escape(entry["URL"])}</code>')
+                    if center and entry.get("QR"):
+                        keyboard.append([InlineKeyboardButton(entry["Name"] + " · QR", url=f'{center}&qr={entry["Index"]}')])
             else:
-                # Legacy standalone panels provide only the client name.
-                main_url, json_url, clash_url = build_subscription_urls(await get_subscription_base_url(), name)
-            msg = (
-                f"{tr(user_id, 'subscription_links')}\n\n"
-                f"🌐 {tr(user_id, 'subscription_url_label')}:\n<code>{html.escape(main_url)}</code>\n\n"
-                f"📄 JSON (sing-box):\n<code>{html.escape(json_url)}</code>\n\n"
-                f"⚔️ Clash / Mihomo:\n<code>{html.escape(clash_url)}</code>\n\n"
-                f"{tr(user_id, 'use_links')}"
-            )
-            keyboard = [[InlineKeyboardButton(tr(user_id, "back"), callback_data=f'select_sub_{client_id}')]]
-            if portal := clients[0].get("portalURL"):
-                keyboard.insert(0, [
-                    InlineKeyboardButton("sing-box · QR", url=f"{portal}?qr=singbox"),
-                    InlineKeyboardButton("Happ · QR", url=f"{portal}?qr=happ"),
-                ])
+                url = client.get("subscriptionURL")
+                urls = (url, url+"?format=json", url+"?format=clash") if url else build_subscription_urls(await get_subscription_base_url(), name)
+                lines.extend(f"<code>{html.escape(u)}</code>" for u in urls)
+            msg = "\n\n".join(lines)
+            if len(msg) > 4000:
+                msg = lines[0]
+            keyboard.append([InlineKeyboardButton(tr(user_id, "back"), callback_data=f'select_sub_{client_id}')])
             await query.edit_message_text(msg, reply_markup=InlineKeyboardMarkup(keyboard), parse_mode='HTML')
 
         elif data.startswith('select_sub_'):

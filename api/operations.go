@@ -1,10 +1,12 @@
 package api
 
 import (
+	"encoding/json"
 	"errors"
 	"github.com/Sownix21/xS-UI/database"
 	"github.com/Sownix21/xS-UI/database/model"
 	"github.com/Sownix21/xS-UI/service"
+	"github.com/Sownix21/xS-UI/sub"
 	"github.com/gin-gonic/gin"
 	"time"
 )
@@ -12,6 +14,8 @@ import (
 func operations(c *gin.Context, user string) {
 	c.Header("Cache-Control", "no-store")
 	var r struct {
+		Payload                                                              json.RawMessage
+		Auto                                                                 bool
 		Action, ID, Code, Password, Secret, Reason, Reference, Mode, Request string
 		Amount                                                               int64
 		Days, Hours                                                          int
@@ -31,6 +35,54 @@ func operations(c *gin.Context, user string) {
 	var out any
 	var err error
 	switch r.Action {
+	case "geoStatus", "geoRefresh", "geoRollback", "geoSave":
+		out, err = service.GeoSets(r.Action, r.ID, r.Hours, r.Auto)
+	case "alerts":
+		out, err = service.AlertSettings()
+	case "saveAlerts":
+		var prefs service.Alerts
+		if err = json.Unmarshal(r.Payload, &prefs); err == nil {
+			err = service.SaveAlerts(prefs)
+		}
+		out = err == nil
+	case "testAlert":
+		err = service.TestNotification()
+		out = err == nil
+	case "preview":
+		if r.Client == 0 {
+			err = errors.New("select a client")
+			break
+		}
+		policy, e := service.DistributionSettings()
+		if e != nil {
+			err = e
+			break
+		}
+		rows, e := service.Assigned(&client)
+		if e != nil {
+			err = e
+			break
+		}
+		err = errors.New("unknown app")
+		for _, a := range policy.Apps {
+			if a.ID == r.ID {
+				if !a.Enabled || !policy.Allows(&client, a.Format) {
+					err = errors.New("format disabled")
+					break
+				}
+				out = sub.Preview(&client, a, rows)
+				err = nil
+				break
+			}
+		}
+	case "distribution":
+		out, err = service.DistributionSettings()
+	case "saveDistribution":
+		var policy service.Distribution
+		if err = json.Unmarshal(r.Payload, &policy); err == nil {
+			err = service.SaveDistribution(policy)
+		}
+		out = err == nil
 	case "backupSchedule", "saveBackupSchedule":
 		out, err = service.BackupSettings(r.Action == "saveBackupSchedule", r.Hours, r.Days)
 	case "pulseSettings", "pulseDownload":

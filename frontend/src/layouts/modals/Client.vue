@@ -184,6 +184,16 @@
                   :label="$t('ops.strictDevice')"
                 />
               </div>
+              <p
+                v-if="client.deviceLimit"
+                class="my-3"
+              >
+                {{ $t('release.hwidHint') }}
+              </p>
+              <FormatMask
+                v-model="client.disabledFormats"
+                class="my-4"
+              />
               <div class="client-form-row">
                 <div>
                   <v-switch
@@ -455,6 +465,7 @@
 </template>
 
 <script lang="ts">
+import FormatMask from '@/components/FormatMask.vue'
 import { createClient, randomConfigs, updateConfigs, Link, shuffleConfigs } from '@/types/clients'
 import Http from '@/plugins/httputil'
 type Plan={Title:string,InboundIDs:string,GiB:number,Days:number,Policy?:{IPLimit:number,DeviceLimit:number,DeviceStrict:boolean,ConnectionLimit:number,UploadMbps:number,DownloadMbps:number,FirstUse:boolean,ResetDays:number}}
@@ -475,7 +486,7 @@ interface InboundTag {
 }
 
 export default {
-  components: { DatePick },
+  components: { FormatMask, DatePick },
   props: {
     visible: { type: Boolean, required: true },
     id: { type: Number, required: true },

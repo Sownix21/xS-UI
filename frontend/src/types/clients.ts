@@ -22,6 +22,9 @@ export interface Client {
   remark?: string
   ipLimit?: number
   connectionLimit?: number
+  disabledFormats?: number
+  appCenter?: string
+  imports?: {ID:string,Name:string,Rank:number,Code?:string,URL?:string,Launch?:string}[]
   deviceLimit?: number
   deviceStrict?: boolean
   uploadMbps?: number

@@ -1,0 +1,132 @@
+package service
+
+import (
+	"bytes"
+	"encoding/json"
+	"github.com/Sownix21/xS-UI/database/model"
+	"github.com/sagernet/sing-box/common/srs"
+	C "github.com/sagernet/sing-box/constant"
+	"github.com/sagernet/sing-box/option"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+func testGeoBinary(t *testing.T, name string) []byte {
+	t.Helper()
+	var rule option.PlainRuleSet
+	if e := json.Unmarshal([]byte(`{"rules":[{"domain":["`+name+`"]}]}`), &rule); e != nil {
+		t.Fatal(e)
+	}
+	var out bytes.Buffer
+	if e := srs.Write(&out, rule, C.RuleSetVersionCurrent); e != nil {
+		t.Fatal(e)
+	}
+	return out.Bytes()
+}
+func TestCatalogValidationAndRotation(t *testing.T) {
+	a, b := testGeoBinary(t, "a.example"), testGeoBinary(t, "b.example")
+	file := filepath.Join(t.TempDir(), "rules.srs")
+	for _, v := range [][]byte{a, b, b} {
+		if e := installGeo(file, v); e != nil {
+			t.Fatal(e)
+		}
+	}
+	for _, v := range [][]byte{a[:len(a)-2], []byte("html")} {
+		if installGeo(file, v) == nil {
+			t.Fatal("bad data accepted")
+		}
+	}
+	current, _ := os.ReadFile(file)
+	previous, _ := os.ReadFile(file + ".prev")
+	if !bytes.Equal(current, b) || !bytes.Equal(previous, a) {
+		t.Fatal("failed to preserve history")
+	}
+	entry := map[string]any{"type": "remote", "format": "binary", "url": "https://testingcf.jsdelivr.net/gh/MetaCubeX/meta-rules-dat@sing/geo/geoip/cn.srs"}
+	if geoSource(entry) == "" {
+		t.Fatal("catalog rejected")
+	}
+	entry["http_client"] = "special"
+	if geoSource(entry) != "" {
+		t.Fatal("transport override")
+	}
+	delete(entry, "http_client")
+	entry["url"] = "http://localhost/geo.srs"
+	if geoSource(entry) != "" {
+		t.Fatal("non-catalog URL")
+	}
+}
+func TestImportActionsAndAlertSelection(t *testing.T) {
+	policy := DefaultDistribution()
+	c := &model.Client{Name: "a #b"}
+	for i := range policy.Apps {
+		if i >= 2 {
+			policy.Apps[i].Open = true
+		}
+	}
+	for _, item := range policy.Imports(c, "https://example.com/t/test", nil) {
+		if item.Index >= 2 && (!strings.HasPrefix(item.Launch, item.ID+"://") && item.ID != "singbox" || strings.Contains(item.Launch, " ")) {
+			t.Fatal(item.ID)
+		}
+		if item.Index >= 3 && item.Index <= 5 && item.URL != "" {
+			t.Fatal("scan-only copy")
+		}
+	}
+	a := Alerts{Enabled: true, Categories: map[string]bool{"failure": true, "pulse": true}}
+	if !a.Allow("payment.failed") || !a.Allow("pulse.recovered") || a.Allow("payment") || a.Allow("telegram.admin") {
+		t.Fatal("category mismatch")
+	}
+	a.Enabled = false
+	if a.Allow("pulse.recovered") {
+		t.Fatal("master ignored")
+	}
+}
+
+func TestGeoScheduleAndPortableExport(t *testing.T) {
+	t.Setenv("XSUI_DB_FOLDER", t.TempDir())
+	svc := maintenanceService(t, true)
+	const source = "https://testingcf.jsdelivr.net/gh/MetaCubeX/meta-rules-dat@sing/geo/geoip/cn.srs"
+	const raw = `{"route":{"rule_set":[{"type":"remote","format":"binary","tag":"example","url":"` + source + `"}]}}`
+	if e := svc.SettingService.SetConfig(raw); e != nil {
+		t.Fatal(e)
+	}
+	if _, e := GeoSets("geoSave", "example", 0, true); e == nil {
+		t.Fatal("invalid schedule accepted")
+	}
+	if _, e := GeoSets("geoSave", "example", 12, true); e != nil {
+		t.Fatal(e)
+	}
+	if !bytes.Equal(withGeoFiles([]byte(raw)), []byte(raw)) {
+		t.Fatal("missing file should keep remote source")
+	}
+	file := geoFile(source)
+	if e := installGeo(file, testGeoBinary(t, "old.example")); e != nil {
+		t.Fatal(e)
+	}
+	if e := installGeo(file, testGeoBinary(t, "new.example")); e != nil {
+		t.Fatal(e)
+	}
+	states, e := GeoSets("geoRollback", "example", 0, false)
+	if e != nil || states["example"].Auto || states["example"].Success == 0 {
+		t.Fatalf("rollback %v %v", states, e)
+	}
+	live := string(withGeoFiles([]byte(raw)))
+	if !strings.Contains(live, `"type":"local"`) || strings.Contains(live, source) {
+		t.Fatalf("runtime %s", live)
+	}
+	saved, _ := svc.SettingService.GetConfig()
+	if !strings.Contains(saved, source) {
+		t.Fatal("saved config mutated")
+	}
+}
+func TestDistributionValidation(t *testing.T) {
+	policy := DefaultDistribution()
+	if e := validateDistribution(policy); e != nil {
+		t.Fatal(e)
+	}
+	policy.Apps[4].Downloads["Android"] = "javascript:alert(1)"
+	if validateDistribution(policy) == nil {
+		t.Fatal("accepted non-HTTPS download")
+	}
+}

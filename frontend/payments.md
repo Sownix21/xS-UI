@@ -18,11 +18,11 @@ Configure your bank card and the Kartik Android app in [Kartik](https://kartik.c
 Customers open their invoice and choose **Continue to payment**. Transfer exactly the amount displayed by Kartik. It includes a unique adjustment and may include fees. The original offer price determines wallet credit. Kartik sets the payment deadline, normally 48 hours. The callback and periodic checks use server-side verification. Keep the merchant key in place while payments are outstanding. No separate webhook configuration is required.
 
 - Set prices in toman. For gateways and new subscriptions, enter the public HTTPS subscription base including its path, such as `https://example.org/sub/`. Forward requests under that path to the subscription listener.
-- Enable card transfers to accept receipts. Check the actual deposit and its unique bank reference before approving. The bot alerts the admin and the panel shows the receipt.
+- Enable card transfers to accept receipts. Check the actual deposit and its unique bank reference before approving. The panel shows the receipt. Enable receipt review under Telegram admin notifications for optional alerts.
 - Optional SMS matching accepts a JSON body such as `{"text":"…"}` at `POST /sub/pay/deposit` with `Authorization: Bearer <token>`. Substitute your subscription path. SMS matches and optional receipt analysis are hints only. Receipt analysis sends the image to OpenAI with subscriber consent.
 - Configure merchant credentials for each enabled gateway. Maintain the quoted toman rates for USD, TRX, TON and Stars. Test return URLs, duplicate notifications and fulfillment.
 - Enable Stars for linked Telegram accounts and use `/pay` in the bot. Web checkout shows the enabled web methods.
-- Anyone with the subscriber dashboard link can spend that subscription’s wallet balance. Keep links private and rotate exposed tokens. Protect backups containing payment details and provider keys.
+- Anyone with the subscriber dashboard link can spend that subscription’s wallet balance. Keep links private and rotate exposed tokens. Protect backups containing payment details and provider keys. The [restricted subscription page](../docs/en/README.md#2-distribute-the-correct-link) provides imports without wallet authority.
 
 ## Plans and sales channels
 

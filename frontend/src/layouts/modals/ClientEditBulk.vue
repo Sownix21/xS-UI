@@ -70,6 +70,17 @@
                   />
                 </v-col>
               </v-row>
+              <div v-if="actionMode === 'connection_limits'">
+                <v-checkbox
+                  v-model="replaceFormats"
+                  :label="$t('release.replace')"
+                  hide-details
+                />
+                <FormatMask
+                  v-if="replaceFormats"
+                  v-model="disabledFormats"
+                />
+              </div>
               <v-row v-if="actionMode === 'connection_limits'">
                 <v-col
                   v-for="key in limitKeys"
@@ -138,6 +149,7 @@
 </template>
 
 <script lang="ts">
+import FormatMask from '@/components/FormatMask.vue'
 import Users from '@/components/Users.vue'
 import { i18n } from '@/locales'
 import Data from '@/store/modules/data';
@@ -151,7 +163,7 @@ interface InboundTag {
 }
 
 export default {
-  components: { Users },
+  components: { FormatMask, Users },
   props: {
     visible: { type: Boolean, required: true },
     clients: { type: Array as PropType<Client[]>, required: true },
@@ -161,7 +173,7 @@ export default {
   data() {
     return {
       loading: false,
-      actionMode: 'change_limits',
+      actionMode: 'change_limits', replaceFormats:false, disabledFormats:0,
       limits: {ipLimit: '', connectionLimit: '', deviceLimit:'',uploadMbps:'',downloadMbps:''},
       limitKeys: ['ipLimit', 'connectionLimit', 'deviceLimit', 'uploadMbps', 'downloadMbps'] as const,
       actionModes: [
@@ -188,13 +200,15 @@ export default {
     validLimits(): boolean {
       if (this.actionMode !== 'connection_limits') return true
       const values = Object.values(this.limits).filter(v => v !== '' && v != null)
-      return values.length > 0 && values.every(v => /^\d+$/.test(String(v)) && Number(v) <= 4294967295)
+      return (this.replaceFormats || values.length > 0) && values.every(v => /^\d+$/.test(String(v)) && Number(v) <= 4294967295)
     },
   },
   watch: {
     visible(newVal) {
       if (newVal) {
         this.actionMode = 'change_limits'
+        this.replaceFormats=false
+        this.disabledFormats=0
         this.limits = { ipLimit: '', connectionLimit: '', deviceLimit:'',uploadMbps:'',downloadMbps:'' }
         this.editData = { enable: true, addDays: 0, addVolume: 0, inboundTags: [] }
         this.selectedClients = { model: 'none', values: [] }
@@ -226,9 +240,10 @@ export default {
       if (!this.validLimits) return
       this.loading = true
       if (this.actionMode === 'connection_limits') {
-        const patch: { ids: number[], ipLimit?: number, connectionLimit?: number, deviceLimit?: number,uploadMbps?:number, downloadMbps?:number } = {
+        const patch: { ids: number[],disabledFormats?:number, ipLimit?: number, connectionLimit?: number, deviceLimit?: number,uploadMbps?:number, downloadMbps?:number } = {
           ids: this.getTargetClients().flatMap(client => client.id == null ? [] : [client.id]),
         }
+        if (this.replaceFormats) patch.disabledFormats=this.disabledFormats
         for (const key of this.limitKeys) {
           const value = this.limits[key]
           if (value !== '' && value != null) patch[key] = Number(value)

@@ -24,7 +24,7 @@ func (s *SubService) GetSubs(subId string) (*string, []string, error) {
 	return s.getSubs(subId, nil)
 }
 
-func (s *SubService) getSubs(subId string, transform func([]string) []string) (*string, []string, error) {
+func (s *SubService) getSubs(subId string, transform func([]string) []string, scope ...string) (*string, []string, error) {
 	client, err := s.getClientBySubId(subId)
 	if err != nil {
 		return nil, nil, err
@@ -41,6 +41,12 @@ func (s *SubService) getSubs(subId string, transform func([]string) []string) (*
 		return nil, nil, err
 	}
 	linksArray := s.LinkService.GetLinks(&links, "all", clientInfo)
+	if len(scope) > 0 {
+		linksArray = slices.DeleteFunc(linksArray, func(link string) bool {
+			scheme, _, _ := strings.Cut(link, ":")
+			return !protocolAllowed(scope, strings.ToLower(scheme))
+		})
+	}
 	if transform != nil {
 		linksArray = transform(linksArray)
 	}

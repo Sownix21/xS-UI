@@ -199,6 +199,7 @@
 </template>
 
 <script lang="ts">
+import { accentColor } from '@/plugins/accent'
 import { i18n } from '@/locales'
 import HttpUtils from '@/plugins/httputil'
 import { HumanReadable } from '@/plugins/utils'
@@ -448,7 +449,7 @@ export default {
           datasets: [
             {
               label: i18n.global.t('stats.upload'),
-              backgroundColor: this.theme.current.dark ? '#85dfbe' : '#087766',
+              backgroundColor: accentColor(this.theme.current.dark,this.theme.current.dark ? '#85dfbe' : '#087766'),
               borderRadius: 4, maxBarThickness: 18,
               data: uplinkData
             },

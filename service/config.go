@@ -291,7 +291,11 @@ func startWithClientLimits(config []byte) error {
 	if err != nil {
 		return err
 	}
-	return corePtr.StartWithLimits(config, limits)
+	err = corePtr.StartWithLimits(withGeoFiles(config), limits)
+	if err != nil {
+		RecordEvent(database.GetDB(), "core.failed", "sing-box")
+	}
+	return err
 }
 
 // RestartCore stops and starts the core as one sequence. It blocks rather than

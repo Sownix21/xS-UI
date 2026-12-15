@@ -64,6 +64,40 @@
           title="Liquid Glass"
           @click="setAppearance('liquid')"
         />
+        <v-divider />
+        <div class="pa-3">
+          <strong>{{ $t('release.accent') }}</strong>
+          <div
+            class="d-flex ga-2 flex-wrap my-3"
+            style="max-width:13rem"
+          >
+            <v-btn
+              v-for="(color,key) in palette"
+              :key="key"
+              size="36"
+              :color="color"
+              :title="$t('release.'+key)"
+              :aria-label="$t('release.'+key)"
+              :aria-pressed="accent===color"
+              :icon="accent===color?'mdi-check':'mdi-circle-outline'"
+              @click.stop="choose(color)"
+            />
+          </div>
+          <label>{{ $t('release.custom') }}
+            <input
+              type="color"
+              :value="accent || palette.ocean"
+              @click.stop
+              @input="choose(($event.target as HTMLInputElement).value)"
+            >
+          </label>
+          <v-btn
+            variant="text"
+            icon="mdi-restore"
+            :aria-label="$t('release.reset')"
+            @click.stop="choose('')"
+          />
+        </div>
       </v-list>
     </v-menu>
     <v-menu>
@@ -118,6 +152,11 @@ import { useLocale } from 'vuetify'
 import { useRoute } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { languages } from '@/locales'
+import {accent,applyAccent,palette} from '@/plugins/accent'
+function choose(value:string){
+ applyAccent(value)
+ localStorage.setItem('xsAccent',accent.value)
+}
 import { useThemeSwitcher } from '@/composables/useThemeSwitcher'
 import { computed } from 'vue'
 import Data from '@/store/modules/data'

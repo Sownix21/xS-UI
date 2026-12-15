@@ -449,6 +449,8 @@ import History from '@/components/tiles/History.vue'
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { i18n, locale } from '@/locales'
 import LogVue from '@/layouts/modals/Logs.vue'
+import router from '@/router'
+import {watch} from 'vue'
 import Backup from '@/layouts/modals/Backup.vue'
 import UsageStats from '@/layouts/modals/UsageStats.vue'
 
@@ -630,6 +632,10 @@ onBeforeUnmount(() => {
 const logModal = ref({ visible: false })
 
 const backupModal = ref({ visible: false })
+watch(()=>router.currentRoute.value.query.section,v=>{if(v==='backup')backupModal.value.visible=true},{immediate:true})
+watch(()=>backupModal.value.visible,v=>{
+ if(!v&&router.currentRoute.value.query.section==='backup')router.replace('/')
+})
 
 const usageStatsModal = ref({ visible: false })
 

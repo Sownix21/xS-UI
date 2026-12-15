@@ -8,6 +8,9 @@
       :open="!config.Offers.length"
     >
       <summary>{{ t('setup') }}</summary>
+      <p class="text-body-2 mb-3">
+        {{ $t('release.payHint') }}
+      </p>
       <ol>
         <li
           v-for="step in ['step1','step2','step3']"
@@ -251,7 +254,9 @@
       {{ op('paused') }}
     </v-alert>
     <div class="line">
-      <h3>{{ t('offers') }}</h3>
+      <h3 id="offers">
+        {{ t('offers') }}
+      </h3>
       <v-btn
         variant="tonal"
         @click="config.Offers.push({ Title: '', Amount: 0, Days: 0, GiB: 0, TopUp: false, InboundIDs: '', Renew: false })"
@@ -363,7 +368,9 @@
     </v-btn>
     <v-divider />
     <div class="line">
-      <h3>{{ t('invoices') }}</h3>
+      <h3 id="invoices">
+        {{ t('invoices') }}
+      </h3>
       <v-btn
         :loading="busy"
         variant="tonal"
@@ -699,7 +706,15 @@ function review(i: Invoice, approve: boolean) {
     return submit({ ID: i.ID, Approve: approve, Reference: refs.value[i.ID] },false)
   }
 }
-onMounted(() => load(true))
+import router from '@/router'
+import {watch,nextTick} from 'vue'
+async function focusSection(){
+ const section=router.currentRoute.value.query.section
+ await nextTick()
+ if(section==='offers'||section==='invoices')document.getElementById(section)?.scrollIntoView({block:'center'})
+}
+watch(()=>router.currentRoute.value.query.section,focusSection)
+onMounted(async()=>{await load(true);await focusSection()})
 </script>
 
 <style scoped>

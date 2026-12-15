@@ -1,0 +1,66 @@
+# xS-UI 1.3.0 · Operator and subscriber guide
+
+[English](../en/README.md) · [فارسی](../fa/README.md) · [Русский](../ru/README.md) · [Tiếng Việt](../vi/README.md) · [简体中文](../zh-Hans/README.md) · [繁體中文](../zh-Hant/README.md)
+
+## 1. Upgrade and protect access
+
+1. Download a database in **Overview → Backup & Restore**, keep a separate copy of the TLS files and make sure you have console access. Upgrade with the [platform instructions](../../README.md#install-or-upgrade). Sign in again. Verify the version in System Info.
+2. Replace default credentials. In **Admins → Account security**, enroll an authenticator, confirm the password and code, save the one-time recovery codes offline and revoke unfamiliar sessions. Keep the server clock accurate. API v2 tokens have a separate lifecycle.
+3. Set the panel and subscription listeners separately. The listen address must belong to a local interface. Behind NAT, leave the listen field empty if all interfaces should accept connections. Set the public hostname in Domain and specify a matching key and certificate. Use the full public HTTPS subscription URI, including port and base path, behind a proxy. Forward the entire path, query string and device headers. Confirm panel address changes from the new URL before the rollback deadline.
+4. Create or select a TLS template, add a compatible inbound and assign it to a test client. Use the server-side fields for listening and client-side addresses for what the apps receive. Check custom address overrides after changing domains. Verify a real connection and quota accounting before wider rollout.
+
+## 2. Distribute the correct link
+
+**Clients → QR** gives an administrator three different choices.
+
+- **Subscription** is a bearer link for configuration. New clients have random tokens. Migrate existing accounts individually, refresh one device using the new address, then disable legacy access after every device moves. Rotation invalidates the replaced URL. Already downloaded credentials may still work. Change the corresponding proxy credentials separately if exposed.
+- **Application Center** uses the same subscription credential with `?format=page`. It shows status, usage, remaining quota, expiration and eligible imports. It cannot authorize purchases or device removal. A legacy-name page continues to use the legacy address.
+- **Private dashboard** under `/p/` uses a different secret. Give this only to the owner. Depending on configuration, it can spend a wallet balance, show receipts, renew service and forget devices. Choose its visual preset under **Settings → Bot & Sub Dashboard**. Never post either kind of link in logs or public channels.
+
+**Settings → Application Center** controls distribution. Save here separately from the listener settings. Browser detection recognizes an HTML navigation and shows the restricted page. With detection off an ordinary request downloads the configuration. The profile switch advertises the restricted address in `Profile-Web-Page-Url`. Explicit format selection takes priority. Disabling browser detection or the header leaves the direct restricted page available.
+
+| Query | Output | API disable bit |
+| --- | --- | --- |
+| `?format=links` | Universal links, using the subscription encoding setting | 1 |
+| `?format=json` | Native sing-box JSON | 2 |
+| `?format=clash` | Clash Meta / Mihomo YAML | 4 |
+| `?format=hiddify` | JSON for Hiddify and HiddifyNext | 8 |
+| `?format=happ` | Happ links with SOCKS normalization and HTTP proxies excluded | 16 |
+| `?format=ghostlane` | Universal link data used by GhostLane | 32 |
+
+Without a query the service inspects the product token. An unknown app gets ordinary links. Hiddify now selects JSON. If an old profile needs plain links, append `?format=links`. A global format block wins over a client's switches. **Clients → Edit → Subscription formats** narrows the selection. In bulk edit select the connection limits action and check **Replace format settings** only if every selected account should receive the same mask. The API v2 client field `disabledFormats` is the sum of the bits, e.g. 20 disables Clash and Happ. Zero follows the panel. Omitting it on an edit preserves the previous value. The `setLimits` payload accepts `{"ids":[12,17],"disabledFormats":20}`. Global and client rules apply to GET and HEAD.
+
+## 3. Set up and test applications
+
+Expand a row, enable it and select Copy, QR or Open app independently. Enable Recommended to pin it above ordinary choices, then order each group by ascending rank. Set official HTTPS downloads for Android, iOS, Windows, macOS and Linux as appropriate. With at least one download URL, the entry appears on the systems listed. With none it can serve as a universal import. Minimum version and installation notes are guidance. Mark device ID support only after verifying a refresh in **Clients → Devices**.
+
+Leave protocols empty to accept the normal exporter. With a list, an enabled matching inbound is required and the app-specific URL filters its export. Check **Clients → QR → Preview** for disabled inbounds, protocol mismatches and missing local configurations. Remote subscriptions are excluded from this preview. Clash omits unsupported types and realm entries. Inspect the actual client app after refresh because protocol options and client builds vary.
+
+Happ, sing-box and GhostLane start with QR only. Hiddify, v2rayNG, Streisand and Clash support dedicated import actions. Open is opt-in. Test each target version with a test account before enabling it. Copy delivers a subscription URL. The Open action and app QR use the app's scheme. Hiding an app controls presentation. Equivalent data may be readable by another application using an allowed format. To revoke service, disable the account.
+
+**Subscribers** can open the restricted page, the private dashboard, the subscription links menu in Telegram or a linked account in the Mini App. Select the operating system, install the recommended app, then use Open, paste the URL into Add subscription or scan the QR from a second screen. Refresh once, select a node and connect. If the list is empty, ask the administrator to check the format, active inbounds, compatibility and expiry. A strict device rejection requires a supported app or a free device slot.
+
+## 4. Limits, traffic and Pulse
+
+- A concurrent IP limit counts source addresses. Several devices behind a router can share one IP. The red indicator records a recent refusal. Connection limits count routed sessions. Upload and download limits in Mbps apply across each client's routed traffic. Zero means unlimited. **Stats** switches between historical volume and measured live speed.
+- A positive device cap registers a per-client digest of `X-HWID` on refresh. Compatibility mode allows missing IDs. Strict mode rejects them. Use Devices to inspect the last fetch and remove an old slot. Lowering the cap preserves existing registrations. Forgetting a device cannot invalidate an offline configuration. Select quota, first-use activation or recurring reset as appropriate.
+- **Pulse → Live** compares reservations with sessions every 30 seconds. Idle sessions can be legitimate. **Networks & map → Install DB-IP Lite** installs local ASN and City data. Choose retention from 1–90 days and optionally enable monthly downloads. Compare providers by inbound and protocol. Read session counts and early exits alongside the history and approximate map. Sparse data, relays and shared IPs can distort the result. See [thresholds and recovery](../../frontend/operations.md).
+
+## 5. Routing maintenance
+
+In **Rules**, add an existing catalog preset, reference its tag in a route or DNS rule and save. Expand Geographic rule sets, reload status and check the reference counts. Refresh now downloads and validates a bounded binary file. After the first successful refresh restart the core once to load the local file. Later replacements use the core's local file watcher. Monitor size, last success and error. Automatic scheduling takes an interval of 1–720 hours. Saving a schedule and refreshing are separate actions.
+
+Only recognized catalog sources without a custom transport are eligible. Rules sharing one URL use the same cache. A failed download preserves the current file. Roll back restores the previous valid version and pauses automatic refreshes. A paused schedule keeps the installed file. After moving servers refresh again. The saved route and exported configuration retain their portable remote source.
+
+## 6. Telegram and xS-Pay
+
+1. Create a bot with BotFather, start a private conversation with it and save its token and the administrator's numeric ID in **Bot & Sub Dashboard**. Enable the worker. Manual installations need Python 3.10+ and venv. Select Telegram admin notifications, save the master and category switches, then send a test. Test messages are explicit. Login, security, Pulse, IP, device, receipt, payment, failure, gateway, renewal, quota, backup, system and rule-set alerts can be selected individually. Required approvals and buyer messages continue.
+2. In **Commerce → Plans**, configure a priced offer in toman, days, quota and enabled inbounds. New creates credentials, Renew resets usage and Add-on preserves it. Set plan limits before saving. Existing invoices retain the policy at purchase. Configure only the payment methods you accept. Test one purchase, delivery and refresh on a disposable account.
+3. Use the [payment guide](../../frontend/payments.md) to set gateway credentials, exchange rates, callbacks, wallet credit and renewal. For manual transfers verify the actual bank deposit and unique reference. Similar-image and [Android Relay](../../android/relay/README.md) matches assist review. A match alone never establishes payment. Check **Invoices** for pending delivery before retrying. Record a refund reason and verify external payouts independently. Review issued access separately.
+4. Enable the public storefront with an HTTPS subscription base. For `https://example.org/sub/` use `/sub/store/` for web checkout and `/sub/store/mini` for the Telegram Mini App. Enable Stars, link a client to the Telegram user and open `/pay` in the bot. Select the linked account to see eligible offers and Application Center. Reopen after ten minutes if launch verification expires.
+
+## 7. Appearance and recovery
+
+Use the palette menu for Classic or Liquid Glass and a preset or custom accent. Brightness and language stay independent. Each browser remembers accent and collapsed sidebar groups. Color contrast adjusts to the current brightness. Open the sidebar with the menu button on touch screens.
+
+Normal backups are SQLite databases containing sensitive settings, client credentials, format preferences, notification preferences and rule-set schedules. Preview the restore, verify admin access and certificate paths, then confirm. Keep separate copies of TLS files, Telegram worker data and any required Pulse history. Local rule files can be fetched again. Scheduled snapshots are plain databases. Optional encrypted archives use a separate key. See [backup settings and recovery](../../frontend/operations.md#database-backups).

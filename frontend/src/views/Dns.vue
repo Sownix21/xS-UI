@@ -21,6 +21,9 @@
     @close="closeDnsRuleModal"
     @save="saveDnsRuleModal"
   />
+  <p class="text-body-2 mb-3">
+    {{ $t('release.dnsHint') }}
+  </p>
   <v-row>
     <v-col
       cols="12"

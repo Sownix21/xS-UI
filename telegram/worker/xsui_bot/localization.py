@@ -676,6 +676,11 @@ for _language, _messages in GUIDE_AND_EXPIRY_TRANSLATIONS.items():
     TRANSLATIONS[_language].update(_messages)
 
 for _language, _label in {
+    "en": "Application Center", "fa": "مرکز برنامه‌ها", "ru": "Приложения", "zh": "应用中心",
+}.items():
+    TRANSLATIONS[_language]["app_center"] = _label
+
+for _language, _label in {
     "en": "Subscription URL", "fa": "لینک اشتراک", "ru": "Ссылка подписки", "zh": "订阅链接",
 }.items():
     TRANSLATIONS[_language]["subscription_url_label"] = _label

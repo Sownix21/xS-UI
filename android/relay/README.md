@@ -32,3 +32,15 @@ If there is no match, check the exact amount after any matching discount, token,
 ## Build locally
 
 Run `./build.ps1` from PowerShell with Android SDK Platform 36, Build Tools 36.0.0 and JDK 21. Override `-Sdk` and `-Jdk` if needed. The script runs parser tests, builds the APK, signs with a local development key and verifies its signature. The output is `build/xS-Pay-Relay.apk`. Keep the local key private and use a dedicated release signing process before distributing to others.
+
+## Working with xS-UI 1.3.0
+
+In the grouped menu open **Commerce → xS-Pay** to pair Relay and **Commerce → Invoices** to review a deposit. The API endpoint is on the subscription listener. Do not paste a user's tokenized subscription URL, private dashboard URL or Application Center link into Relay. After changing domain or subscription path, update the phone, test manually, then enable automatic matching again if needed.
+
+In **Settings → Bot & Sub Dashboard → Telegram admin notifications**, enable receipt review and payment failure alerts and send a test message. Notifications can be muted independently of reconciliation. Check pending invoices directly when notifications are off. A similar image, matching amount or notification alone is insufficient evidence of a completed deposit.
+
+The linked guides cover the six panel languages. Relay itself uses the phone languages described above.
+
+## xS-UI 1.3.0 guides
+
+[English](../../docs/en/README.md) · [فارسی](../../docs/fa/README.md) · [Русский](../../docs/ru/README.md) · [Tiếng Việt](../../docs/vi/README.md) · [简体中文](../../docs/zh-Hans/README.md) · [繁體中文](../../docs/zh-Hant/README.md)

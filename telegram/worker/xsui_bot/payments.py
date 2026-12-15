@@ -251,7 +251,8 @@ class Payments:
                                 log.info("Buyer unavailable for payment notification")
                         admin = self.b.ADMIN_TELEGRAM_ID
                         location = self.b.tr(admin, "settings") if hasattr(self.b, "tr") else "Settings"
-                        await app.bot.send_message(admin, summary(admin) + f"\n{i['Name']} · {location} → xS-Pay")
+                        if not i.get("Silent"):
+                            await app.bot.send_message(admin, summary(admin) + f"\n{i['Name']} · {location} → xS-Pay")
                         await self.request("ack", ID=i["ID"], Revision=i["State"])
                     except Exception:
                         log.warning("Payment notification pending")

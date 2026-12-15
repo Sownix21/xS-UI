@@ -19,6 +19,9 @@
       </v-card-title>
       <v-divider />
       <v-card-text class="backup-controls">
+        <p class="text-body-2 mb-3">
+          {{ $t('release.backupHint') }}
+        </p>
         <div class="backup-options">
           <v-checkbox
             v-model="exclude"

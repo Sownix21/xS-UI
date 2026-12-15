@@ -18,6 +18,9 @@
       <v-tab value="t4">
         {{ $t('setting.clashSub') }}
       </v-tab>
+      <v-tab value="apps">
+        {{ $t('release.appCenter') }}
+      </v-tab>
       <v-tab value="telegram">
         {{ $t('telegram.title') }}
       </v-tab>
@@ -27,7 +30,7 @@
     </v-tabs>
     <v-card-text>
       <v-row
-        v-if="tab !== 'telegram' && tab !== 'payments'"
+        v-if="!['apps','telegram','payments'].includes(tab)"
         align="center"
         justify="center"
         style="margin-bottom: 10px;"
@@ -419,7 +422,11 @@
         <v-window-item value="payments">
           <PaymentSettings v-if="tab === 'payments'" />
         </v-window-item>
+        <v-window-item value="apps">
+          <AppCenterSettings v-if="tab==='apps'" />
+        </v-window-item>
         <v-window-item value="telegram">
+          <AlertSettings v-if="tab==='telegram'" />
           <section
             class="dashboard-presets"
             aria-labelledby="preset-title"
@@ -465,6 +472,10 @@
 </template>
 
 <script lang="ts" setup>
+import AppCenterSettings from '@/components/AppCenterSettings.vue'
+import AlertSettings from '@/components/AlertSettings.vue'
+import router from '@/router'
+import { watch } from 'vue'
 import TelegramSettings from '@/components/TelegramSettings.vue'
 import PaymentSettings from '@/components/PaymentSettings.vue'
 import { i18n } from '@/locales'
@@ -477,6 +488,11 @@ import SubClashExtVue from '@/components/SubClashExt.vue'
 import { push } from 'notivue'
 import Data from '@/store/modules/data'
 const tab = ref("t1")
+watch(()=>router.currentRoute.value.query.section, section=>{
+ if(typeof section==='string' && ['apps','payments','telegram','offers','invoices'].includes(section)){
+   tab.value=['offers','invoices'].includes(section)?'payments':section
+ }else tab.value='t1'
+},{immediate:true})
 const loading = ref(false)
 let originalListener: PanelSettings
 const oldSettings = ref<Record<string, string>>({})

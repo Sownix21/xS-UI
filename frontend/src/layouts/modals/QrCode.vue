@@ -41,7 +41,10 @@
           <v-tab value="sub">
             {{ $t('setting.sub') }}
           </v-tab>
-          <v-tab value="link">
+          <v-tab
+            v-if="clientLinks.length"
+            value="link"
+          >
             {{ $t('client.links') }}
           </v-tab>
         </v-tabs>
@@ -88,75 +91,68 @@
                   {{ $t('actions.disableLegacy') }}
                 </v-btn>
               </div>
-              <v-row>
-                <v-col style="text-align: center;">
-                  <v-chip>{{ $t('setting.sub') }}</v-chip><br>
+              <div class="pa-4 text-center">
+                <v-btn
+                  v-if="client.appCenter"
+                  :href="client.appCenter"
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  {{ $t('release.appCenter') }}
+                </v-btn>
+                <p v-if="!client.imports?.length">
+                  {{ $t('release.noneEligible') }}
+                </p>
+                <section
+                  v-for="app in client.imports"
+                  :key="app.ID"
+                  class="my-6"
+                >
+                  <h4>{{ app.Name }} {{ app.Code && !app.URL && !app.Launch ? $t('ops.scan') : '' }}</h4>
                   <QrcodeVue
-                    :value="clientSub"
+                    v-if="app.Code"
+                    :value="app.Code"
                     :size="size"
                     :margin="1"
-                    style="border-radius: 1rem; cursor: copy;"
-                    @click="copyToClipboard(clientSub)"
+                    style="border-radius:1rem"
                   />
-                </v-col>
-              </v-row>
-              <v-row>
-                <v-col style="text-align: center;">
-                  <v-chip>{{ $t('setting.jsonSub') }}</v-chip><br>
-                  <QrcodeVue
-                    :value="clientSub + '?format=json'"
-                    :size="size"
-                    :margin="1"
-                    style="border-radius: 1rem; cursor: copy;"
-                    @click="copyToClipboard(clientSub + '?format=json')"
-                  />
-                </v-col>
-              </v-row>
-              <v-row>
-                <v-col style="text-align: center;">
-                  <v-chip>{{ $t('setting.clashSub') }}</v-chip><br>
-                  <QrcodeVue
-                    :value="clientSub + '?format=clash'"
-                    :size="size"
-                    :margin="1"
-                    style="border-radius: 1rem; cursor: copy;"
-                    @click="copyToClipboard(clientSub + '?format=clash')"
-                  />
-                </v-col>
-              </v-row>
-              <v-row>
-                <v-col style="text-align: center;">
-                  <v-chip>SING-BOX ({{ $t('ops.scan') }})</v-chip><br>
-                  <QrcodeVue
-                    :value="singbox"
-                    :size="size"
-                    :margin="1"
-                    style="border-radius: .8rem; cursor: not-allowed;"
-                  />
-                </v-col>
-              </v-row>
-              <v-row>
-                <v-col style="text-align: center;">
-                  <v-chip>HAPP ({{ $t('ops.scan') }})</v-chip><br>
-                  <QrcodeVue
-                    :value="happ"
-                    :size="size"
-                    :margin="1"
-                    style="border-radius: .8rem; cursor: not-allowed;"
-                  />
-                </v-col>
-              </v-row>
-              <v-row>
-                <v-col style="text-align: center;">
-                  <v-chip>GHOSTLANE ({{ $t('ops.scan') }})</v-chip><br>
-                  <QrcodeVue
-                    :value="ghostlane"
-                    :size="size"
-                    :margin="1"
-                    style="border-radius: .8rem; cursor: not-allowed;"
-                  />
-                </v-col>
-              </v-row>
+                  <div class="d-flex flex-wrap justify-center ga-2 mt-2">
+                    <v-btn
+                      v-if="app.URL"
+                      @click="copyToClipboard(app.URL)"
+                    >
+                      {{ $t('release.Copy') }}
+                    </v-btn>
+                    <v-btn
+                      v-if="app.Launch"
+                      :href="app.Launch"
+                    >
+                      {{ $t('release.Open') }}
+                    </v-btn>
+                    <v-btn
+                      variant="text"
+                      @click="preview(app.ID)"
+                    >
+                      {{ $t('release.preview') }}
+                    </v-btn>
+                  </div>
+                  <div v-if="selected===app.ID && report">
+                    <p>{{ $t('release.localOnly') }}</p>
+                    <p
+                      v-if="!Object.values(report).includes('included')"
+                      class="text-warning"
+                    >
+                      {{ $t('release.empty') }}
+                    </p>
+                    <p
+                      v-for="(reason,tag) in report"
+                      :key="tag"
+                    >
+                      {{ tag }} · {{ $t('release.'+reason) }}
+                    </p>
+                  </div>
+                </section>
+              </div>
             </template>
           </v-window-item>
           <v-window-item value="link">
@@ -183,6 +179,7 @@
 </template>
 
 <script lang="ts">
+import {operation} from '@/plugins/operations'
 import QrcodeVue from 'qrcode.vue'
 import Data from '@/store/modules/data'
 import Clipboard from 'clipboard'
@@ -202,27 +199,12 @@ export default {
       tab: "sub",
       client: <Client>{},
       loading: false,
-      loadSequence: 0,
+      loadSequence: 0,selected:"",report:undefined as Record<string,string>|undefined,
     }
   },
   computed: {
-    clientSub() {
-      return this.client.subscriptionURL ?? ""
-    },
-    singbox() {
-      const url = this.clientSub + "?format=json"
-      return "sing-box://import-remote-profile?url=" +  encodeURIComponent(url) + "#" + this.client.name
-    },
-    // Happ takes the subscription URL as it is, unencoded, after happ://add/.
-    happ() {
-      return "happ://add/" + this.clientSub + "?format=happ"
-    },
-    // Ghostlane takes the subscription URL the same way and reads the plain links.
-    ghostlane() {
-      return "ghostlane://add/" + this.clientSub
-    },
     clientLinks() {
-      return this.client.links?? []
+      return this.client.imports?.find(a=>a.ID==="links" && a.Code) ? this.client.links?? [] : []
     },
     size() {
       if (window.innerWidth > 380) return 300
@@ -239,6 +221,12 @@ export default {
     },
   },
   methods: {
+    async preview(ID:string){
+      this.selected=ID
+      this.report=undefined
+      const result=await operation<Record<string,string>>('preview',{Client:this.id,ID})
+      if(this.selected===ID)this.report=result
+    },
     async changeLink(action: string) {
       if (this.loading || !window.confirm(this.$t('actions.' + action) + '? ' + this.$t('linkEffect.' + action))) return
       this.loading = true
@@ -247,6 +235,7 @@ export default {
     async load() {
       this.loading = true
       const sequence = ++this.loadSequence
+      this.selected=""
       this.client = <Client>{}
       try {
         const client = await Data().loadClients(this.id, true)

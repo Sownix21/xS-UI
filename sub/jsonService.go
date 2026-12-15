@@ -48,7 +48,7 @@ type JsonService struct {
 	LinkService
 }
 
-func (j *JsonService) GetJson(subId string, format string) (*string, []string, error) {
+func (j *JsonService) GetJson(subId string, format string, scope ...string) (*string, []string, error) {
 	var jsonConfig map[string]interface{}
 
 	client, inDatas, err := j.getData(subId)
@@ -56,12 +56,14 @@ func (j *JsonService) GetJson(subId string, format string) (*string, []string, e
 		return nil, nil, err
 	}
 
+	inDatas = filterRows(inDatas, scope)
 	outbounds, outTags, err := j.subscriptionOutbounds(client, inDatas)
 	if err != nil {
 		return nil, nil, err
 	}
 
 	extOutbounds, extTags := j.LinkService.GetExternalOutbounds(&client.Links)
+	extOutbounds, extTags = filterExternal(extOutbounds, extTags, scope)
 	*outbounds = append(*outbounds, extOutbounds...)
 	*outTags = append(*outTags, extTags...)
 

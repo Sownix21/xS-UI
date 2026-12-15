@@ -5,6 +5,7 @@ import (
 	"github.com/Sownix21/xS-UI/database"
 	"github.com/Sownix21/xS-UI/database/model"
 	"net/http"
+	"net/url"
 	"strings"
 
 	"github.com/Sownix21/xS-UI/logger"
@@ -67,23 +68,23 @@ func (s *SubHandler) subs(c *gin.Context) {
 		c.String(400, "Error!")
 		return
 	}
-	if !s.authorizeDevice(c, client) {
+	format, ok := s.negotiate(c, client)
+	if !ok || !s.authorizeDevice(c, client) {
 		return
 	}
-	format, isFormat := c.GetQuery("format")
-	if !isFormat {
-		c.Writer.Header().Add("Vary", "User-Agent")
-		format = formatForUserAgent(c.Request.UserAgent())
+	var scope []string
+	if v, ok := c.Get("scope"); ok {
+		scope = v.([]string)
 	}
 	switch {
-	case format == "json":
-		result, headers, err = s.JsonService.GetJson(subId, format)
+	case format == "json" || format == "hiddify":
+		result, headers, err = s.JsonService.GetJson(subId, format, scope...)
 	case format == "clash":
-		result, headers, err = s.ClashService.GetClash(subId)
+		result, headers, err = s.ClashService.GetClash(subId, scope...)
 	case format == "happ":
-		result, headers, err = s.SubService.getSubs(subId, happLinks)
-	case !isFormat:
-		result, headers, err = s.SubService.GetSubs(subId)
+		result, headers, err = s.SubService.getSubs(subId, happLinks, scope...)
+	case format == "links" || format == "ghostlane":
+		result, headers, err = s.SubService.getSubs(subId, nil, scope...)
 	}
 	if err != nil || result == nil {
 		logger.Error(err)
@@ -108,6 +109,9 @@ func (s *SubHandler) subHeaders(c *gin.Context) {
 		return
 	}
 
+	if _, ok := s.negotiate(c, client); !ok {
+		return
+	}
 	headers := s.SubService.getClientHeaders(client)
 	s.addHeaders(c, headers)
 
@@ -191,4 +195,67 @@ func (s *SubHandler) authorizeDevice(c *gin.Context, client *model.Client) bool 
 		return false
 	}
 	return true
+}
+
+// Negotiate before device admission so browser views and blocked formats
+// neither register a hardware ID nor consume a device slot.
+func (s *SubHandler) negotiate(c *gin.Context, client *model.Client) (string, bool) {
+	c.Header("Cache-Control", "private, no-store")
+	c.Writer.Header().Add("Vary", "User-Agent")
+	c.Writer.Header().Add("Vary", "Accept")
+	policy, err := service.DistributionSettings()
+	if err != nil {
+		c.Status(503)
+		return "", false
+	}
+	f, explicit := c.GetQuery("format")
+	if !explicit {
+		f = formatForUserAgent(c.Request.UserAgent())
+		if f == "" {
+			f = "links"
+			if policy.Browser && strings.Contains(strings.ToLower(c.GetHeader("Accept")), "text/html") && (strings.HasPrefix(c.Request.UserAgent(), "Mozilla/") || c.GetHeader("Sec-Fetch-Dest") == "document") {
+				f = "page"
+			}
+		}
+	}
+	if f == "page" {
+		if c.Request.Method == http.MethodHead {
+			c.Status(200)
+		} else {
+			s.renderPortal(c, *client, true)
+		}
+		return "", false
+	}
+	if !policy.Allows(client, f) {
+		c.Status(http.StatusForbidden)
+		return "", false
+	}
+	if id := c.Query("app"); id != "" {
+		matched := false
+		for _, a := range policy.Apps {
+			if a.ID == id && a.Enabled && a.Format == f {
+				matched = true
+				c.Set("scope", a.Protocols)
+				break
+			}
+		}
+		if !matched {
+			c.Status(403)
+			return "", false
+		}
+	}
+	if policy.Profile {
+		if base, e := s.SettingService.GetFinalSubURI((&url.URL{Host: c.Request.Host}).Hostname()); e == nil {
+			c.Header("Profile-Web-Page-Url", subscriptionAddress(c, *client, base)+"?format=page")
+		}
+	}
+	return f, true
+}
+
+// An old name URL must never disclose its replacement token during migration.
+func subscriptionAddress(c *gin.Context, client model.Client, base string) string {
+	if c.Param("subid") != "" {
+		client.SubscriptionToken = ""
+	}
+	return client.SubscriptionAddress(base)
 }

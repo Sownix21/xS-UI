@@ -54,7 +54,29 @@ func BotPayments(r BotPayment) (any, error) {
 	case "events":
 		var events []model.Invoice
 		e := db.Select("id,state,name,title,amount,method,telegram_id,issued_id,has_receipt").Where("state IN ('review','paid','delivered','rejected','failed') AND notified<>state").Order("created_at ASC").Limit(16).Find(&events).Error
-		return events, e
+		if e != nil {
+			return nil, e
+		}
+		prefs, e := AlertSettings()
+		if e != nil {
+			return nil, e
+		}
+		type notice struct {
+			model.Invoice
+			Silent bool
+		}
+		out := make([]notice, 0, len(events))
+		for _, event := range events {
+			kind := "payment"
+			switch event.State {
+			case "failed", "rejected":
+				kind = "failure"
+			case "review":
+				kind = "receipt"
+			}
+			out = append(out, notice{event, !prefs.Allow(kind)})
+		}
+		return out, nil
 	case "ack":
 		return true, db.Model(&model.Invoice{}).Where("id=? AND state=?", r.ID, r.Revision).Update("notified", r.Revision).Error
 	}

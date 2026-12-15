@@ -1,0 +1,63 @@
+# xS-UI 1.3.0 · Hướng dẫn quản trị và sử dụng
+
+[English](../en/README.md) · [فارسی](../fa/README.md) · [Русский](../ru/README.md) · [Tiếng Việt](../vi/README.md) · [简体中文](../zh-Hans/README.md) · [繁體中文](../zh-Hant/README.md)
+
+## Cập nhật và bảo vệ tài khoản
+
+1. Mở Tổng quan → Sao lưu và khôi phục, tải cơ sở dữ liệu và sao chép riêng khóa cùng chứng chỉ TLS. Giữ quyền vào dòng lệnh máy chủ. Làm theo [hướng dẫn cài đặt](../../README.md#install-or-upgrade). Đặt `XSUI_LANG=vi` để chạy trình cài đặt tiếng Việt. Đăng nhập lại và kiểm tra phiên bản trong thông tin hệ thống.
+2. Đổi mật khẩu mặc định. Trong phần bảo mật quản trị viên, kết nối ứng dụng tạo mã, xác nhận mật khẩu và mã hiện tại. Cất mã khôi phục dùng một lần ở nơi ngoại tuyến. Thu hồi phiên lạ và đồng bộ giờ máy chủ. Token API v2 có vòng đời riêng.
+3. Thiết lập riêng địa chỉ bảng điều khiển và dịch vụ đăng ký. Địa chỉ lắng nghe phải có trên giao diện mạng cục bộ. Để trống khi cần nghe trên mọi giao diện. Sau NAT, nhập tên miền công khai vào trường tên miền, cài đúng cặp chứng chỉ và khóa. Nếu dùng proxy ngược, nhập URL HTTPS đầy đủ gồm cổng và đường dẫn đăng ký. Chuyển tiếp tham số và tiêu đề thiết bị. Xác nhận địa chỉ mới của bảng điều khiển trước hạn tự khôi phục.
+4. Tạo mẫu TLS, thêm đầu vào tương thích rồi gán cho tài khoản thử. Kiểm tra địa chỉ phía máy khách vì cấu hình tùy chỉnh có thể ghi đè tên miền mới. Thử kết nối và kiểm tra lưu lượng.
+
+## Phân phối liên kết
+
+Mở Khách hàng → QR. Hãy phân biệt các liên kết sau.
+
+- URL đăng ký tải cấu hình. Khách mới có token ngẫu nhiên. Chuyển từng tài khoản cũ, thử đường dẫn mới trên mọi thiết bị rồi tắt đường dẫn cũ. Thay token sẽ vô hiệu hóa URL trước đó. Nếu bị lộ hãy đổi cả thông tin kết nối đã tải về.
+- Trung tâm ứng dụng dùng cùng URL với `?format=page`. Trang này hiển thị trạng thái, dung lượng, hạn dùng và cách nhập. Không cho phép dùng ví hay xóa thiết bị. URL cũ không tiết lộ token mới.
+- Bảng riêng tại `/p/` dùng khóa khác. Chỉ gửi cho chủ tài khoản vì có thể dùng ví, xem đơn, gia hạn và quản lý thiết bị. Chọn giao diện trong Cài đặt → Bot và bảng đăng ký.
+
+Trong Cài đặt → Trung tâm ứng dụng, lưu riêng nhận diện trình duyệt và tiêu đề `Profile-Web-Page-Url`. Trình duyệt yêu cầu HTML sẽ thấy trang giới hạn. Ứng dụng nhận cấu hình theo tên sản phẩm. Tham số định dạng chỉ định rõ luôn ưu tiên. Khi tắt nhận diện và tiêu đề vẫn có thể mở trang giới hạn trực tiếp.
+
+| format | Nội dung | Bit tắt |
+| --- | --- | --- |
+| links | Liên kết thường theo cài đặt mã hóa | 1 |
+| json | JSON sing-box | 2 |
+| clash | YAML Mihomo | 4 |
+| hiddify | JSON cho Hiddify và HiddifyNext | 8 |
+| happ | Chuẩn hóa SOCKS và bỏ proxy HTTP | 16 |
+| ghostlane | Liên kết thường cho GhostLane | 32 |
+
+Ứng dụng chưa nhận diện nhận liên kết thường. Thêm `?format=links` nếu Hiddify cũ cần dạng này. Chặn toàn cục luôn ưu tiên. Vào sửa khách để giới hạn thêm. Khi sửa hàng loạt trong mục giới hạn kết nối, chỉ đánh dấu thay định dạng nếu muốn thay toàn bộ lựa chọn cho nhóm. API v2 dùng tổng các bit trong `disabledFormats`. Ví dụ `setLimits` với `{"ids":[12,17],"disabledFormats":20}` chặn Clash và Happ. Số 0 kế thừa thiết lập chung. Bỏ qua trường này khi sửa sẽ giữ nguyên giá trị. Quy tắc áp dụng cho GET và HEAD.
+
+## Thiết lập ứng dụng
+
+Mở từng hàng và chọn riêng Sao chép, QR hoặc Mở ứng dụng. Ứng dụng đề xuất lên đầu. Số nhỏ đứng trước trong nhóm. Nhập URL HTTPS chính thức cho Android, iOS, Windows, macOS, Linux. Nếu có URL thì chỉ hiện cho hệ điều hành đã khai báo. Để trống tất cả để hiện mọi nơi. Ghi phiên bản tối thiểu và hướng dẫn cài đặt. Chỉ đánh dấu hỗ trợ ID sau khi kiểm tra lần cập nhật trong danh sách thiết bị.
+
+Để trống giao thức để dùng đầu ra mặc định. Khi nhập danh sách, cần có đầu vào tương thích đang bật và liên kết ứng dụng sẽ lọc cấu hình. Trong Khách hàng → QR → Xem trước, kiểm tra lý do bỏ qua đầu vào. Không tải đăng ký bên ngoài khi xem trước. Clash bỏ qua loại không hỗ trợ và Realm. Ẩn ứng dụng vẫn cho phép cấu hình chung. Tắt tài khoản nếu cần ngừng dịch vụ.
+
+Happ, sing-box và GhostLane mặc định chỉ có QR. Thử trên phiên bản đích trước khi bật mở trực tiếp cho Hiddify, v2rayNG, Streisand hoặc Clash. Người dùng mở trung tâm từ trình duyệt, bảng riêng, menu liên kết của bot hoặc tài khoản đã liên kết trong Mini App. Chọn hệ điều hành, cài ứng dụng và mở hồ sơ, dán URL vào Thêm đăng ký hoặc quét QR từ màn hình khác. Làm mới, chọn máy chủ rồi kết nối. Nếu trống hãy kiểm tra hạn, định dạng, đầu vào và thiết bị.
+
+## Giới hạn và Pulse
+
+Giới hạn IP đếm địa chỉ đồng thời, nhiều thiết bị có thể dùng chung một IP. Chấm đỏ báo lần từ chối gần đây. Giới hạn kết nối đếm phiên. Giới hạn tốc độ Mbps tính tổng theo khách, tách chiều tải lên và xuống. Số 0 là không giới hạn. Trong thống kê chuyển giữa lưu lượng và tốc độ trực tiếp. Chọn bắt đầu khi dùng lần đầu hoặc đặt lại định kỳ theo gói.
+
+Khi có giới hạn thiết bị, mỗi lần tải đăng ký sẽ ghi giá trị băm của `X-HWID`. Chế độ tương thích chấp nhận thiếu ID. Chế độ nghiêm ngặt từ chối. Xem lần tải gần nhất và xóa thiết bị cũ để giải phóng chỗ. Giảm giới hạn vẫn giữ thiết bị cũ. Xóa chỗ không thu hồi cấu hình đã lưu.
+
+Pulse so sánh phiên và chỗ giữ mỗi 30 giây. Phiên yên lặng vẫn có thể hoạt động. Trong mạng và bản đồ, cài DB-IP Lite cho ASN và thành phố. Chọn lưu 1–90 ngày và tùy chọn tải hằng tháng. So sánh nhà mạng theo đầu vào, giao thức và số lần ngắt sớm. Mẫu nhỏ hoặc máy chủ trung gian có thể làm lệch kết quả. Vị trí chỉ gần đúng.
+
+## Quy tắc địa lý
+
+Trong Quy tắc thêm bộ từ danh mục, tham chiếu thẻ trong định tuyến hoặc DNS rồi lưu. Mở bộ quy tắc địa lý, tải lại và kiểm tra số tham chiếu. Cập nhật ngay để tải và kiểm tra tệp nhị phân. Sau lần thành công đầu tiên khởi động lại lõi một lần để đọc tệp cục bộ. Lõi theo dõi các lần thay tệp tiếp theo. Lưu riêng lịch 1–720 giờ. Theo dõi kích thước, thời gian và lỗi. Nguồn tùy chỉnh giữ nguyên. Cùng URL dùng chung bộ nhớ đệm. Tải lỗi giữ tệp tốt. Khôi phục phiên bản trước sẽ dừng tự cập nhật. Tải lại khi chuyển máy chủ.
+
+## Telegram và bán hàng
+
+Tạo bot qua BotFather, bắt đầu trò chuyện riêng. Trong cài đặt bot lưu token và ID quản trị dạng số rồi bật bot. Cài thủ công cần Python 3.10+ và venv. Lưu công tắc chung và các nhóm đăng nhập, bảo mật, Pulse, IP, thiết bị, biên lai, thanh toán, lỗi, cổng, gia hạn, hạn mức, sao lưu, hệ thống và quy tắc. Gửi thử. Xác nhận cho khách và phê duyệt thủ công cần thiết vẫn hoạt động.
+
+Trong Bán hàng → Gói, đặt giá toman, số ngày, lưu lượng, đầu vào và giới hạn. Gói mới cấp tài khoản, gia hạn đặt lại mức dùng và bổ sung giữ nguyên mức dùng. Hóa đơn lưu điều kiện lúc mua. Chỉ bật phương thức đã có thông tin người bán và tỷ giá phù hợp. Thử mua và cấp dịch vụ. Kiểm tra khoản tiền và mã tham chiếu duy nhất tại ngân hàng. So ảnh biên lai và khớp SMS qua Relay chỉ hỗ trợ xét duyệt. Kiểm tra hóa đơn trước khi cấp lại. Ghi lý do hoàn tiền và kiểm tra riêng khoản chuyển ngoài cùng quyền truy cập đã cấp.
+
+Bật cửa hàng với địa chỉ HTTPS. Nếu đường dẫn là `/sub/`, cửa hàng ở `/sub/store/`, Mini App ở `/sub/store/mini`. Bật Stars, liên kết người dùng Telegram rồi mở `/pay`. Chọn tài khoản để xem gói và trung tâm ứng dụng. Sau mười phút hãy mở lại nếu xác thực hết hạn.
+
+## Giao diện và phục hồi
+
+Chọn Classic hoặc Liquid Glass và màu nhấn tùy ý trong bảng màu. Ngôn ngữ và độ sáng độc lập. Trình duyệt lưu màu và nhóm thu gọn. Bản SQLite chứa bí mật, định dạng, thông báo và lịch quy tắc. Xem trước khi khôi phục, kiểm tra quyền quản trị cùng đường dẫn chứng chỉ. Sao lưu riêng TLS, dữ liệu bot và lịch sử Pulse. Bản định kỳ thông thường không mã hóa. Giữ riêng khóa cho kho mã hóa tùy chọn.

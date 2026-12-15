@@ -23,6 +23,7 @@ func Operate() {
 		return
 	}
 	defer jobsBusy.Store(false)
+	go GeoSets("tick", "", 0, false)
 	checkCommerce()
 	deliverEvents()
 }
@@ -88,8 +89,19 @@ func deliverEvents() {
 	db := database.GetDB()
 	var events []model.Event
 	db.Where("sent=false AND attempts<10 AND next<=?", time.Now().Unix()).Order("id").Limit(6).Find(&events)
+	if len(events) == 0 {
+		return
+	}
+	prefs, err := AlertSettings()
+	if err != nil {
+		return
+	}
 	for _, e := range events {
-		if e.Attempts == 0 && (e.Kind == "login.new" || e.Kind == "pulse.outage" || e.Kind == "pulse.recovered" || e.Kind == "pulse.drift" || e.Kind == "pulse.degraded" || e.Kind == "payment.failed" || e.Kind == "gateway.down" || e.Kind == "renewal.status" || e.Kind == "backup.failed" || e.Kind == "device.refused" && os.Getenv("XS_DEVICE_ALERTS") == "1") {
+		if e.Kind == "telegram.admin" && !prefs.Allow(strings.SplitN(e.Detail, " · ", 2)[0]) {
+			db.Model(&e).Update("sent", true)
+			continue
+		}
+		if e.Attempts == 0 && prefs.Allow(e.Kind) {
 			if token, _ := BotCredentials(); token != "" {
 				RecordEvent(db, "telegram.admin", e.Kind+" · "+e.Detail)
 			}

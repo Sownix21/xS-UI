@@ -179,6 +179,10 @@ func (a *ApiService) LoadPartialData(c *gin.Context, objs []string) error {
 				if err != nil {
 					return err
 				}
+				policy, e := service.DistributionSettings()
+				if e != nil {
+					return e
+				}
 				for i := range *clients {
 					client := &(*clients)[i]
 					client.PortalURL = strings.TrimRight(base, "/") + "/p/" + client.PortalKey
@@ -191,6 +195,15 @@ func (a *ApiService) LoadPartialData(c *gin.Context, objs []string) error {
 						}
 					}
 					client.SubscriptionURL = client.SubscriptionAddress(base)
+					rows, e := service.Assigned(client)
+					if e != nil {
+						return e
+					}
+					client.AppCenter = client.SubscriptionURL + "?format=page"
+					client.Imports, e = json.Marshal(policy.Imports(client, client.SubscriptionURL, rows))
+					if e != nil {
+						return e
+					}
 				}
 			}
 			data[obj] = clients

@@ -146,6 +146,7 @@ func registerStore(g *gin.RouterGroup) {
 			return
 		}
 		type account struct {
+			Center                              string `gorm:"-"`
 			Id                                  uint
 			Name                                string
 			CreatedAt, Volume, Up, Down, Expiry int64
@@ -160,6 +161,18 @@ func registerStore(g *gin.RouterGroup) {
 		if r.ClientID > 0 && !slices.ContainsFunc(accounts, func(a account) bool { return a.Id == r.ClientID && a.CreatedAt == r.Born }) {
 			c.Status(403)
 			return
+		}
+		if r.ClientID > 0 {
+			var selected model.Client
+			if database.GetDB().Where("id=? AND created_at=? AND enable=?", r.ClientID, r.Born, true).Take(&selected).Error == nil {
+				if base, e := (&service.SettingService{}).GetFinalSubURI((&url.URL{Host: c.Request.Host}).Hostname()); e == nil {
+					for i := range accounts {
+						if accounts[i].Id == r.ClientID {
+							accounts[i].Center = selected.SubscriptionAddress(base) + "?format=page"
+						}
+					}
+				}
+			}
 		}
 		action := "menu"
 		if r.Revision != "" {

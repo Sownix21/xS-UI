@@ -12,6 +12,7 @@ import (
 
 	"github.com/Sownix21/xS-UI/app"
 	"github.com/Sownix21/xS-UI/cmd"
+	"github.com/Sownix21/xS-UI/database"
 	"github.com/Sownix21/xS-UI/logger"
 	"github.com/Sownix21/xS-UI/service"
 )
@@ -62,6 +63,9 @@ func runApp() {
 		case <-service.PanelRestarts():
 		}
 		if err := panel.RestartApp(); err != nil {
+			if db := database.GetDB(); db != nil {
+				service.RecordEvent(db, "panel.failed", "Restart")
+			}
 			if !errors.Is(err, app.ErrListenerRestored) {
 				panel.Stop()
 				log.Fatal("panel restart failed: ", err)

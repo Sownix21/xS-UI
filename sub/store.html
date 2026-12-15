@@ -62,6 +62,8 @@ async function show(){
  select.onchange=()=>{client=accounts[select.selectedIndex];refresh()};
  if(client.Id){
  const c=accounts.find(a=>a.Id===client.Id);
+ if(!c)return;
+ if(c.Center){const link=add(area,'a',w.appCenter);link.href=c.Center;link.rel="noreferrer";link.target="_blank"}
  add(area,'p',w.used+' · '+((c.Up+c.Down)/1073741824).toFixed(2)+' / '+(c.Volume?(c.Volume/1073741824).toFixed(2)+' GiB':'∞')+' · '+w.expires+' '+(c.Expiry>0?new Date(c.Expiry*1000).toLocaleDateString(lang):w.never));
  if(s.Wallet)add(area,'b',w.wallet+' · '+s.Balance.toLocaleString(lang)+' '+w.toman);
  }

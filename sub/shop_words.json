@@ -69,7 +69,14 @@
     "ConnectionLimit": "Connections",
     "DeviceLimit": "Registered devices",
     "paymentReceived": "Payment received. Return to your subscriber dashboard.",
-    "paymentPending": "Payment not verified yet. Check your subscriber dashboard before retrying."
+    "paymentPending": "Payment not verified yet. Check your subscriber dashboard before retrying.",
+    "appCenter": "Application Center",
+    "platform": "Operating system",
+    "install": "Choose your system, install the app, then open the profile or paste the copied URL into Add subscription. Scan QR codes from a second screen.",
+    "hwidHint": "Strict mode blocks refreshes from apps that do not send a device ID. Verify support before enabling it.",
+    "downloadApp": "Download",
+    "launch": "Open app",
+    "noneEligible": "No import options available"
   },
   "fa": {
     "choose": "انتخاب اشتراک",
@@ -141,7 +148,14 @@
     "ConnectionLimit": "اتصال‌ها",
     "DeviceLimit": "دستگاه‌های ثبت‌شده",
     "paymentReceived": "پرداخت دریافت شد. به داشبورد اشتراک برگردید.",
-    "paymentPending": "پرداخت هنوز تأیید نشده است. پیش از تلاش دوباره داشبورد اشتراک را بررسی کنید."
+    "paymentPending": "پرداخت هنوز تأیید نشده است. پیش از تلاش دوباره داشبورد اشتراک را بررسی کنید.",
+    "appCenter": "مرکز برنامه‌ها",
+    "platform": "سیستم عامل",
+    "install": "سیستم خود را انتخاب و برنامه را نصب کنید. نمایه را باز کنید یا نشانی را در افزودن اشتراک بچسبانید. کد را از صفحه‌ای دیگر اسکن کنید.",
+    "hwidHint": "حالت سخت‌گیرانه به‌روزرسانی برنامه‌های بدون شناسه دستگاه را مسدود می‌کند. ابتدا سازگاری را بررسی کنید.",
+    "downloadApp": "دانلود",
+    "launch": "باز کردن برنامه",
+    "noneEligible": "گزینه‌ای برای ورود موجود نیست"
   },
   "vi": {
     "choose": "Chọn gói",
@@ -213,7 +227,14 @@
     "ConnectionLimit": "Kết nối",
     "DeviceLimit": "Thiết bị đã đăng ký",
     "paymentReceived": "Đã nhận thanh toán. Hãy quay lại trang quản lý đăng ký.",
-    "paymentPending": "Chưa xác nhận thanh toán. Kiểm tra trang quản lý đăng ký trước khi thử lại."
+    "paymentPending": "Chưa xác nhận thanh toán. Kiểm tra trang quản lý đăng ký trước khi thử lại.",
+    "appCenter": "Trung tâm ứng dụng",
+    "platform": "Hệ điều hành",
+    "install": "Chọn hệ điều hành, cài ứng dụng rồi mở hồ sơ hoặc dán URL vào Thêm đăng ký. Quét QR từ màn hình khác.",
+    "hwidHint": "Chế độ nghiêm ngặt chặn cập nhật nếu ứng dụng không gửi ID thiết bị. Hãy kiểm tra trước.",
+    "downloadApp": "Tải xuống",
+    "launch": "Mở ứng dụng",
+    "noneEligible": "Không có cách nhập phù hợp"
   },
   "zh": {
     "choose": "选择订阅",
@@ -285,7 +306,14 @@
     "ConnectionLimit": "连接数",
     "DeviceLimit": "已注册设备",
     "paymentReceived": "已收到付款。请返回订阅面板。",
-    "paymentPending": "付款尚未验证。请先查看订阅面板再重试。"
+    "paymentPending": "付款尚未验证。请先查看订阅面板再重试。",
+    "appCenter": "应用中心",
+    "platform": "操作系统",
+    "install": "选择系统并安装应用，打开配置或将网址粘贴到添加订阅。请从另一块屏幕扫描二维码。",
+    "hwidHint": "严格模式会阻止未发送设备标识的应用刷新，请先确认支持。",
+    "downloadApp": "下载",
+    "launch": "打开应用",
+    "noneEligible": "没有可用的导入方式"
   },
   "zh-Hant": {
     "choose": "選擇訂閱",
@@ -357,7 +385,14 @@
     "ConnectionLimit": "連線數",
     "DeviceLimit": "已註冊裝置",
     "paymentReceived": "已收到付款。請返回訂閱面板。",
-    "paymentPending": "付款尚未驗證。請先查看訂閱面板再重試。"
+    "paymentPending": "付款尚未驗證。請先查看訂閱面板再重試。",
+    "appCenter": "應用程式中心",
+    "platform": "作業系統",
+    "install": "選擇系統並安裝應用程式，開啟設定檔或將網址貼到新增訂閱。請從另一個螢幕掃描行動條碼。",
+    "hwidHint": "嚴格模式會阻擋未傳送裝置識別碼的應用程式更新，請先確認支援。",
+    "downloadApp": "下載",
+    "launch": "開啟應用程式",
+    "noneEligible": "沒有可用的匯入方式"
   },
   "ru": {
     "choose": "Выберите подписку",
@@ -429,6 +464,13 @@
     "ConnectionLimit": "Подключения",
     "DeviceLimit": "Устройства",
     "paymentReceived": "Платёж получен. Вернитесь в личный кабинет.",
-    "paymentPending": "Платёж ещё не подтверждён. Перед новой попыткой проверьте личный кабинет."
+    "paymentPending": "Платёж ещё не подтверждён. Перед новой попыткой проверьте личный кабинет.",
+    "appCenter": "Приложения",
+    "platform": "Операционная система",
+    "install": "Выберите систему, установите приложение и откройте профиль или вставьте URL при добавлении подписки. Сканируйте QR с другого экрана.",
+    "hwidHint": "Строгий режим блокирует обновления без ID устройства. Проверьте поддержку заранее.",
+    "downloadApp": "Скачать",
+    "launch": "Открыть",
+    "noneEligible": "Нет доступных вариантов импорта"
   }
 }

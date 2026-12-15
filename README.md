@@ -1,5 +1,9 @@
 # xS-UI
 
+**1.3.0 · Administrator and subscriber guides**
+
+[English](docs/en/README.md) · [فارسی](docs/fa/README.md) · [Русский](docs/ru/README.md) · [Tiếng Việt](docs/vi/README.md) · [简体中文](docs/zh-Hans/README.md) · [繁體中文](docs/zh-Hant/README.md)
+
 xS-UI is a sing-box administration panel forked from [alireza0’s original panel](https://github.com/alireza0/s-ui). It ships a Vue interface, live traffic charts, client subscriptions and per-client concurrency limits in one binary.
 
 ![xS-UI overview with sample telemetry](frontend/media/overview.png)
@@ -38,6 +42,11 @@ xS-UI is a sing-box administration panel forked from [alireza0’s original pane
 
 | Feature | Supported |
 | --- | :---: |
+| Application Center with per-system downloads, protocol filters, installation guides and import actions | :heavy_check_mark: |
+| Global and per-client subscription formats, app detection and a restricted browser page | :heavy_check_mark: |
+| Geographic rule-set validation, scheduled refresh and rollback | :heavy_check_mark: |
+| Grouped navigation, independent accents and contextual help | :heavy_check_mark: |
+| Telegram administrator alerts by category | :heavy_check_mark: |
 | Responsive glass interface with traffic history and live speed charts | :heavy_check_mark: |
 | Per-client IP and connection limits with an indicator for recent IP rejections | :heavy_check_mark: |
 | Integrated Telegram subscription, sales and administration bot | :heavy_check_mark: |
@@ -59,16 +68,33 @@ Configure the bot in **Settings → Bot & Sub Dashboard** with a BotFather token
 
 ## Documentation
 
-Upstream documentation for shared features is available in the [upstream wiki](https://github.com/alireza0/s-ui/wiki):
+Start with the [full xS-UI guide](docs/en/README.md). Each translation above covers server setup, subscriber workflows, access limits, Pulse, payments and recovery.
+
+### Configure a new installation
+
+1. Install for your platform below. Change the default password, enable an authenticator in **Admins**, store recovery codes offline and verify a backup before inviting users. In **Settings**, configure separate panel and subscription listeners. Use a hostname in Domain and a local interface in the listen field. Confirm changed panel addresses before the rollback deadline.
+2. Create a TLS template and inbound, then assign it to a test client. Configure IP, connection, device and speed limits separately. Test the application's device ID before enabling strict mode. Follow the [operating guide](frontend/operations.md) to set up Pulse history, ISP comparisons, geographic lookups and backup schedules.
+3. In **Settings → Application Center**, choose allowed formats, official download URLs, protocol filters and import actions. Save. In **Clients → QR** preview a local export, try it on the actual app version and only then enable direct opening. Client-level and bulk restrictions can further narrow the global choices.
+4. Give the subscriber a configuration URL or a restricted Application Center link. Share the private dashboard only with its owner. The dashboard can authorize wallet spending and device removal. Use the [format table and migration procedure](docs/en/README.md#2-distribute-the-correct-link) before retiring legacy links.
+5. In **Rules**, save a catalog rule set and reference its tag in routing or DNS. Refresh it under Geographic rule sets, then restart the core once to load the validated file. Set the update interval and check the last success time. Rollback pauses automatic updates.
+6. Save the Telegram bot credentials, start a private chat and test selected notifications. For sales configure [plans, gateways, the Mini App, recovery and refunds](frontend/payments.md). Check a complete purchase and delivery before publishing offers.
+
+### Using a subscription
+
+Choose your operating system in Application Center. Install the recommended client and use its Open button, paste a copied URL into Add subscription or scan a QR from a second screen. Refresh the profile, select a node and connect. When a profile cannot refresh, check expiration, remaining traffic, allowed formats and device slots. Never post a subscription link in a public support request.
+
+### Shared upstream references
+
+The following upstream pages describe the original base. Use the xS-UI guides above for current formats, paths and settings.
 
 | Page | Contents |
 |------|----------|
-| [Subscription Service](https://github.com/alireza0/s-ui/wiki/Subscription-Service) | Subscription URLs, the three formats, response headers |
+| [Subscription Service](https://github.com/alireza0/s-ui/wiki/Subscription-Service) | Subscription URLs, the original formats, response headers |
 | [Subscription JSON Template](https://github.com/alireza0/s-ui/wiki/Subscription-JSON-Template) | Structure and supported keys of the sing-box subscription template |
 | [Subscription Clash Template](https://github.com/alireza0/s-ui/wiki/Subscription-Clash-Template) | The Clash.Meta template, proxy groups and filters |
 | [API Documentation](https://github.com/alireza0/s-ui/wiki/API-Documentation) | The token-authenticated REST API (`/apiv2`) |
 | [Configuration Objects](https://github.com/alireza0/s-ui/wiki/Configuration-Objects) | Shape of the objects read and written through the API |
-| [Settings Reference](https://github.com/alireza0/s-ui/wiki/Settings-Reference) | Every panel setting and its default |
+| [Settings Reference](https://github.com/alireza0/s-ui/wiki/Settings-Reference) | Shared settings and defaults |
 
 ## Default Installation Information
 - Panel Port: 2095

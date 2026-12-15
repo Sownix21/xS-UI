@@ -72,6 +72,11 @@ func SamplePulse() {
 				}
 				return byInbound[tag]
 			}
+			for user, at := range box.RecentIPRejections() {
+				if at >= now-60 {
+					deviceWarning(database.GetDB(), "ip.refused", user)
+				}
+			}
 			for user, n := range box.ActiveConnections() {
 				clients[user] = &diagnostic{User: user, Reserved: n}
 			}

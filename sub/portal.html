@@ -248,7 +248,14 @@
     #shop button {height:auto;min-height:44px;white-space:normal}
   nav{flex-wrap:wrap}header{flex-wrap:wrap}</style>
   {{template "skin" .}}
-</head>
+<style>
+.center article{padding:1rem 0;display:grid;gap:.55rem;border-top:1px solid currentColor;color:inherit;overflow-wrap:anywhere}
+.center .actions{display:flex;align-items:center;flex-wrap:wrap;gap:.6rem}
+.center a{color:inherit;text-underline-offset:.2em}
+.center p{font-size:.94rem;line-height:1.55;white-space:pre-line}
+.center select{font:inherit;color:inherit;background:transparent;padding:.55rem 1rem;border:1px solid;border-radius:1rem}
+.center option{color:CanvasText;background:Canvas}
+</style></head>
 
 <body>
   <main>
@@ -265,7 +272,6 @@
   <script nonce="{{.Nonce}}">
     const data = {{.Data}};
     const TEXT={{.Words}};
-    for(const entry of Object.values(TEXT))entry.apps=['V2Ray / Universal','Sing-box JSON','Clash Meta','sing-box','Happ','Ghostlane'];
     const byId = id => document.getElementById(id);
     const dialog = document.querySelector('dialog'),
       img = dialog.querySelector('img'),
@@ -308,7 +314,7 @@
     function qr(i) {
       field.hidden = true;
       img.hidden = false;
-      img.src = '?qr=' + i;
+      img.src = (data.restricted?'?format=page&qr=':'?qr=') + i;
       byId('dialogTitle').textContent = TEXT[language].qr;
       dialog.showModal()
     }
@@ -330,13 +336,48 @@
         }
         const qrButton = el('button', uri ? 'QR' : TEXT[language].qr);
         qrButton.onclick = () => qr(start + i);
-        actions.append(qrButton);
+        if(data.rawQR)actions.append(qrButton);
         row.append(el('span', label), actions);
         section.append(row)
       });
       byId('groups').append(section)
     }
 
+    let platform=/android/i.test(navigator.userAgent)?'Android':/iPhone|iPad/.test(navigator.userAgent)?'iOS':/Mac/.test(navigator.platform)?'macOS':/Win/.test(navigator.platform)?'Windows':'Linux';
+    function center(t){
+      const box=el('section','');
+      box.className='panel center';
+      box.append(el('h2',t.appCenter));
+      const select=el('select','');
+      select.setAttribute('aria-label',t.platform);
+      for(const os of ['Android','iOS','Windows','macOS','Linux'])select.add(new Option(os,os,false,os===platform));
+      select.onchange=()=>{platform=select.value;render()};
+      box.append(select,el('p',t.install));
+      let shown=0;
+      for(const app of [...(data.imports||[])].sort((a,b)=>Number(b.Recommended)-Number(a.Recommended)||a.Rank-b.Rank)){
+        const download=app.Downloads?.[platform];
+        if(!download&&Object.keys(app.Downloads||{}).length)continue;
+        const card=el('article','');
+        card.append(el('b',(app.Recommended?'★ ':'')+app.Name+(app.Minimum?' ≥ '+app.Minimum:'')));
+        if(app.Protocols?.length)card.append(el('small',app.Protocols.join(' · ')));
+        if(app.Guide)card.append(el('p',app.Guide));
+        if(data.stats.strict&&data.stats.deviceLimit&&!app.HWID)card.append(el('p','⚠ '+t.hwidHint));
+        const actions=el('div','');
+        actions.className='actions';
+        if(download){
+          const link=el('a',t.downloadApp);
+          link.href=download;link.rel="noopener noreferrer";link.target="_blank";actions.append(link)
+        }
+        for(const [label,handler] of [
+          [t.copy,app.URL&&(()=>copy(app.URL))],
+          ['QR',app.QR&&(()=>qr(app.Index))],
+          [t.launch,app.Launch&&(()=>location.assign(app.Launch))]
+        ])if(handler){const button=el('button',label);button.onclick=handler;actions.append(button)}
+        card.append(actions);box.append(card);shown++
+      }
+      if(!shown)box.append(el('p',t.noneEligible));
+      byId('groups').append(box)
+    }
     function render() {
       const t = TEXT[language],
         s = data.stats,
@@ -368,7 +409,7 @@
           [t.remaining, s.total ? size(Math.max(0, s.total - used)) : t.unlimited],
           [t.total, s.total ? size(s.total) : t.unlimited],
           [expiresLabel, expiry],
-          ...(s.deviceLimit ? [[t.DeviceLimit,(data.devices||[]).length+' / '+s.deviceLimit+(s.strict?' · HWID':'')]] : []),
+          ...(!data.restricted && s.deviceLimit ? [[t.DeviceLimit,(data.devices||[]).length+' / '+s.deviceLimit+(s.strict?' · HWID':'')]] : []),
           ...(s.uploadMbps||s.downloadMbps ? [['Mbps','↑ '+(s.uploadMbps||'∞')+' ↓ '+(s.downloadMbps||'∞')]] : []),
           ...(s.ipLimit ? [[t.IPLimit,s.ipLimit]] : []),
           ...(s.connectionLimit ? [[t.ConnectionLimit,s.connectionLimit]] : []),
@@ -396,16 +437,15 @@
         }
         byId('groups').append(devices)
       }
-      const apps = data.apps || [],
-        configs = data.links || [];
-      group(t.subscriptions, apps.map((u, i) => [t.apps[i], u]), 0);
+      const configs = data.links || [];
+      if(data.active)center(t);
       group(t.configs, configs.map(u => {
-        let name = u.split('://')[0];
+        let name = u.split('://')[0] || t.configs;
         try {
           name = decodeURIComponent(new URL(u).hash.slice(1)) || name
         } catch {}
         return [name, u]
-      }), apps.length)
+      }), data.offset)
     }
     function renderShop() {
       const shop=data.shop, root=byId('shop');

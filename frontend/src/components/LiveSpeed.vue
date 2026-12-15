@@ -47,6 +47,7 @@
 </template>
 
 <script setup lang="ts">
+import { accentColor } from '@/plugins/accent'
 import { computed, onMounted, onBeforeUnmount, ref } from 'vue'
 import { Line } from 'vue-chartjs'
 import { Chart, CategoryScale, LinearScale, PointElement, LineElement, Tooltip, Legend, Filler } from 'chart.js'
@@ -78,7 +79,7 @@ const rate = (bytes: number) => (bytes === 0 ? '0 ' + t('stats.B') : HumanReadab
 const chart = computed(() => ({
   labels: visiblePoints.value.map(p => new Date(p.time).toLocaleTimeString(locale.value)),
   datasets: [
-    { label: t('stats.upload'), ...areaSeries(theme.current.value.dark ? '#85dfbe' : '#087766'), data: visiblePoints.value.map(p => p.up) },
+    { label: t('stats.upload'), ...areaSeries(accentColor(theme.current.value.dark,theme.current.value.dark ? '#85dfbe' : '#087766')), data: visiblePoints.value.map(p => p.up) },
     { label: t('stats.download'), ...areaSeries(theme.current.value.dark ? '#efb580' : '#a65e2b'), data: visiblePoints.value.map(p => p.down) },
   ],
 }))

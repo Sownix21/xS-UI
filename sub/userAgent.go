@@ -5,7 +5,7 @@ import "strings"
 // formatForUserAgent picks the subscription format a well-known client reads
 // when the request names none. It matches only the product token, the part
 // before the first "/" or space: Hiddify announces itself "HiddifyNext/2.5
-// (android) like ClashMeta v2ray sing-box", and it reads the plain links best.
+// (android) like ClashMeta v2ray sing-box", so inspect only the first token.
 // An unknown client gets "", the plain links.
 func formatForUserAgent(userAgent string) string {
 	product := strings.ToLower(strings.TrimSpace(userAgent))
@@ -13,6 +13,10 @@ func formatForUserAgent(userAgent string) string {
 		product = product[:i]
 	}
 	switch {
+	case product == "hiddify" || product == "hiddifynext":
+		return "hiddify"
+	case product == "ghostlane":
+		return "ghostlane"
 	case product == "happ":
 		return "happ"
 	// clash-verge, ClashX, ClashMetaForAndroid, ClashforWindows, FlClash,

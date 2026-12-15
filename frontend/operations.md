@@ -1,8 +1,12 @@
-# Operating xS-UI 1.2.6
+# Operating xS-UI 1.3.0
 
 ## Upgrade and sign-in
 
 Back up the panel database before upgrading. Existing browser sessions need a fresh sign-in. Under **Admins → Account security**, enroll a time-based authenticator, confirm with your password and a fresh code, then store the ten recovery codes offline. Each recovery code works once. Keep the server clock synchronized. You can revoke other sessions here. After ten minutes, protected actions can request a new code. API v2 tokens operate separately.
+
+## Distribution and maintenance
+
+Use the [1.3.0 guide](../docs/en/README.md) for application imports, per-client format bits, webhook-independent Telegram alert preferences and the rule-set schedule. Panel backups include these settings. Cached SRS revisions under `geo-cache/` and the Telegram worker data directory are separate. Reinstall geographic files on a replacement server. Restore worker data only with its corresponding panel database.
 
 ## Clients and Pulse
 
@@ -42,7 +46,7 @@ Set these in the service environment and restart xS-UI. Restrict access to secre
 
 | Variable | Effect |
 | --- | --- |
-| `XS_DEVICE_ALERTS=1` | Send refused device alerts to the configured Telegram admin. |
+| `XS_DEVICE_ALERTS=1` | Set the initial device refusal preference. Saved Telegram notification preferences take priority. |
 | `XS_SELF_DEVICES=1` | Let subscribers forget their own slots in the dashboard and linked bot via `/devices`. A dashboard link grants this ability. |
 | `XS_WEBHOOK_URL` and `XS_WEBHOOK_SECRET` | Send events to a trusted HTTPS receiver with a secret of at least 32 characters. Events can include client names and login IPs. |
 | `XS_BACKUP_DIR` and `XS_BACKUP_KEY` | Write daily encrypted database archives to an existing private absolute directory. Use a strong random key of at least 20 characters. |

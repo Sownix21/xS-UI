@@ -71,19 +71,21 @@ func asBool(v interface{}) bool {
 	return b
 }
 
-func (s *ClashService) GetClash(subId string) (*string, []string, error) {
+func (s *ClashService) GetClash(subId string, scope ...string) (*string, []string, error) {
 
 	client, inDatas, err := s.getData(subId)
 	if err != nil {
 		return nil, nil, err
 	}
 
+	inDatas = filterRows(inDatas, scope)
 	outbounds, outTags, err := s.subscriptionOutbounds(client, inDatas)
 	if err != nil {
 		return nil, nil, err
 	}
 
 	extOutbounds, extTags := s.LinkService.GetExternalOutboundsForClash(&client.Links)
+	extOutbounds, extTags = filterExternal(extOutbounds, extTags, scope)
 	*outbounds = append(*outbounds, extOutbounds...)
 	*outTags = append(*outTags, extTags...)
 

@@ -230,6 +230,10 @@
       </v-row>
     </v-col>
   </v-row>
+  <GeoSets
+    :route="route"
+    :dns="appConfig.dns"
+  />
   <v-row class="record-grid">
     <v-col
       class="v-card-subtitle"
@@ -441,6 +445,7 @@
 import Data from '@/store/modules/data'
 import { httpClientTags } from '@/plugins/httpClient'
 import { computed, ref, onBeforeMount } from 'vue'
+import GeoSets from '@/components/GeoSets.vue'
 import RuleVue from '@/layouts/modals/Rule.vue'
 import RulesetVue from '@/layouts/modals/Ruleset.vue'
 import RulesetImport from '@/layouts/modals/RulesetImport.vue'
