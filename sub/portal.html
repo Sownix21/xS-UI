@@ -246,14 +246,14 @@
     #shop a {color:inherit;text-underline-offset:.25em}
     #shop input:not([type=checkbox]) {border:1px solid var(--edge);background:var(--pane);color:inherit;border-radius:1rem;padding:.8rem;max-width:100%;font:inherit}
     #shop button {height:auto;min-height:44px;white-space:normal}
-  </style>
+  nav{flex-wrap:wrap}header{flex-wrap:wrap}</style>
   {{template "skin" .}}
 </head>
 
 <body>
   <main>
     <header><b>xS-UI</b>
-      <nav aria-label="Language"><button lang="en">EN</button><button lang="fa">فارسی</button><button lang="ru">RU</button><button lang="zh">中文</button></nav>
+      <nav aria-label="Language"><button lang="en">EN</button><button lang="fa">فارسی</button><button lang="ru">RU</button><button lang="zh">简体</button><button lang="zh-Hant">繁體</button><button lang="vi">VI</button></nav>
     </header>
     {{template "layout" .}}
     <section id="shop" hidden></section>
@@ -264,83 +264,14 @@
   </main>
   <script nonce="{{.Nonce}}">
     const data = {{.Data}};
-    const TEXT = {
-      fa: {
-        total: "حجم کل",
-        used: "مصرف شده",
-        remaining: "حجم باقی‌مانده",
-        subscriptions: "اشتراک‌ها",
-        configs: "کانفیگ‌ها",
-        copied: "کپی شد",
-        unlimited: "نامحدود",
-        never: "دائمی",
-        qr: "اسکن کد QR",
-        apps: [
-          "V2Ray / Universal",
-          "Sing-box JSON",
-          "Clash Meta",
-          "sing-box", "Happ", "Ghostlane"
-        ]
-      },
-      en: {
-        total: "Total quota",
-        used: "Used data",
-        remaining: "Remaining",
-        subscriptions: "Subscriptions",
-        configs: "Configs",
-        copied: "Copied",
-        unlimited: "Unlimited",
-        never: "Never",
-        qr: "Scan QR code",
-        apps: [
-          "V2Ray / Universal",
-          "Sing-box JSON",
-          "Clash Meta",
-          "sing-box", "Happ", "Ghostlane"
-        ]
-      },
-      ru: {
-        total: "Общий объём",
-        used: "Использовано",
-        remaining: "Осталось",
-        subscriptions: "Подписки",
-        configs: "Конфигурации",
-        copied: "Скопировано",
-        unlimited: "Без ограничений",
-        never: "Бессрочно",
-        qr: "Сканировать QR-код",
-        apps: [
-          "V2Ray / Universal",
-          "Sing-box JSON",
-          "Clash Meta",
-          "sing-box", "Happ", "Ghostlane"
-        ]
-      },
-      zh: {
-        total: "总流量",
-        used: "已使用",
-        remaining: "剩余流量",
-        subscriptions: "订阅",
-        configs: "配置",
-        copied: "已复制",
-        unlimited: "无限制",
-        never: "永久",
-        qr: "扫描二维码",
-        apps: [
-          "V2Ray / Universal",
-          "Sing-box JSON",
-          "Clash Meta",
-          "sing-box", "Happ", "Ghostlane"
-        ]
-      }
-    };
-
+    const TEXT={{.Words}};
+    for(const entry of Object.values(TEXT))entry.apps=['V2Ray / Universal','Sing-box JSON','Clash Meta','sing-box','Happ','Ghostlane'];
     const byId = id => document.getElementById(id);
     const dialog = document.querySelector('dialog'),
       img = dialog.querySelector('img'),
       field = dialog.querySelector('input');
     dialog.querySelector('button').onclick = () => dialog.close();
-    let language = navigator.language.split('-')[0];
+    let language = /^zh-(TW|HK|Hant)/i.test(navigator.language)?'zh-Hant':navigator.language.split('-')[0];
     if (!Object.hasOwn(TEXT, language)) language = 'en';
     const el = (tag, text) => {
       const node = document.createElement(tag);
@@ -393,7 +324,7 @@
         const actions = el('div', '');
         actions.className = 'actions';
         if (uri) {
-          const copyButton = el('button', ({en:'Copy', fa:'کپی', ru:'Копировать', zh:'复制'})[language]);
+          const copyButton = el('button', TEXT[language].copy);
           copyButton.onclick = () => copy(uri);
           actions.append(copyButton);
         }
@@ -412,14 +343,10 @@
         used = s.upload + s.download;
       document.documentElement.lang = language;
       document.documentElement.dir = language === 'fa' ? 'rtl' : 'ltr';
+      dialog.querySelector('button').setAttribute('aria-label',t.close);
       document.title = data.name + ' · xS-UI';
       byId('name').textContent = data.name;
-      byId('status').textContent = data.active ? '' : ({
-        en: 'Inactive subscription',
-        fa: 'اشتراک غیرفعال',
-        ru: 'Подписка неактивна',
-        zh: '订阅已停用'
-      })[language];
+      byId('status').textContent = data.active ? '' : t.inactive;
       document.querySelectorAll('nav button').forEach(b => {
         b.setAttribute('aria-pressed', String(b.lang === language));
         b.onclick = () => {
@@ -434,23 +361,18 @@
         dateStyle: 'medium',
         timeStyle: 'short'
       }).format(new Date(s.expire * 1000)) : t.never;
-      const expiresLabel = ({
-        en: 'Expires',
-        fa: 'انقضا',
-        ru: 'Истекает',
-        zh: '到期时间'
-      })[language];
+      const expiresLabel=t.expires;
       byId('stats').replaceChildren();
       for (const [k, v] of [
           [t.used, size(used)],
           [t.remaining, s.total ? size(Math.max(0, s.total - used)) : t.unlimited],
           [t.total, s.total ? size(s.total) : t.unlimited],
           [expiresLabel, expiry],
-          ...(s.deviceLimit ? [['Devices',(data.devices||[]).length+' / '+s.deviceLimit+(s.strict?' · HWID':'')]] : []),
+          ...(s.deviceLimit ? [[t.DeviceLimit,(data.devices||[]).length+' / '+s.deviceLimit+(s.strict?' · HWID':'')]] : []),
           ...(s.uploadMbps||s.downloadMbps ? [['Mbps','↑ '+(s.uploadMbps||'∞')+' ↓ '+(s.downloadMbps||'∞')]] : []),
-          ...(s.ipLimit ? [[({en:'Active IP limit',fa:'سقف IP هم‌زمان',ru:'Лимит IP',zh:'同时在线 IP 上限'})[language],s.ipLimit]] : []),
-          ...(s.connectionLimit ? [[({en:'Connection limit',fa:'سقف اتصال',ru:'Лимит соединений',zh:'连接上限'})[language],s.connectionLimit]] : []),
-          ...(s.nextReset ? [[({en:'Next traffic reset',fa:'بازنشانی بعدی',ru:'Следующий сброс',zh:'下次流量重置'})[language],new Date(s.nextReset*1000).toLocaleDateString(language)]] : [])
+          ...(s.ipLimit ? [[t.IPLimit,s.ipLimit]] : []),
+          ...(s.connectionLimit ? [[t.ConnectionLimit,s.connectionLimit]] : []),
+          ...(s.nextReset ? [[t.reset,new Date(s.nextReset*1000).toLocaleDateString(language)]] : [])
         ]) {
         const cell = el('div', '');
         cell.append(el('small', k), el('b', v));
@@ -459,12 +381,12 @@
       byId('groups').replaceChildren();
       if(data.devices?.length){
         const devices=el('details','');
-        devices.append(el('summary',language==='fa'?'دستگاه‌ها':'Registered devices'));
+        devices.append(el('summary',t.DeviceLimit));
         for(const d of data.devices){
           const row=el('p',[d.Label,d.System,d.App,new Date(d.Last*1000).toLocaleString(language)].filter(Boolean).join(' · '));
           if(data.forget){
-            const forget=el('button',language==='fa'?'حذف':'Forget');
-            forget.onclick=async()=>{if(confirm('Free this slot? Existing configurations still work.')){
+            const forget=el('button',t.forget);
+            forget.onclick=async()=>{if(confirm(t.forgetHint)){
               const r=await fetch(location.pathname+'/checkout',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({Method:'forget',Device:d.ID})});
               if(r.ok)location.reload()
             }};
@@ -488,13 +410,8 @@
     function renderShop() {
       const shop=data.shop, root=byId('shop');
       if (!shop) return;
-      const words={
-        en:['Wallet','Card transfer','toman','Invoice history','Bank tracking number','Submit for review','Reload and check the invoice before trying again.','Pay','Transfer exactly','Expires','Cashback','days','open','review','delivered','expired','rejected'],
-        fa:['کیف پول','کارت به کارت','تومان','سوابق پرداخت','شماره پیگیری بانکی','ارسال برای بررسی','صفحه را تازه کنید و وضعیت فاکتور را بررسی کنید.','پرداخت','مبلغ دقیق واریز','انقضا','بازگشت وجه','روز','باز','در حال بررسی','انجام شد','منقضی','رد شد'],
-        ru:['Кошелёк','Перевод на карту','томан','История счетов','Номер перевода','На проверку','Обновите страницу и проверьте счёт.','Оплатить','Точная сумма','Срок','Кешбэк','дн.','открыт','проверка','исполнен','истёк','отклонён'],
-        zh:['钱包','银行卡转账','托曼','账单记录','银行流水号','提交审核','请刷新并检查账单。','支付','转账金额','到期','返现','天','待付款','审核中','已完成','已过期','已拒绝']
-      };
-      const t=words[language] || words.en;
+      const w=TEXT[language];
+      const t=[w.wallet,w.card,w.toman,w.orders,w.bank,w.submit,w.error,w.pay,w.exact,w.expires,w.cashback,w.days];
       const money=n=>n.toLocaleString(language)+' '+t[2];
       const history=shop.History||[];
       root.hidden=false;
@@ -526,8 +443,8 @@
       const providerNames={card:t[1],wallet:t[0],zarinpal:'Zarinpal',zibal:'Zibal',nextpay:'NextPay',aqaye:'Aqaye Pardakht',vandar:'Vandar',paystar:'PayStar',bitpay:'BitPay.ir',trx:'TRX',ton:'TON',nowpayments:'NOWPayments',plisio:'Plisio',stars:'Telegram Stars'};
       const fa=language==='fa';
       const invoice=i=>{
-        const link=el('a',fa?'مشاهده فاکتور':'View invoice');
-        link.href='../pay/invoice/'+encodeURIComponent(i.ID);
+        const link=el('a',w.invoice);
+        link.href='../pay/invoice/'+encodeURIComponent(i.ID)+'?lang='+language;
         link.rel='noreferrer';link.target='_blank';
         return link;
       };
@@ -541,9 +458,9 @@
         ref.inputMode='numeric';ref.maxLength=40;ref.required=true;ref.pattern='[0-9]{4,40}';
         const card=el('b',i.Card.replace(/(....)(?=.)/g,'$1 '));card.dir='ltr';
         const receipt=el('input','');receipt.type='file';receipt.accept='image/jpeg,image/png';
-        const upload=el('label',fa?'رسید اختیاری · JPG یا PNG حداکثر ۹۰۰ کیلوبایت':'Optional receipt · JPG or PNG up to 900 KB');upload.append(receipt);
+        const upload=el('label',w.receipt);upload.append(receipt);
         const consent=el('input','');consent.type='checkbox';
-        const ai=el('label',fa?'اجازه ارسال تصویر رسید به OpenAI برای بررسی':'Allow sending this receipt image to OpenAI for review');ai.prepend(consent);ai.hidden=!shop.AI;
+        const ai=el('label',w.ai);ai.prepend(consent);ai.hidden=!shop.AI;
         box.append(el('strong',i.Title+' · '+t[8]+' '+money(i.Amount)),card,el('span',i.Holder),
           el('small',t[9]+' · '+new Date(i.Expires*1000).toLocaleString(language)),ref,upload,ai,
           action(t[5],async()=>{
@@ -564,41 +481,41 @@
         if(i.Address){
           const digits=i.Method==='trx'?6:9;
           const amount=String(i.Units).padStart(digits+1,'0');
-          const tx=el('input','');tx.placeholder='Transaction hash';tx.setAttribute('aria-label',tx.placeholder);
+          const tx=el('input','');tx.placeholder=w.tx;tx.setAttribute('aria-label',tx.placeholder);
           const address=el('code',i.Address);address.dir='ltr';
           box.append(el('b',t[8]+' '+amount.slice(0,-digits)+'.'+amount.slice(-digits)+' '+providerNames[i.Method]),address,
             el('small',t[9]+' · '+new Date(i.Expires*1000).toLocaleString(language)),tx,
             action(t[5],()=>({ID:i.ID,Method:'tx',Claim:tx.value.trim()})));
-          box.append(el('small',fa?'تأیید خودکار است. در صورت تأخیر هش تراکنش را وارد کنید.':'Transfers are checked automatically. If delayed, submit your transaction hash.'))
+          box.append(el('small',w.checking))
         }else box.append(invoice(i));
         root.append(box)
       }
-      if(pending)root.append(action(fa?'به‌روزرسانی':'Refresh',()=>location.reload()));
+      if(pending)root.append(action(w.reload,()=>location.reload()));
       root.append(notice);
       if(shop.Renewal){
-        root.append(el('p',(fa?'تمدید خودکار':'Wallet auto-renewal')+' · '+shop.Renewal),action(fa?'لغو تمدید خودکار':'Stop auto-renewal',()=>({Revision:shop.Revision,Method:'renewal',Index:-1})));
+        root.append(el('p',(w.auto)+' · '+({'Scheduled':w.scheduled,'Insufficient wallet funds':w.insufficient,'Renews within 24 hours':w.soon,'Paused · confirm plan again':w.paused,'Needs review':w.review}[shop.Renewal]||shop.Renewal)),action(w.stop,()=>({Revision:shop.Revision,Method:'renewal',Index:-1})));
       }
       for(const o of shop.Offers||[]){
         const box=el('div','');
         const details=[o.Title,money(o.Amount)];
-        if(o.Renew)details.push(fa?'تمدید و بازنشانی حجم':'Renew and reset quota');
-        if(o.InboundIDs)details.push(fa?'اشتراک جدید':'New subscription');
-        if(o.TopUp)details.push(fa?'شارژ کیف پول':'Wallet deposit');
+        if(o.Renew)details.push(w.renew);
+        if(o.InboundIDs)details.push(w.new);
+        if(o.TopUp)details.push(w.topup);
         if(o.Days)details.push('+'+o.Days+' '+t[11]);
         if(o.GiB)details.push('+'+o.GiB+' GiB');
         box.append(el('b',details.join(' · ')));
         if(o.Policy){
           const p=o.Policy;
-          const summary=[[p.IPLimit,'IP'],[p.DeviceLimit,'devices'],[p.ConnectionLimit,'connections'],[p.UploadMbps,'Mbps ↑'],[p.DownloadMbps,'Mbps ↓']].filter(x=>x[0]).map(x=>x.join(' '));
-          if(p.DeviceStrict)summary.push('Device ID required');
+          const summary=[[p.IPLimit,'IP'],[p.DeviceLimit,w.DeviceLimit],[p.ConnectionLimit,w.ConnectionLimit],[p.UploadMbps,'Mbps ↑'],[p.DownloadMbps,'Mbps ↓']].filter(x=>x[0]).map(x=>x.join(' '));
+          if(p.DeviceStrict)summary.push(w.strict);
           box.append(el('small',summary.join(' · ')));
         }
-        if(o.Renew&&shop.AutoRenew)box.append(action(fa?'تمدید خودکار':'Auto-renew',()=>confirm((fa?'تمدید در پایان هر دوره از کیف پول؟':'Charge the wallet at each expiry and reset quota?')+' '+o.Title+' · '+money(o.Amount))?{Method:'renewal',Revision:shop.Revision,Index:o.Index}:null));
+        if(o.Renew&&shop.AutoRenew)box.append(action(w.auto,()=>confirm((w.confirm)+' '+o.Title+' · '+money(o.Amount))?{Method:'renewal',Revision:shop.Revision,Index:o.Index}:null));
         for(const m of o.Methods){
           if(m!=='wallet' && pending)continue;
           let label=providerNames[m];
-          if(m==='kartik')label+=fa?' · مبلغ نهایی بیشتر است':language==='ru'?' · итог выше':language==='zh'?' · 实付金额更高':' · higher transfer amount';
-          if(m==='card' && shop.Exact && !o.TopUp)label+=' · '+(fa?'تا ۲۰ تومان تخفیف':'Up to 20 toman off');
+          if(m==='kartik')label+=fa?' · مبلغ نهایی بیشتر است':' · '+w.higher;
+          if(m==='card' && shop.Exact && !o.TopUp)label+=' · '+(w.discount);
           if(m!=='wallet' && o.Reward) label+=' · '+t[10]+' '+money(o.Reward);
           box.append(action(label,()=>{
             if(m==='wallet' && !confirm(t[7]+' '+money(o.Amount)+' · '+o.Title+'?'))return;
@@ -609,12 +526,12 @@
       }
       if(history.length)root.append(el('h3',t[3]));
       for(const i of history){
-        const status=words.en.slice(12).includes(i.State)?t[words.en.indexOf(i.State)]:i.State;
+        const status=w[i.State]||i.State;
         const row=el('div','');
         row.append(el('b',i.Title+' · '+payable(i)),el('span',status),el('small',new Date(i.CreatedAt*1000).toLocaleString(language)));
         row.append(invoice(i));
         if(shop.Issued?.[i.ID]){
-          const issued=el('a',fa?'اشتراک جدید':'New subscription');issued.href='./'+encodeURIComponent(shop.Issued[i.ID]);row.append(issued)
+          const issued=el('a',w.new);issued.href='./'+encodeURIComponent(shop.Issued[i.ID]);row.append(issued)
         }
         root.append(row);
       }

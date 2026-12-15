@@ -17,13 +17,16 @@ type BotPayment struct {
 	Device                                 uint
 }
 type StarOffer struct {
-	Policy    *Policy
-	Days, GiB int64
-	Title     string
-	Index     int
-	Stars     int64
+	Renew, TopUp bool
+	Policy       *Policy
+	Days, GiB    int64
+	Title        string
+	Index        int
+	Stars        int64
 }
 type StarMenu struct {
+	Wallet   bool
+	Balance  int64
 	Store    string
 	Name     string
 	Revision string
@@ -122,7 +125,7 @@ func BotPayments(r BotPayment) (any, error) {
 		}
 		c := model.Client{Enable: true, Name: "Telegram " + strconv.FormatInt(r.UID, 10)}
 		if r.ClientID != 0 {
-			if tx.First(&c, r.ClientID).Error != nil {
+			if tx.First(&c, r.ClientID).Error != nil || r.Born != 0 && c.CreatedAt != r.Born {
 				return errCheckout
 			}
 		}
@@ -130,6 +133,13 @@ func BotPayments(r BotPayment) (any, error) {
 			return errCheckout
 		}
 		menu := StarMenu{Revision: v[:16], Name: c.Name}
+		if c.Id > 0 && cfg.WalletEnabled {
+			menu.Wallet = true
+			menu.Balance, err = balance(tx, &c)
+			if err != nil {
+				return err
+			}
+		}
 		if cfg.Storefront && cfg.Base != "" {
 			menu.Store = strings.TrimRight(cfg.Base, "/") + "/store/mini"
 		}
@@ -142,8 +152,8 @@ func BotPayments(r BotPayment) (any, error) {
 			if e != nil || stars > 10000 {
 				continue
 			}
-			menu.Offers = append(menu.Offers, StarOffer{Policy: o.Policy, Days: o.Days, GiB: o.GiB, Title: o.Title, Index: o.Index, Stars: stars})
-			if r.Action != "invoice" || r.Index != o.Index || menu.Revision != r.Revision {
+			menu.Offers = append(menu.Offers, StarOffer{Renew: o.Renew, TopUp: o.TopUp, Policy: o.Policy, Days: o.Days, GiB: o.GiB, Title: o.Title, Index: o.Index, Stars: stars})
+			if r.Action != "invoice" || r.Stars != 0 && r.Stars != stars || r.Index != o.Index || menu.Revision != r.Revision {
 				continue
 			}
 			now := time.Now().Unix()
@@ -169,7 +179,7 @@ func StarLink(i model.Invoice, token string) string {
 	if len(title) > 32 {
 		title = title[:32]
 	}
-	data := fields{"title": string(title), "description": i.Title, "payload": "xsp:0:" + i.ID, "currency": "XTR", "provider_token": "", "prices": []fields{{"label": "Subscription", "amount": i.Units}}}
+	data := fields{"title": string(title), "description": i.Title, "payload": "xsp:" + strconv.FormatUint(uint64(i.ClientID), 10) + ":" + i.ID, "currency": "XTR", "provider_token": "", "prices": []fields{{"label": "Subscription", "amount": i.Units}}}
 	res := provider("https://api.telegram.org/bot"+token+"/createInvoiceLink", data, nil)
 	if s := res.str("result"); strings.HasPrefix(s, "https://t.me/") {
 		return s

@@ -65,7 +65,7 @@
       >
         <v-text-field
           v-model="data.plugin"
-          label="Plugin"
+          :label="$t('ops.pluginName')"
           hide-details
           clearable
         />
@@ -77,7 +77,7 @@
       >
         <v-text-field
           v-model="data.plugin_opts"
-          label="Plugin Options"
+          :label="$t('ops.pluginOptions')"
           hide-details
         />
       </v-col>

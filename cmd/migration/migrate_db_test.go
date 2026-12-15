@@ -119,3 +119,28 @@ func TestMigrateDbFrom152(t *testing.T) {
 		t.Errorf("version = %q, want %q", version, config.GetVersion())
 	}
 }
+
+// Fork versions share the upstream numbering but already use modern DNS.
+func TestForkVersionDoesNotReplayUpstream(t *testing.T) {
+	db := openLegacyDB(t)
+	if err := db.AutoMigrate(&model.TelegramConfig{}); err != nil {
+		t.Fatal(err)
+	}
+	for _, v := range []model.Setting{{Key: "version", Value: "1.2.5"}, {Key: "config", Value: `{"dns":{"independent_cache":true}}`}} {
+		if err := db.Create(&v).Error; err != nil {
+			t.Fatal(err)
+		}
+	}
+	closeDB(t, db)
+	if err := MigrateDb(); err != nil {
+		t.Fatal(err)
+	}
+	db = reopenDB(t)
+	defer closeDB(t, db)
+	if section(t, readConfig(t, db), "dns")["independent_cache"] != true {
+		t.Fatal("upstream rewrites ran on a fork database")
+	}
+	if v, _, err := readSetting(db, "version"); err != nil || v != config.GetVersion() {
+		t.Fatal(v, err)
+	}
+}

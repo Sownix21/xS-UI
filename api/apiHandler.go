@@ -1,9 +1,13 @@
 package api
 
 import (
-	"github.com/Sownix21/xS-UI/service"
+	"errors"
+	"github.com/Sownix21/xS-UI/database"
+	"net/http"
+	"strconv"
 	"strings"
 
+	"github.com/Sownix21/xS-UI/service"
 	"github.com/Sownix21/xS-UI/util/common"
 
 	"github.com/gin-gonic/gin"
@@ -79,6 +83,21 @@ func (a *APIHandler) postHandler(c *gin.Context) {
 		a.ApiService.LinkConvert(c)
 	case "subConvert":
 		a.ApiService.SubConvert(c)
+	case "previewdb":
+		c.Header("Cache-Control", "no-store")
+		c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, 1<<30)
+		file, _, err := c.Request.FormFile("db")
+		if err != nil {
+			jsonObj(c, nil, errors.New("invalid backup"))
+			return
+		}
+		defer file.Close()
+		info, err := database.PreviewImport(file)
+		if err != nil {
+			jsonObj(c, nil, errors.New("incompatible backup"))
+			return
+		}
+		jsonObj(c, info, nil)
 	case "importdb":
 		a.ApiService.ImportDb(c)
 	case "addToken":
@@ -108,6 +127,23 @@ func (a *APIHandler) getHandler(c *gin.Context) {
 	case "plans":
 		plans, err := service.Plans()
 		jsonObj(c, plans, err)
+	case "pulseTrend":
+		asn, e := strconv.ParseUint(c.Query("asn"), 10, 32)
+		hours, _ := strconv.Atoi(c.Query("hours"))
+		if e != nil || asn == 0 || hours < 1 || hours > 2160 {
+			c.Status(400)
+			return
+		}
+		points, e := service.PulseTrend(uint32(asn), hours, c.Query("inbound"), c.Query("protocol"))
+		jsonObj(c, points, e)
+	case "pulseNetworks":
+		hours, err := strconv.Atoi(c.DefaultQuery("hours", "24"))
+		if err != nil || hours < 1 || hours > 2160 {
+			c.Status(400)
+			return
+		}
+		v, err := service.PulseNetworks(hours)
+		jsonObj(c, v, err)
 	case "pulse":
 		jsonObj(c, service.Pulse(), nil)
 	case "payments":

@@ -146,7 +146,7 @@
           v-model="platformProxy"
           hide-details
           color="primary"
-          label="Platform HTTP proxy"
+          :label="$t('ops.platformProxy')"
         />
       </div>
     </section>
@@ -203,7 +203,7 @@
               <v-switch
                 v-model="enableExp"
                 color="primary"
-                label="Experimental"
+                :label="$t('ops.experiments')"
                 hide-details
               />
             </v-list-item>

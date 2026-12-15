@@ -14,6 +14,8 @@ func operations(c *gin.Context, user string) {
 	var r struct {
 		Action, ID, Code, Password, Secret, Reason, Reference, Mode, Request string
 		Amount                                                               int64
+		Days, Hours                                                          int
+		Monthly                                                              bool
 		Client, Device                                                       uint
 	}
 	if user == "" || c.ShouldBindJSON(&r) != nil {
@@ -29,6 +31,11 @@ func operations(c *gin.Context, user string) {
 	var out any
 	var err error
 	switch r.Action {
+	case "backupSchedule", "saveBackupSchedule":
+		out, err = service.BackupSettings(r.Action == "saveBackupSchedule", r.Hours, r.Days)
+	case "pulseSettings", "pulseDownload":
+		err = service.ConfigurePulse(r.Days, r.Monthly, r.Action == "pulseDownload")
+		out = true
 	case "deposit":
 		err = service.LinkDeposit(r.Device, r.ID)
 	case "resolveStars":
@@ -71,9 +78,19 @@ func operations(c *gin.Context, user string) {
 			db.Where("user=? AND id<>?", user, currentID(c)).Delete(&model.LoginRecord{})
 			service.RecordEvent(db, "security."+r.Action, user)
 		}
-	case "devices", "forget", "reset":
+	case "deviceInfo", "devices", "forget", "reset":
 		if r.Client == 0 {
 			err = errors.New("select a client")
+			break
+		}
+		if r.Action == "deviceInfo" {
+			items, e := service.Devices(&client, true)
+			err = e
+			var missing int64
+			if err == nil {
+				err = db.Model(&model.Event{}).Where("kind='device.unsupported' AND detail=? AND created>=?", client.Name, client.CreatedAt).Select("COALESCE(MAX(created),0)").Scan(&missing).Error
+			}
+			out = gin.H{"items": items, "missing": missing, "strict": client.DeviceStrict}
 			break
 		}
 		if r.Action != "devices" {

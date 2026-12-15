@@ -1,4 +1,4 @@
-# Operating xS-UI 1.2.5
+# Operating xS-UI 1.2.6
 
 ## Upgrade and sign-in
 
@@ -10,7 +10,31 @@ Back up the panel database before upgrading. Existing browser sessions need a fr
 - A device slot is registered when a subscription app sends `X-HWID`. Set a positive limit and test the app before enabling strict mode. Compatibility mode allows requests without an ID. Strict mode requires the header. Slots persist between downloads. Forget a device to free its slot. Lowering a cap does not evict already registered devices.
 - The panel stores a per-client digest of the supplied ID. Apps control the ID. A saved configuration can still connect after its slot is freed. Rotate exposed credentials separately. Keep the IP and connection limits you need.
 - With an API v2 token, use `GET /apiv2/plans`, `GET /apiv2/devices?id=42` and `POST /apiv2/forgetDevice` with JSON `{"Client":42,"Device":7}`. Client fields include `deviceLimit`, `deviceStrict`, `uploadMbps` and `downloadMbps`.
-- **Pulse** samples every 30 seconds and keeps up to 24 hours in memory. Compare reserved connections with tracked sessions. Five minutes of unchanged counters marks a session idle. An early exit means a short session with no download. Look for repeated discrepancies before intervening. Quiet sessions can be legitimate, so these signals never free a slot on their own. Restarting clears the charts.
+- **Pulse → Live** samples every 30 seconds. The last 24 hours of charts survive restarts. Compare reserved connections with tracked sessions. Five minutes of unchanged counters marks a session idle. Quiet sessions can be legitimate, so these signals never free a slot on their own.
+
+Check **Devices** for last subscription fetch, fetch count and reported app, model and system. A changed model or OS family is a review signal. Missing IDs can indicate an incompatible app. These values come from the app and do not establish device ownership or whether the device is online.
+
+### Pulse network history
+
+1. Open **Pulse → Networks & map → Install DB-IP Lite**. This downloads [ASN Lite](https://db-ip.com/db/download/ip-to-asn-lite) and [City Lite](https://db-ip.com/db/download/ip-to-city-lite) to the server. Alternatively, place the decompressed files in `pulse/asn.mmdb` and `pulse/city.mmdb` under the database directory and restart. Monthly updates are optional.
+2. Check **ISP health** after a full five-minute interval. The most concerning paths appear first. Use **Inspect** to filter by provider and inbound. Fewer than 20 closed sessions is too little for a rate warning. With enough sessions, no downloads or a spike in early exits gets priority. The watch threshold is 20% early exits. Peer rates compare the same inbound and protocol.
+3. Wait for new routed sessions. Lookups use the source address seen by sing-box. Relays, VPNs and shared networks can hide the actual provider. Unknown locations stay in the table. The map uses approximate one-degree cells. Select a point to narrow the comparison or select it again to clear.
+4. Choose **ISP × inbound** or **ISP × protocol** to compare early exits, downloads, average duration and transferred bytes. Counts represent sessions, not unique people or speed tests. A session that spans intervals contributes bytes as they move and duration when it closes. Administrative closes are excluded from failure counts.
+5. Set retention from 1 to 90 days (default 14). Reducing it deletes older history when saved. Pulse stores aggregated history and its preferences in `pulse/history.db`, separately from panel backups. Restoring a panel backup leaves local Pulse history in place. Pulse does not store individual source IPs or client names in that database. Installing the lookup files later cannot identify earlier unknown sources.
+
+A five-minute interval with at least 20 closures is flagged when half or more closed in under ten seconds with no download, or at least eight did so and the rate rose by 25 percentage points over the prior three busy intervals. A possible outage requires three consecutive intervals of at least ten opens each, then silence while another provider still reaches the same inbound and protocol at least ten times and the core appears available. Traffic that never reaches the core cannot be measured. A quiet period alone does not establish an outage.
+
+Choose a provider or inspect a warning to view the historical chart for the selected period. Move the time slider to see individual readings. A monitored five-minute interval with at least ten closures, at least half receiving data and fewer than 20% early exits resolves an incident. The integrated Telegram admin receives incident and recovery notifications when the bot is configured. Time estimates use complete intervals.
+
+Pulse uses `pulse/history.db` under the database directory. History defaults to 14 days. Choose 1–90 days. The history, IP lookup files and server schedule are separate from regular panel backups.
+
+## Database backups
+
+**Overview → Backup & Restore** downloads a SQLite database. Preview a file to check integrity, migration, resource counts, admin access and TLS paths on a temporary copy. Check missing certificate files before confirming. Put certificate files on the destination server separately. A database may look like binary text in a text editor. Use SQLite tools to inspect it.
+
+For on-server snapshots set the interval to 1–168 hours and retention to 1–365 days. Zero hours disables scheduling. The task checks every five minutes and writes `scheduled/xs-auto-YYYYMMDD-HHMMSS.db` using UTC. Only matching expired snapshots are pruned after a successful write. These are plain databases containing secrets. Restrict access, monitor free space and keep an off-server copy.
+
+[IP Geolocation by DB-IP](https://db-ip.com/) ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)). The map uses simplified [Natural Earth](https://www.naturalearthdata.com/about/terms-of-use/) land outlines.
 
 ## Optional service settings
 

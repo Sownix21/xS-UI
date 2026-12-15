@@ -10,7 +10,7 @@
       >
         <v-textarea
           v-model="padding_scheme"
-          label="Padding scheme"
+          :label="$t('ops.padScheme')"
           :placeholder="DefaultPaddingScheme.join('\n')"
           persistent-placeholder
           auto-grow

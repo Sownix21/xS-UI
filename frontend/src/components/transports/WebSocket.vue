@@ -31,7 +31,7 @@
     >
       <v-text-field
         v-model.number="max_early_data"
-        label="Max Early Data"
+        :label="$t('ops.maxEarly')"
         hide-details
         type="number"
         min="0"
@@ -44,7 +44,7 @@
     >
       <v-text-field
         v-model="transport.early_data_header_name"
-        label="Early Data Header Name"
+        :label="$t('ops.earlyHeader')"
         hide-details
       />
     </v-col>

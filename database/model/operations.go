@@ -7,6 +7,7 @@ type Device struct {
 	Digest                 string `json:"-" gorm:"uniqueIndex:device_owner"`
 	Label, System, App, IP string
 	First, Last            int64
+	Fetches, ChangedAt     int64 `gorm:"default:0;not null"`
 }
 type Event struct {
 	ID           uint

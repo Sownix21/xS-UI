@@ -50,7 +50,7 @@
         <v-text-field
           v-model.number="udpTimeout"
           type="number"
-          label="UDP timeout"
+          :label="$t('ops.udpTimeout')"
           min="1"
           :suffix="$t('date.m')"
           hide-details
@@ -63,7 +63,7 @@
       >
         <v-select
           v-model="data.stack"
-          label="Stack"
+          :label="$t('ops.stackNet')"
           :items="['system','gvisor','mixed']"
           hide-details
         />
@@ -97,7 +97,7 @@
         <v-switch
           v-model="autoRoute"
           color="primary"
-          label="Auto Route"
+          :label="$t('ops.autoRoute')"
           hide-details
         />
       </v-col>
@@ -110,7 +110,7 @@
         <v-switch
           v-model="data.auto_redirect"
           color="primary"
-          label="Auto Redirect"
+          :label="$t('ops.autoRedirect')"
           hide-details
         />
       </v-col>
@@ -123,7 +123,7 @@
         <v-switch
           v-model="data.strict_route"
           color="primary"
-          label="Strict Route"
+          :label="$t('ops.strictRoute')"
           hide-details
         />
       </v-col>

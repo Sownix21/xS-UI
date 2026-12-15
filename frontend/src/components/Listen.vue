@@ -53,7 +53,7 @@
         <v-switch
           v-model="data.tcp_fast_open"
           color="primary"
-          label="TCP Fast Open"
+          :label="$t('ops.fastOpen')"
           hide-details
         />
       </v-col>
@@ -65,7 +65,7 @@
         <v-switch
           v-model="data.tcp_multi_path"
           color="primary"
-          label="TCP Multi Path"
+          :label="$t('ops.multiPath')"
           hide-details
         />
       </v-col>
@@ -79,7 +79,7 @@
         <v-switch
           v-model="data.udp_fragment"
           color="primary"
-          label="UDP Fragment"
+          :label="$t('ops.fragment')"
           hide-details
         />
       </v-col>
@@ -90,7 +90,7 @@
       >
         <v-text-field
           v-model.number="udpTimeout"
-          label="UDP NAT expiration"
+          :label="$t('ops.natExpire')"
           hide-details
           type="number"
           min="1"

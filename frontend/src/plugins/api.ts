@@ -1,4 +1,5 @@
 import axios from 'axios'
+import { i18n } from '@/locales'
 import type { CancelTokenSource } from 'axios'
 
 // Everything below is configured on the instance this module exports. It used
@@ -77,7 +78,7 @@ api.interceptors.response.use(
     (error) => {
         clearPending(error?.config)
         if (error?.response?.status === 428 && !error.config.headers['X-Authenticator']) {
-            const code = window.prompt('Authenticator or recovery code')
+            const code = window.prompt(i18n.global.t('ops.authStep'))
             if (code) {
                 error.config.headers['X-Authenticator'] = code.trim()
                 return api.request(error.config)

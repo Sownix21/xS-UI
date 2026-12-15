@@ -147,7 +147,7 @@
               <v-switch
                 v-model="optionKey"
                 color="primary"
-                label="SSH Key"
+                :label="$t('ops.sshKey')"
                 hide-details
               />
             </v-list-item>

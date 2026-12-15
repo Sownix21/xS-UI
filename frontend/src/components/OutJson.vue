@@ -117,7 +117,7 @@
           <v-select
             v-model="inData.out_json.udp_relay_mode"
             hide-details
-            label="UDP Relay Mode"
+            :label="$t('ops.udpRelay')"
             :items="['native', 'quic']"
             clearable
             @click:clear="delete inData.out_json.udp_relay_mode"
@@ -131,7 +131,7 @@
           <v-switch
             v-model="inData.out_json.udp_over_stream"
             color="primary"
-            label="UDP Over Stream"
+            :label="$t('ops.udpStream')"
             hide-details
           />
         </v-col>

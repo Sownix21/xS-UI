@@ -83,7 +83,7 @@
       >
         <v-text-field
           v-model.number="hop_interval"
-          label="Hop interval"
+          :label="$t('ops.hopInterval')"
           type="number"
           min="0"
           :suffix="$t('date.s')"

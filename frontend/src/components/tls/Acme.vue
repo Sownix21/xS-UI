@@ -140,7 +140,7 @@
       >
         <v-text-field
           v-model="acme.external_account.key_id"
-          label="Key ID"
+          :label="$t('ops.keyId')"
           hide-details
         />
       </v-col>
@@ -151,7 +151,7 @@
       >
         <v-text-field
           v-model="acme.external_account.mac_key"
-          label="MAC Key"
+          :label="$t('ops.macKey')"
           hide-details
         />
       </v-col>

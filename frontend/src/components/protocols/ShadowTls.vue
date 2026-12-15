@@ -34,7 +34,7 @@
       >
         <v-select
           v-model="data.wildcard_sni"
-          label="Wildcard SNI"
+          :label="$t('ops.wildcard')"
           :items="['off', 'authed', 'all']"
           clearable
         />

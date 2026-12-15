@@ -7,8 +7,10 @@ import (
 	_ "embed"
 	"encoding/hex"
 	"encoding/json"
+	"github.com/Sownix21/xS-UI/config"
 	"github.com/Sownix21/xS-UI/database"
 	"github.com/Sownix21/xS-UI/database/model"
+	"github.com/Sownix21/xS-UI/internal/botstate"
 	"github.com/Sownix21/xS-UI/middleware"
 	"github.com/Sownix21/xS-UI/service"
 	"github.com/gin-gonic/gin"
@@ -16,11 +18,16 @@ import (
 	"html/template"
 	"net/http"
 	"net/url"
+	"path/filepath"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
 	"time"
 )
+
+//go:embed shop_words.json
+var shopWords json.RawMessage
 
 //go:embed store.html
 var storefront string
@@ -92,7 +99,7 @@ func registerStore(g *gin.RouterGroup) {
 		}
 		c.Header("Content-Security-Policy", policy)
 		c.Header("Content-Type", "text/html; charset=utf-8")
-		storeView.Execute(c.Writer, gin.H{"Nonce": nonce, "Mini": mini, "Shop": shop})
+		storeView.Execute(c.Writer, gin.H{"Words": shopWords, "Nonce": nonce, "Mini": mini, "Shop": shop})
 	}
 	store.GET("/", page)
 	store.GET("/mini", page)
@@ -118,6 +125,9 @@ func registerStore(g *gin.RouterGroup) {
 		c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, 16384)
 		var r struct {
 			Init, Revision string
+			ClientID       uint
+			Born           int64
+			Stars          int64
 			Index          int
 		}
 		if c.ContentType() != "application/json" || c.ShouldBindJSON(&r) != nil {
@@ -130,17 +140,45 @@ func registerStore(g *gin.RouterGroup) {
 			c.Status(403)
 			return
 		}
+		ids, e := botstate.Assigned(filepath.Join(config.GetDBFolderPath(), "telegram", "data"), uid)
+		if e != nil || r.ClientID > 0 && !slices.Contains(ids, r.ClientID) {
+			c.Status(403)
+			return
+		}
+		type account struct {
+			Id                                  uint
+			Name                                string
+			CreatedAt, Volume, Up, Down, Expiry int64
+		}
+		var accounts []account
+		if len(ids) > 0 {
+			if len(ids) > 800 || database.GetDB().Model(&model.Client{}).Select("id,name,created_at,volume,up,down,expiry").Where("id IN ?", ids).Order("name").Find(&accounts).Error != nil {
+				c.Status(409)
+				return
+			}
+		}
+		if r.ClientID > 0 && !slices.ContainsFunc(accounts, func(a account) bool { return a.Id == r.ClientID && a.CreatedAt == r.Born }) {
+			c.Status(403)
+			return
+		}
 		action := "menu"
 		if r.Revision != "" {
+			if r.Stars <= 0 {
+				c.Status(400)
+				return
+			}
 			action = "invoice"
 		}
-		result, err := service.BotPayments(service.BotPayment{Action: action, UID: uid, Revision: r.Revision, Index: r.Index})
+		result, err := service.BotPayments(service.BotPayment{Action: action, UID: uid, ClientID: r.ClientID, Born: r.Born, Stars: r.Stars, Revision: r.Revision, Index: r.Index})
 		if err != nil {
 			c.Status(409)
 			return
 		}
 		if action == "menu" {
-			c.JSON(200, result)
+			c.JSON(200, struct {
+				service.StarMenu
+				Accounts []account
+			}{result.(service.StarMenu), accounts})
 			return
 		}
 		link := service.StarLink(result.(model.Invoice), token)

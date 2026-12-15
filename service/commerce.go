@@ -248,6 +248,9 @@ func RetryInvoice(id string) error {
 	if inv.State == "paid" && inv.RefundPending == "" {
 		return grantPaid(id)
 	}
+	if inv.State == "open" && inv.ProviderRef != "" {
+		return verifyPending(inv, nil)
+	}
 	if inv.Sync {
 		syncPayments()
 		return nil

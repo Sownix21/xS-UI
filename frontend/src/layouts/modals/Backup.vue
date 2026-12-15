@@ -44,12 +44,81 @@
           </v-btn>
           <v-btn
             color="primary"
-            :disabled="restoreState === 'uploading' || restoreState === 'restarting'"
+            :disabled="checking || restoreState === 'uploading' || restoreState === 'restarting'"
             @click="restore"
           >
             {{ $t('main.backup.restore') }}
           </v-btn>
         </div>
+        <v-divider />
+        <v-progress-linear
+          v-if="checking"
+          indeterminate
+        />
+        <v-alert
+          v-if="bad"
+          type="error"
+        >
+          {{ $t('ops.invalid') }}
+        </v-alert>
+        <div v-if="preview">
+          <h3>{{ $t('ops.preview') }} · {{ preview.Version }}</h3>
+          <div>{{ $t('pages.clients') }} {{ preview.Clients }} · {{ $t('pages.inbounds') }} {{ preview.Inbounds }} · {{ $t('pages.outbounds') }} {{ preview.Outbounds }} · {{ $t('pages.admins') }} {{ preview.Admins }}</div>
+          <v-alert
+            v-if="preview.Cleared?.length"
+            type="warning"
+          >
+            {{ $t('ops.cert') }}
+          </v-alert>
+          <p>{{ $t('ops.replace') }}</p>
+          <div class="backup-actions">
+            <v-btn @click="clearPreview">
+              {{ $t('actions.close') }}
+            </v-btn>
+            <v-btn
+              color="warning"
+              @click="applyBackup"
+            >
+              {{ $t('main.backup.restore') }}
+            </v-btn>
+          </div>
+        </div>
+        <details @toggle="scheduleLoad">
+          <summary>{{ $t('ops.schedule') }}</summary>
+          <div
+            v-if="schedule"
+            class="d-flex flex-column ga-4 mt-4"
+          >
+            <small>{{ $t('ops.local') }}</small>
+            <v-text-field
+              v-model.number="schedule.Hours"
+              type="number"
+              min="0"
+              max="168"
+              :label="$t('ops.interval')"
+              hide-details
+            />
+            <v-text-field
+              v-model.number="schedule.Days"
+              type="number"
+              min="1"
+              max="365"
+              :label="$t('ops.keep')"
+              hide-details
+            />
+            <small v-if="schedule.Last">{{ $t('ops.last') }} · {{ new Date(schedule.Last*1000).toLocaleString() }}</small>
+            <v-btn
+              :disabled="saving"
+              @click="scheduleSave"
+            >
+              {{ $t('ops.save') }}
+            </v-btn>
+            <small
+              v-if="saved"
+              role="status"
+            >{{ $t('ops.saved') }}</small>
+          </div>
+        </details>
         <v-divider />
         <div>
           <v-btn
@@ -117,6 +186,7 @@
 
 <script setup lang="ts">
 import { ref, watch } from 'vue'
+import {operation} from '@/plugins/operations'
 import HttpUtils from '@/plugins/httputil'
 import { i18n } from '@/locales'
 import { panelURL, waitForPanel, type ImportResult } from '@/plugins/panelRestart'
@@ -150,6 +220,7 @@ const panelMoved = ref(false)
 const tlsCleared = ref<string[]>([])
 
 watch(() => props.visible, (v) => {
+  clearPreview()
   if (v) {
     exclude.value = ["stats", "changes"]
     if (restoreState.value !== 'uploading' && restoreState.value !== 'restarting') {
@@ -184,6 +255,43 @@ function restore() {
       const formData = new FormData()
       formData.append('db', dbFile)
 
+      clearPreview()
+      checking.value=true
+      const id=run
+      const r=await HttpUtils.post<Preview>('api/previewdb',formData,{headers:{'Content-Type':'multipart/form-data'}})
+      if(id!==run)return
+      checking.value=false
+      if(!r.success){bad.value=true;return}
+      selected=dbFile
+      preview.value=r.obj
+    }
+  })
+  fileInput.click()
+}
+interface Preview{Version:string;Clients:number;Admins:number;Inbounds:number;Outbounds:number;Cleared:string[]}
+interface Schedule{Hours:number;Days:number;Last:number}
+let run=0,selected:File|undefined
+const schedule=ref<Schedule>(),saved=ref(false),saving=ref(false)
+const preview=ref<Preview>(),checking=ref(false),bad=ref(false)
+async function scheduleLoad(e:Event){
+ if((e.target as HTMLDetailsElement).open)schedule.value=await operation<Schedule>('backupSchedule')
+}
+async function scheduleSave(){
+ if(!schedule.value)return
+ saving.value=true
+ const result=await operation<Schedule>('saveBackupSchedule',{Hours:schedule.value.Hours,Days:schedule.value.Days})
+ saving.value=false
+ saved.value=!!result
+ if(result)schedule.value=result
+}
+function clearPreview(){
+ run++;preview.value=undefined;selected=undefined;bad.value=false;checking.value=false
+}
+async function applyBackup(){
+ if(!selected||!preview.value)return
+ const formData=new FormData()
+ formData.append('db',selected)
+ clearPreview()
       restoreState.value = 'uploading'
       const uploadMsg = await HttpUtils.post<ImportResult>('api/importdb', formData, {
           headers: {
@@ -195,13 +303,8 @@ function restore() {
         restoreState.value = 'idle'
         return
       }
-      await followRestart(uploadMsg.obj)
-    }
-  })
-
-  fileInput.click()
+ await followRestart(uploadMsg.obj)
 }
-
 async function followRestart(result: ImportResult | null) {
   const t = i18n.global.t
   const cleared = result?.clearedTls ?? []

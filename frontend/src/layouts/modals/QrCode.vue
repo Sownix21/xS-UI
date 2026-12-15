@@ -10,7 +10,7 @@
     >
       <v-card-title>
         <v-row>
-          <v-col>QrCode</v-col>
+          <v-col>QR</v-col>
           <v-spacer />
           <v-col cols="auto">
             <v-icon
@@ -126,7 +126,7 @@
               </v-row>
               <v-row>
                 <v-col style="text-align: center;">
-                  <v-chip>SING-BOX (scan only)</v-chip><br>
+                  <v-chip>SING-BOX ({{ $t('ops.scan') }})</v-chip><br>
                   <QrcodeVue
                     :value="singbox"
                     :size="size"
@@ -137,7 +137,7 @@
               </v-row>
               <v-row>
                 <v-col style="text-align: center;">
-                  <v-chip>HAPP (scan only)</v-chip><br>
+                  <v-chip>HAPP ({{ $t('ops.scan') }})</v-chip><br>
                   <QrcodeVue
                     :value="happ"
                     :size="size"
@@ -148,7 +148,7 @@
               </v-row>
               <v-row>
                 <v-col style="text-align: center;">
-                  <v-chip>GHOSTLANE (scan only)</v-chip><br>
+                  <v-chip>GHOSTLANE ({{ $t('ops.scan') }})</v-chip><br>
                   <QrcodeVue
                     :value="ghostlane"
                     :size="size"

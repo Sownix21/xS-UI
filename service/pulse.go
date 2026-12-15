@@ -1,9 +1,12 @@
 package service
 
 import (
-	"github.com/Sownix21/xS-UI/database"
 	"sync"
 	"time"
+
+	"github.com/Sownix21/xS-UI/core"
+	"github.com/Sownix21/xS-UI/database"
+	"github.com/Sownix21/xS-UI/logger"
 )
 
 type Sample struct {
@@ -35,6 +38,8 @@ type pulseView struct {
 	Clients  []diagnostic
 }
 
+// Serialize sampling without blocking API readers during disk I/O.
+var sampling sync.Mutex
 var pulse struct {
 	sync.Mutex
 	previous map[string]snapshot
@@ -44,9 +49,15 @@ var pulse struct {
 
 func Pulse() pulseView { pulse.Lock(); defer pulse.Unlock(); return pulse.view }
 func SamplePulse() {
-	pulse.Lock()
-	defer pulse.Unlock()
+	sampling.Lock()
+	defer sampling.Unlock()
+	var paths map[core.PathKey]core.PathMetrics
 	now := time.Now().Unix()
+	store, storeErr := getPulseStore()
+	h := Pulse().History
+	if storeErr == nil && h == nil {
+		h, storeErr = store.recent(now)
+	}
 	point := Sample{Time: now}
 	view := pulseView{}
 	current := map[string]snapshot{}
@@ -109,6 +120,7 @@ func SamplePulse() {
 					d.OldestIdle = max(d.OldestIdle, now-seen)
 				}
 			}
+			paths = box.SessionTracker().DrainPaths()
 			for tag, h := range box.SessionTracker().DrainHealth() {
 				row := group(tag)
 				row.Opened = h.Opened
@@ -132,7 +144,9 @@ func SamplePulse() {
 			}
 		}
 	}
-	h := pulse.view.History
+	for len(h) > 0 && h[0].Time <= now-86400 {
+		h = h[1:]
+	}
 	if len(h) >= 3 && point.Mismatches > 0 && h[len(h)-1].Mismatches > 0 && h[len(h)-2].Mismatches > 0 && now-pulse.alert > 1800 {
 		RecordEvent(database.GetDB(), "pulse.drift", "Check connection reservations in Pulse")
 		pulse.alert = now
@@ -142,5 +156,13 @@ func SamplePulse() {
 	}
 	view.History = append(h, point)
 	pulse.previous = current
+	pulse.Lock()
 	pulse.view = view
+	pulse.Unlock()
+	if storeErr == nil {
+		storeErr = store.save(point, view.Running, paths)
+	}
+	if storeErr != nil {
+		logger.Warning("Pulse history: ", storeErr)
+	}
 }

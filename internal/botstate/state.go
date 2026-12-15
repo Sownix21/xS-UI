@@ -10,6 +10,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"strconv"
 )
 
 // Keys are stable across servers. File locations are always chosen locally.
@@ -137,4 +138,58 @@ func Restore(dir string, data []byte) error {
 		}
 	}
 	return nil
+}
+
+// Read only this user's current bot assignments, never trust Mini App client IDs.
+func Assigned(dir string, uid int64) ([]uint, error) {
+	path, e := localPath(dir, "assignments.json")
+	if e != nil {
+		return nil, e
+	}
+	root, e := os.OpenRoot(dir)
+	if errors.Is(e, os.ErrNotExist) {
+		return nil, nil
+	}
+	if e != nil {
+		return nil, e
+	}
+	defer root.Close()
+	f, e := root.Open(path)
+	if errors.Is(e, os.ErrNotExist) {
+		return nil, nil
+	}
+	if e != nil {
+		return nil, e
+	}
+	defer f.Close()
+	var users map[string]json.RawMessage
+	data, e := io.ReadAll(io.LimitReader(f, maxBytes+1))
+	if e != nil || len(data) > maxBytes || json.Unmarshal(data, &users) != nil {
+		return nil, errors.New("invalid assignments")
+	}
+	if wrapped, ok := users["telegram_clients"]; ok {
+		users = nil
+		if json.Unmarshal(wrapped, &users) != nil {
+			return nil, errors.New("invalid assignments")
+		}
+	}
+	raw, ok := users[strconv.FormatInt(uid, 10)]
+	if !ok {
+		return nil, nil
+	}
+	var ids []json.RawMessage
+	if json.Unmarshal(raw, &ids) != nil {
+		ids = []json.RawMessage{raw}
+	}
+	out := []uint{}
+	for _, v := range ids {
+		var text string
+		if json.Unmarshal(v, &text) != nil {
+			text = string(v)
+		}
+		if id, err := strconv.ParseUint(text, 10, 32); err == nil && id > 0 {
+			out = append(out, uint(id))
+		}
+	}
+	return out, nil
 }

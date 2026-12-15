@@ -237,6 +237,10 @@ func validateImport(path string) error {
 		}
 	}()
 
+	var unsafeObjects int64
+	if err := candidate.Raw("SELECT count(*) FROM sqlite_master WHERE type IN ('trigger','view') OR upper(sql) LIKE 'CREATE VIRTUAL TABLE%'").Scan(&unsafeObjects).Error; err != nil || unsafeObjects > 0 {
+		return common.NewError("Unsupported database objects")
+	}
 	// settings carries the schema version and session secret; without clients
 	// and inbounds it is not a panel backup whatever else it holds.
 	for _, required := range []string{"settings", "clients", "inbounds"} {

@@ -257,6 +257,23 @@ func verifyPending(i model.Invoice, fields url.Values) error {
 	}
 	now := time.Now().Unix()
 	db := database.GetDB()
+	// These gateways require data only present on the initial redirect. Keep
+	// the derived signature, never the card number. Neither proves settlement.
+	if fields != nil {
+		var value string
+		if i.Method == "paystar" && fields.Get("status") == "1" && fields.Get("ref_num") == i.ProviderRef && fields.Get("order_id") == orderNumber(i) && fields.Get("card_number") != "" && fields.Get("tracking_code") != "" {
+			value = signPaystar(g.Key, decimal(i.Amount*10), i.ProviderRef, fields.Get("card_number"), fields.Get("tracking_code"))
+		}
+		if i.Method == "bitpay" && fields.Get("id_get") == i.ProviderRef && len(fields.Get("trans_id")) <= 128 {
+			value = fields.Get("trans_id")
+		}
+		if value != "" {
+			if err := db.Model(&model.Invoice{}).Where("id=? AND state='open'", i.ID).Update("verification", value).Error; err != nil {
+				return err
+			}
+			i.Verification = value
+		}
+	}
 	res := db.Model(&model.Invoice{}).Where("id=? AND state='open' AND checked<?", i.ID, now-8).Update("checked", now)
 	if res.Error != nil || res.RowsAffected != 1 {
 		return errCheckout
@@ -271,11 +288,12 @@ func verifyPending(i model.Invoice, fields url.Values) error {
 	if e != nil || ref == "" {
 		return errCheckout
 	}
+	reportGateway(i.Method, true)
 	return recordPayment(i.ID, i.Method+":"+ref)
 }
 func recordPayment(id, reference string) error {
 	db := database.GetDB()
-	result := db.Model(&model.Invoice{}).Where("id=? AND state='open'", id).Updates(map[string]any{"state": "paid", "paid_ref": reference})
+	result := db.Model(&model.Invoice{}).Where("id=? AND state='open'", id).Updates(map[string]any{"state": "paid", "paid_ref": reference, "failure_code": "", "verification": ""})
 	if result.Error != nil {
 		return errCheckout
 	}
@@ -285,9 +303,13 @@ func recordPayment(id, reference string) error {
 			return errCheckout
 		}
 	}
+	if result.RowsAffected == 0 {
+		return nil
+	}
 	return grantPaid(id)
 }
 func grantPaid(id string) error {
+	reason := "storage"
 	err := database.GetDB().Transaction(func(tx *gorm.DB) error {
 		var inv model.Invoice
 		if e := tx.Where("id=?", id).Take(&inv).Error; e != nil {
@@ -302,15 +324,22 @@ func grantPaid(id string) error {
 		var c model.Client
 		newBuyer := inv.ClientID == 0 && inv.InboundIDs != ""
 		if !newBuyer && tx.Where("id=? AND created_at=?", inv.ClientID, inv.ClientCreated).First(&c).Error != nil {
+			reason = "buyer"
 			return errCheckout
 		}
+		inv.NextRetry = 0
+		inv.FailureCode = ""
 		if e := deliver(tx, &c, &inv, time.Now().Unix()); e != nil {
+			reason = "policy"
+			if inv.InboundIDs != "" {
+				reason = "provision"
+			}
 			return e
 		}
 		return tx.Save(&inv).Error
 	})
 	if err != nil {
-		result := database.GetDB().Model(&model.Invoice{}).Where("id=? AND state='paid' AND refund_pending=''", id).UpdateColumn("failures", gorm.Expr("failures+1"))
+		result := database.GetDB().Model(&model.Invoice{}).Where("id=? AND state='paid' AND refund_pending=''", id).Updates(map[string]any{"failures": gorm.Expr("failures+1"), "next_retry": gorm.Expr("? + MIN(21600,60 << MIN(failures,9))", time.Now().Unix()), "failure_code": reason})
 		if result.RowsAffected > 0 {
 			noteFailure(id)
 		}
@@ -324,15 +353,22 @@ func ReconcilePayments() {
 	db := database.GetDB()
 	now := time.Now().Unix()
 	cleanPayments(db, now)
+	// A slow gateway must not starve already paid orders. Each query has
+	// its own budget. Backoff and failure counters survive a panel restart.
 	var pending []model.Invoice
-	if db.Omit("receipt").Where("(state='paid' AND failures<5 AND refund_pending='') OR (state='open' AND expires>? AND (method IN ('kartik','plisio','trx','ton') OR (method='nowpayments' AND tx_hash<>'')))", now-86400).Order("checked ASC").Limit(16).Find(&pending).Error != nil {
-		return
+	if db.Select("id").Where("state='paid' AND next_retry<=? AND refund_pending=''", now).Order("next_retry,created_at").Limit(32).Find(&pending).Error == nil {
+		for _, i := range pending {
+			if db.Model(&model.Invoice{}).Where("id=? AND state='paid' AND next_retry<=?", i.ID, now).Update("next_retry", now+120).RowsAffected == 1 {
+				_ = grantPaid(i.ID)
+			}
+		}
 	}
-	for _, i := range pending {
-		if i.State == "paid" {
-			db.Model(&i).Update("checked", now)
-			_ = grantPaid(i.ID)
-		} else {
+	var open []model.Invoice
+	if db.Omit("receipt").Where(`state='open' AND expires>? AND checked<? AND (
+ method IN ('kartik','plisio','trx','ton') OR (method='nowpayments' AND tx_hash<>'')
+ OR (method IN ('paystar','bitpay') AND verification<>'')
+ OR (method IN ('zarinpal','zibal','nextpay','aqaye','vandar') AND created_at<? AND checked<?))`, now-86400, now-45, now-120, now-300).Order("checked,created_at").Limit(16).Find(&open).Error == nil {
+		for _, i := range open {
 			_ = verifyPending(i, nil)
 		}
 	}

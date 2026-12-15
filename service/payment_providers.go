@@ -253,47 +253,60 @@ func checkPayment(i model.Invoice, g Gateway, f url.Values) (string, error) {
 		}
 		ok = r["verified"] == true && r["alreadyVerified"] == false && p.str("status") == "paid"
 	case "zarinpal":
-		if f.Get("Authority") != ref || f.Get("Status") != "OK" {
+		if f != nil && (f.Get("Authority") != ref || f.Get("Status") != "OK") {
 			break
 		}
 		r = provider(zarin+"verify.json", fields{"merchant_id": key, "authority": ref, "amount": rial}, nil).obj("data")
 		ok = (r.str("code") == "100" || r.str("code") == "101") && r.str("ref_id") != ""
 	case "zibal":
-		if f.Get("trackId") != ref {
+		if f != nil && (f.Get("trackId") != ref) {
 			break
 		}
 		r = provider(zibal+"v1/verify", fields{"merchant": key, "trackId": json.Number(ref)}, nil)
 		ok = (r.str("result") == "100" || r.str("result") == "201") && r.amount("amount", rial) && r.str("orderId") == order
 	case "nextpay":
-		if f.Get("trans_id") != ref || f.Get("order_id") != order {
+		if f != nil && (f.Get("trans_id") != ref || f.Get("order_id") != order) {
 			break
 		}
 		r = provider(nextpay+"verify", url.Values{"api_key": {key}, "order_id": {order}, "trans_id": {ref}, "amount": {decimal(i.Amount)}, "currency": {"IRT"}}, nil)
 		ok = r.str("code") == "0"
 	case "aqaye":
-		if f.Get("transid") != ref {
+		if f != nil && (f.Get("transid") != ref) {
 			break
 		}
 		r = provider(aqaye+"api/v2/verify", fields{"pin": key, "amount": i.Amount, "transid": ref}, nil)
 		ok = r.str("status") == "success"
 	case "vandar":
-		if f.Get("token") != ref || f.Get("payment_status") != "OK" {
+		if f != nil && (f.Get("token") != ref || f.Get("payment_status") != "OK") {
 			break
 		}
 		r = provider(vandar+"api/v3/verify", fields{"api_key": key, "token": ref}, nil)
 		ok = r.str("status") == "1" && r.amount("amount", rial)
 	case "paystar":
-		if f.Get("ref_num") != ref || f.Get("order_id") != order || f.Get("status") != "1" {
+		sign := i.Verification
+		if f != nil {
+			if f.Get("ref_num") != ref || f.Get("order_id") != order || f.Get("status") != "1" {
+				break
+			}
+			sign = signPaystar(key, decimal(rial), ref, f.Get("card_number"), f.Get("tracking_code"))
+		}
+		if sign == "" {
 			break
 		}
-		sign := signPaystar(key, decimal(rial), ref, f.Get("card_number"), f.Get("tracking_code"))
 		r = provider(paystar+"verify/", fields{"amount": rial, "ref_num": ref, "sign": sign}, map[string]string{"Authorization": "Bearer " + g.Merchant})
 		ok = r.str("status") == "1"
 	case "bitpay":
-		if f.Get("id_get") != ref || f.Get("trans_id") == "" {
+		transaction := i.Verification
+		if f != nil {
+			if f.Get("id_get") != ref {
+				break
+			}
+			transaction = f.Get("trans_id")
+		}
+		if transaction == "" {
 			break
 		}
-		r = provider(bitpay+"gateway-result-second", url.Values{"api": {key}, "id_get": {ref}, "trans_id": {f.Get("trans_id")}, "json": {"1"}}, nil)
+		r = provider(bitpay+"gateway-result-second", url.Values{"api": {key}, "id_get": {ref}, "trans_id": {transaction}, "json": {"1"}}, nil)
 		ok = r.str("status") == "1" && r.amount("amount", rial) && r.str("factorId") == order
 	case "plisio":
 		r = provider(plisio+"operations/"+url.PathEscape(ref)+"?api_key="+url.QueryEscape(key), nil, nil).obj("data")

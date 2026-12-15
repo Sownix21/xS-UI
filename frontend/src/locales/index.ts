@@ -1,3 +1,4 @@
+import {operations} from './operations'
 import { createI18n } from 'vue-i18n'
 import en from './en'
 import fa from './fa'
@@ -11,12 +12,12 @@ export const i18n = createI18n({
   locale: localStorage.getItem("locale") ?? 'en',
   fallbackLocale: 'en',
   messages: {
-    en: en,
-    fa: fa,
-    vi: vi,
-    zhHans: zhcn,
-    zhHant: zhtw,
-    ru: ru
+    en: {...en,ops:operations.en},
+    fa: {...fa,ops:operations.fa},
+    vi: {...vi,ops:operations.vi},
+    zhHans: {...zhcn,ops:operations.zhHans},
+    zhHant: {...zhtw,ops:operations.zhHant},
+    ru: {...ru,ops:operations.ru}
   },
 })
 

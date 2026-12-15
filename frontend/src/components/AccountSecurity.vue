@@ -3,38 +3,38 @@
     class="pa-4"
     @toggle="load"
   >
-    <summary>Account security · Sessions and alerts</summary>
+    <summary>{{ $t('ops.security') }}</summary>
     <div
       v-if="state"
       class="security"
     >
-      <h3>Two-factor authentication</h3>
+      <h3>{{ $t('ops.factor') }}</h3>
       <v-btn
         v-if="!state.factor&&!secret"
         @click="enroll"
       >
-        Set up authenticator
+        {{ $t('ops.enroll') }}
       </v-btn>
       <template v-if="secret||state.factor">
         <p v-if="secret">
-          Add this time-based key in your authenticator. <code>{{ secret }}</code>
+          {{ $t('ops.key') }} <code>{{ secret }}</code>
         </p>
         <v-text-field
           v-model="password"
-          label="Current password"
+          :label="$t('ops.password')"
           type="password"
           autocomplete="current-password"
         />
         <v-text-field
           v-model="code"
-          label="Fresh authenticator code"
+          :label="$t('ops.code')"
           autocomplete="one-time-code"
         />
         <v-btn
           :disabled="!code||!password"
           @click="submit"
         >
-          {{ state.factor?'Disable second factor':'Verify and enable' }}
+          {{ $t(state.factor?'ops.disable':'ops.enable') }}
         </v-btn>
       </template>
       <v-alert
@@ -42,9 +42,9 @@
         closable
         @click:close="codes=[]"
       >
-        Save these single-use recovery codes offline. They appear once.<pre>{{ codes.join('\n') }}</pre>
+        {{ $t('ops.codes') }}<pre>{{ codes.join('\n') }}</pre>
       </v-alert>
-      <h3>Active sessions</h3>
+      <h3>{{ $t('ops.sessions') }}</h3>
       <div
         v-for="s in state.logins"
         :key="s.ID"
@@ -55,12 +55,12 @@
           v-if="s.ID!==state.current"
           @click="revoke(s.ID)"
         >
-          Sign out
+          {{ $t('ops.signout') }}
         </v-btn><v-chip v-else>
-          Current
+          {{ $t('ops.current') }}
         </v-chip>
       </div>
-      <h3>Recent events</h3>
+      <h3>{{ $t('ops.events') }}</h3>
       <small
         v-for="e in state.events"
         :key="e.ID"

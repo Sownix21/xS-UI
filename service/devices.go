@@ -30,13 +30,16 @@ func AdmitDevice(db *gorm.DB, c *model.Client, id, label, os, ua, ip string) err
 		return nil
 	}
 	id = strings.TrimSpace(id)
-	if id == "" && !c.DeviceStrict {
-		return nil
+	if id == "" {
+		deviceWarning(db, "device.unsupported", c.Name)
+		if !c.DeviceStrict {
+			return nil
+		}
 	}
 	if id != "" && len(id) <= 512 {
 		now := time.Now().Unix()
 		hash := digest(fmt.Sprintf("%d:%d", c.Id, c.CreatedAt) + "\x00" + id)
-		result := db.Exec("INSERT INTO devices (client_id,born,digest,label,system,app,ip,first,last) SELECT ?,?,?,?,?,?,?,?,? WHERE EXISTS (SELECT 1 FROM devices WHERE client_id=? AND born=? AND digest=?) OR (SELECT COUNT(*) FROM devices WHERE client_id=? AND born=?) < ? ON CONFLICT(client_id,born,digest) DO UPDATE SET last=excluded.last,label=excluded.label,system=excluded.system,app=excluded.app,ip=excluded.ip", c.Id, c.CreatedAt, hash, deviceText(label), deviceText(os), deviceText(ua), ip, now, now, c.Id, c.CreatedAt, hash, c.Id, c.CreatedAt, c.DeviceLimit)
+		result := db.Exec("INSERT INTO devices (client_id,born,digest,label,system,app,ip,first,last,fetches) SELECT ?,?,?,?,?,?,?,?,?,1 WHERE EXISTS (SELECT 1 FROM devices WHERE client_id=? AND born=? AND digest=?) OR (SELECT COUNT(*) FROM devices WHERE client_id=? AND born=?) < ? ON CONFLICT(client_id,born,digest) DO UPDATE SET fetches=devices.fetches+1,changed_at=CASE WHEN (devices.label<>'' AND excluded.label<>'' AND devices.label<>excluded.label) OR (devices.system<>'' AND excluded.system<>'' AND lower(substr(devices.system,1,instr(devices.system||' ',' ')-1))<>lower(substr(excluded.system,1,instr(excluded.system||' ',' ')-1))) THEN excluded.last ELSE devices.changed_at END,last=excluded.last,label=coalesce(nullif(excluded.label,''),devices.label),system=coalesce(nullif(excluded.system,''),devices.system),app=excluded.app,ip=excluded.ip", c.Id, c.CreatedAt, hash, deviceText(label), deviceText(os), deviceText(ua), ip, now, now, c.Id, c.CreatedAt, hash, c.Id, c.CreatedAt, c.DeviceLimit)
 		if result.Error != nil {
 			return result.Error
 		}
@@ -44,8 +47,12 @@ func AdmitDevice(db *gorm.DB, c *model.Client, id, label, os, ua, ip string) err
 			return nil
 		}
 	}
-	db.Exec("INSERT INTO events (kind,detail,created,sent,attempts,next) SELECT 'device.refused',?,?,false,0,0 WHERE NOT EXISTS (SELECT 1 FROM events WHERE kind='device.refused' AND detail=? AND created>?)", c.Name, time.Now().Unix(), c.Name, time.Now().Unix()-300)
+	deviceWarning(db, "device.refused", c.Name)
 	return errDevice
+}
+func deviceWarning(db *gorm.DB, kind, name string) {
+	now := time.Now().Unix()
+	db.Exec("INSERT INTO events (kind,detail,created,sent,attempts,next) SELECT ?,?,?,false,0,0 WHERE NOT EXISTS (SELECT 1 FROM events WHERE kind=? AND detail=? AND created>?)", kind, name, now, kind, name, now-300)
 }
 func Devices(c *model.Client, admin bool) ([]model.Device, error) {
 	var devices []model.Device

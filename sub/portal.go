@@ -131,7 +131,7 @@ func (s *SubHandler) portal(c *gin.Context) {
 	if client.DeviceLimit > 0 {
 		devices, _ = service.Devices(&client, false)
 	}
-	if err := view.Execute(c.Writer, gin.H{"Nonce": nonce, "Data": gin.H{"devices": devices, "forget": service.SelfManage(), "shop": shop, "name": client.Name, "apps": appLinks, "links": configs,
+	if err := view.Execute(c.Writer, gin.H{"Words": shopWords, "Nonce": nonce, "Data": gin.H{"devices": devices, "forget": service.SelfManage(), "shop": shop, "name": client.Name, "apps": appLinks, "links": configs,
 		"stats": gin.H{"upload": client.Up, "download": client.Down, "total": client.Volume, "expire": client.Expiry, "deviceLimit": client.DeviceLimit, "strict": client.DeviceStrict, "uploadMbps": client.UploadMbps, "downloadMbps": client.DownloadMbps, "ipLimit": client.IPLimit, "connectionLimit": client.ConnectionLimit, "nextReset": client.NextReset}, "active": active}}); err != nil {
 		_ = c.Error(err)
 	}

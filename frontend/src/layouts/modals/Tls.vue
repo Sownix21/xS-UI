@@ -300,7 +300,7 @@
               <v-col cols="12">
                 <v-text-field
                   v-model="short_id"
-                  label="Short IDs"
+                  :label="$t('ops.shortIds')"
                   hide-details
                   append-icon="mdi-refresh"
                   @click:append="randomSID"
@@ -314,7 +314,7 @@
               >
                 <v-text-field
                   v-model="max_time"
-                  label="Max Time Diference"
+                  :label="$t('ops.timeDiff')"
                   type="number"
                   min="1"
                   :suffix="$t('date.m')"
@@ -519,7 +519,7 @@
               <v-select
                 v-model="outTls.utls.fingerprint"
                 hide-details
-                label="Fingerprint"
+                :label="$t('ops.finger')"
                 :items="fingerprints"
               />
             </v-col>
@@ -659,7 +659,7 @@
                       <v-switch
                         v-model="optionTime"
                         color="primary"
-                        label="Max Time Difference"
+                        :label="$t('ops.timeDiff')"
                         hide-details
                       />
                     </v-list-item>

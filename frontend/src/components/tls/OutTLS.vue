@@ -48,7 +48,7 @@
         >
           <v-text-field
             v-model="pin_sha256"
-            label="Base64 Pin SHA256 Fingerprint"
+            :label="$t('ops.shaPin')"
             :loading="loading"
             hide-details
           >
@@ -190,7 +190,7 @@
           <v-select
             v-model="tls.utls.fingerprint"
             hide-details
-            label="Fingerprint"
+            :label="$t('ops.finger')"
             :items="fingerprints"
           />
         </v-col>
@@ -212,7 +212,7 @@
         >
           <v-text-field
             v-model="tls.reality.short_id"
-            label="Short ID"
+            :label="$t('ops.shortId')"
             hide-details
           />
         </v-col>

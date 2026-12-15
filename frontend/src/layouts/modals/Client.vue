@@ -43,7 +43,7 @@
             <v-window-item value="t1">
               <v-select
                 v-if="!id && plans.length"
-                label="Apply commercial plan"
+                :label="$t('ops.applyPlan')"
                 :items="plans"
                 item-title="Title"
                 return-object
@@ -181,7 +181,7 @@
                 <v-switch
                   v-if="client.deviceLimit"
                   v-model="client.deviceStrict"
-                  label="Require device ID on subscription fetch"
+                  :label="$t('ops.strictDevice')"
                 />
               </div>
               <div class="client-form-row">
@@ -341,7 +341,7 @@
                   <v-text-field
                     v-if="clientConfig[key].password != undefined"
                     v-model="clientConfig[key].password"
-                    label="Password"
+                    :label="$t('ops.clientPass')"
                     hide-details
                   />
                   <v-text-field
@@ -353,19 +353,19 @@
                   <v-text-field
                     v-if="key == 'vless'"
                     v-model="clientConfig[key].flow"
-                    label="Flow"
+                    :label="$t('ops.clientFlow')"
                     hide-details
                   />
                   <v-text-field
                     v-if="key == 'hysteria'"
                     v-model="clientConfig[key].auth_str"
-                    label="Auth"
+                    :label="$t('ops.clientAuth')"
                     hide-details
                   />
                   <v-text-field
                     v-if="key == 'snell'"
                     v-model="clientConfig[key].userkey"
-                    label="User Key"
+                    :label="$t('ops.userKey')"
                     hide-details
                   />
                 </v-col>

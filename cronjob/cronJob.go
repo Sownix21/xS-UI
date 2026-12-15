@@ -38,6 +38,7 @@ func (c *CronJob) Start(loc *time.Location, trafficAge int, statsBucketSeconds i
 		}
 	}
 
+	addJob("@every 5m", cron.FuncJob(service.PanelBackup), "panel backup")
 	addJob("@daily", cron.FuncJob(service.ScheduledBackup), "encrypted backup")
 	// Start stats job
 	addJob("@every 10s", NewStatsJob(trafficAge > 0, statsBucketSeconds), "stats job")

@@ -2,7 +2,7 @@
   <v-select
     v-model="udp_over_tcp"
     hide-details
-    label="UDP over TCP"
+    :label="$t('ops.udpTcp')"
     :items="versions"
   />
 </template>

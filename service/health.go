@@ -12,9 +12,10 @@ import (
 )
 
 type health struct {
-	Failures           int
-	Down               bool
-	Last, Rate, Quoted int64
+	Failures                 int
+	LastSuccess, LastFailure int64
+	Down                     bool
+	Last, Rate, Quoted       int64
 }
 
 var gateways = struct {
@@ -45,8 +46,10 @@ func reportGateway(key string, ok bool) {
 	before := h.Down
 	h.Last = time.Now().Unix()
 	if ok {
+		h.LastSuccess = h.Last
 		h.Failures = 0
 	} else {
+		h.LastFailure = h.Last
 		h.Failures++
 	}
 	h.Down = h.Failures >= 3
@@ -124,8 +127,34 @@ func checkCommerce() {
 		ok := e == nil
 		if resp != nil {
 			resp.Body.Close()
-			ok = ok && resp.StatusCode < 500 && resp.StatusCode != 429
+			ok = ok && (resp.StatusCode >= 200 && resp.StatusCode < 300 || resp.StatusCode == 405 || resp.StatusCode == 400 || resp.StatusCode == 401 || resp.StatusCode == 403 || resp.StatusCode == 404)
 		}
-		reportGateway(name, ok)
+		// A HEAD response cannot certify a merchant key or reverse a
+		// recent checkout failure. Reopen for a trial after a cooldown.
+		if !ok {
+			reportGateway(name, false)
+			continue
+		}
+		gateways.Lock()
+		h := gateways.data[name]
+		h.Last = time.Now().Unix()
+		gateways.data[name] = h
+		gateways.Unlock()
+		if h.Failures > 0 && now-h.LastFailure >= 600 {
+			allowTrial(name)
+		}
+
 	}
+}
+
+func allowTrial(name string) {
+	gateways.Lock()
+	defer gateways.Unlock()
+	h := gateways.data[name]
+	if h.LastFailure > time.Now().Unix()-600 {
+		return
+	}
+	h.Down = false
+	h.Failures = 0
+	gateways.data[name] = h
 }

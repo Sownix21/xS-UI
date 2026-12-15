@@ -37,7 +37,7 @@
         <v-select
           v-model="data.udp_relay_mode"
           hide-details
-          label="UDP Relay Mode"
+          :label="$t('ops.udpRelay')"
           :items="['native', 'quic']"
           clearable
           @click:clear="delete data.udp_relay_mode"
@@ -51,7 +51,7 @@
         <v-switch
           v-model="data.udp_over_stream"
           color="primary"
-          label="UDP Over Stream"
+          :label="$t('ops.udpStream')"
           hide-details
         />
       </v-col>
@@ -77,7 +77,7 @@
         <v-switch
           v-model="data.zero_rtt_handshake"
           color="primary"
-          label="Zero-RTT Handshake"
+          :label="$t('ops.zeroRtt')"
           hide-details
         />
       </v-col>

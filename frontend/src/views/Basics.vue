@@ -292,7 +292,7 @@
             <v-text-field
               v-model="appConfig.experimental.cache_file.cache_id"
               hide-details
-              label="Cache ID"
+              :label="$t('ops.cacheId')"
             />
           </v-col>
           <v-col

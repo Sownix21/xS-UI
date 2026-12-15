@@ -65,7 +65,7 @@
     >
       <v-text-field
         v-model.number="keepAlive"
-        label="KeepAlive"
+        :label="$t('ops.keepAlive')"
         type="number"
         min="0"
         :suffix="$t('date.s')"

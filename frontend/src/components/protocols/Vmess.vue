@@ -18,7 +18,7 @@
       >
         <v-text-field
           v-model.number="data.alter_id"
-          label="Alter ID"
+          :label="$t('ops.alterId')"
           hide-details
           type="number"
           min="0"

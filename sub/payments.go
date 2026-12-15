@@ -12,24 +12,39 @@ import (
 	"github.com/Sownix21/xS-UI/database/model"
 	"github.com/Sownix21/xS-UI/service"
 	"github.com/gin-gonic/gin"
+	"golang.org/x/text/language"
 )
 
+var shopTranslations = func() map[string]map[string]string {
+	var m map[string]map[string]string
+	if e := json.Unmarshal(shopWords, &m); e != nil {
+		panic(e)
+	}
+	return m
+}()
+var shopMatcher = language.NewMatcher([]language.Tag{language.English, language.Persian, language.Vietnamese, language.SimplifiedChinese, language.TraditionalChinese, language.Russian})
+
+func shopLocale(c *gin.Context) string {
+	_, i := language.MatchStrings(shopMatcher, c.Query("lang"), c.GetHeader("Accept-Language"))
+	return [...]string{"en", "fa", "vi", "zh", "zh-Hant", "ru"}[i]
+}
+
 var invoiceView = template.Must(template.New("invoice").Parse(`<!doctype html>
-<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>xS-Pay · Invoice</title>
+<html lang="{{.Lang}}" dir="{{if eq .Lang "fa"}}rtl{{else}}ltr{{end}}"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>xS-Pay · {{.Words.invoice}}</title>
 <style>
 :root{color-scheme:light dark;font:16px/1.6 system-ui;background:radial-gradient(ellipse at top left,#35c4ab30,transparent 70%),Canvas}
 body{display:grid;place-items:center;min-height:100svh;margin:0}
 main{width:min(86vw,410px);box-sizing:border-box;padding:28px;border:1px solid #769e9944;border-radius:26px;background:#769e9914;overflow-wrap:anywhere}
 h1{font-size:1.55rem}small{opacity:.75}a,button{display:inline-block;font:inherit;border:0;border-radius:40px;padding:.65rem 1rem;background:#79dfc1;color:#09221f;text-decoration:none;cursor:pointer}
-</style><main><b>xS-Pay</b> · <small>{{.State}}</small><h1>{{.Title}}</h1>
-<p>{{if and (eq .Method "kartik") .Units}}{{.Units}}{{else}}{{.Amount}}{{end}} toman · {{.Method}}</p>
+</style><main><b>xS-Pay</b> · <small data-state="{{.State}}">{{index .Words .State}}</small><h1>{{.Title}}</h1>
+<p>{{if and (eq .Method "kartik") .Units}}{{.Units}}{{else}}{{.Amount}}{{end}} {{.Words.toman}} · {{with index .Words .Method}}{{.}}{{else}}{{.Method}}{{end}}</p>
 {{if eq .State "open"}}{{if eq .Method "paystar"}}
-<form action="https://core.paystar.ir/api/pardakht/payment/" method="post"><input type="hidden" name="token" value="{{.PaymentURL}}"><button>Continue to PayStar</button></form>
-{{else if .PaymentURL}}<a href="{{.PaymentURL}}" rel="noreferrer">Continue to payment</a>
-{{else if .Card}}<p>{{.Holder}}<br>{{.Card}}</p><small>Submit the bank reference in your dashboard.</small>
-{{else if .Address}}<p>{{.Address}}</p><small>Check the exact amount and submit the transaction hash in your dashboard.</small>{{end}}{{end}}
-<p><small>Return to your dashboard to check delivery.</small></p></main></html>`))
+<form action="https://core.paystar.ir/api/pardakht/payment/" method="post"><input type="hidden" name="token" value="{{.PaymentURL}}"><button>{{.Words.pay}} · PayStar</button></form>
+{{else if .PaymentURL}}<a href="{{.PaymentURL}}" rel="noreferrer">{{.Words.pay}}</a>
+{{else if .Card}}<p>{{.Holder}}<br>{{.Card}}</p><small>{{.Words.bank}} · {{.Words.dashboard}}</small>
+{{else if .Address}}<p>{{.Address}}</p><small>{{.Words.checking}}</small>{{end}}{{end}}
+<p><small>{{.Words.return}}</small></p></main></html>`))
 
 func registerPayments(g *gin.RouterGroup) {
 	pay := g.Group("/pay", func(c *gin.Context) {
@@ -49,7 +64,12 @@ func registerPayments(g *gin.RouterGroup) {
 			i.State = "expired"
 		}
 		c.Header("Content-Type", "text/html; charset=utf-8")
-		_ = invoiceView.Execute(c.Writer, i)
+		lang := shopLocale(c)
+		_ = invoiceView.Execute(c.Writer, struct {
+			model.Invoice
+			Lang  string
+			Words map[string]string
+		}{i, lang, shopTranslations[lang]})
 	})
 	callback := func(c *gin.Context) {
 		values := url.Values{}
@@ -75,10 +95,10 @@ func registerPayments(g *gin.RouterGroup) {
 			values = c.Request.Form
 		}
 		if service.VerifyPayment(c.Param("token"), values) != nil {
-			c.String(409, "Payment not verified yet. Check your subscriber dashboard before retrying.")
+			c.String(409, "%s", shopTranslations[shopLocale(c)]["paymentPending"])
 			return
 		}
-		c.String(200, "Payment received. Return to your subscriber dashboard.")
+		c.String(200, "%s", shopTranslations[shopLocale(c)]["paymentReceived"])
 	}
 	pay.GET("/callback/:token", callback)
 	pay.POST("/callback/:token", callback)

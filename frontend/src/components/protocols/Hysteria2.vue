@@ -127,7 +127,7 @@
           >
             <v-text-field
               v-model="data.masquerade"
-              label="HTTP3 server on auth fails"
+              :label="$t('ops.httpFail')"
               placeholder="file:///var/www | http://127.0.0.1:8080"
               hide-details
             />
@@ -139,7 +139,7 @@
           >
             <v-text-field
               v-model="masquerade.directory"
-              label="File server root directory"
+              :label="$t('ops.fileRoot')"
               placeholder="/var/www"
               hide-details
             />
@@ -152,7 +152,7 @@
           >
             <v-text-field
               v-model.number="masquerade.status_code"
-              label="HTTP Code"
+              :label="$t('ops.httpCode')"
               type="number"
               min="100"
               max="599"
@@ -167,7 +167,7 @@
           >
             <v-text-field
               v-model="masquerade.url"
-              label="Target URL"
+              :label="$t('ops.targetUrl')"
               placeholder="http://example.com:8080"
               hide-details
             />
@@ -179,7 +179,7 @@
           >
             <v-switch
               v-model="masquerade.rewrite_host"
-              label="Rewrite Host"
+              :label="$t('ops.rewriteHost')"
               color="primary"
               hide-details
             />
@@ -193,7 +193,7 @@
             >
               <v-text-field
                 v-model="masquerade.content"
-                label="Content"
+                :label="$t('ops.httpContent')"
                 hide-details
               />
             </v-col>
@@ -279,7 +279,7 @@
                 <v-switch
                   v-model="optionMasq"
                   color="primary"
-                  label="Masquerade"
+                  :label="$t('ops.masquerade')"
                   hide-details
                 />
               </v-list-item>

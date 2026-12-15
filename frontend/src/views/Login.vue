@@ -41,7 +41,7 @@
             />
             <v-text-field
               v-model="otp"
-              label="Authenticator or recovery code (if enabled)"
+              :label="$t('ops.authLogin')"
               autocomplete="one-time-code"
             />
             <v-btn

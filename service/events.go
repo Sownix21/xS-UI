@@ -89,7 +89,7 @@ func deliverEvents() {
 	var events []model.Event
 	db.Where("sent=false AND attempts<10 AND next<=?", time.Now().Unix()).Order("id").Limit(6).Find(&events)
 	for _, e := range events {
-		if e.Attempts == 0 && (e.Kind == "login.new" || e.Kind == "pulse.drift" || e.Kind == "pulse.degraded" || e.Kind == "payment.failed" || e.Kind == "gateway.down" || e.Kind == "renewal.status" || e.Kind == "backup.failed" || e.Kind == "device.refused" && os.Getenv("XS_DEVICE_ALERTS") == "1") {
+		if e.Attempts == 0 && (e.Kind == "login.new" || e.Kind == "pulse.outage" || e.Kind == "pulse.recovered" || e.Kind == "pulse.drift" || e.Kind == "pulse.degraded" || e.Kind == "payment.failed" || e.Kind == "gateway.down" || e.Kind == "renewal.status" || e.Kind == "backup.failed" || e.Kind == "device.refused" && os.Getenv("XS_DEVICE_ALERTS") == "1") {
 			if token, _ := BotCredentials(); token != "" {
 				RecordEvent(db, "telegram.admin", e.Kind+" · "+e.Detail)
 			}

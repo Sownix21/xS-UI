@@ -72,4 +72,16 @@ func TestPaymentPortal(t *testing.T) {
 	if strings.Contains(closed, "1234567812345678") || !strings.Contains(closed, "expired") {
 		t.Fatal("disabled card still advertised by existing invoice")
 	}
+	for _, lang := range []string{"en", "fa", "ru", "vi", "zh", "zh-Hant"} {
+		words := shopTranslations[lang]
+		for k := range shopTranslations["en"] {
+			if words[k] == "" {
+				t.Errorf("%s missing %s", lang, k)
+			}
+		}
+		view := call("GET", "pay/invoice/"+a.Invoices[0].ID+"?lang="+lang, "", "").Body.String()
+		if !strings.Contains(view, `data-state="expired"`) || !strings.Contains(view, words["expired"]) || strings.Contains(view, "1234567812345678") {
+			t.Fatalf("invalid expired invoice for %s", lang)
+		}
+	}
 }

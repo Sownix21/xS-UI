@@ -17,7 +17,11 @@ import (
 // the live database already renamed away.
 func MigrateDb() error {
 	// void running on first install
-	path := config.GetDBPath()
+	return MigrateFile(config.GetDBPath())
+}
+
+// MigrateFile also supports a disposable copy during restore preflight.
+func MigrateFile(path string) error {
 	if _, err := os.Stat(path); err != nil {
 		fmt.Println("Database not found")
 		return nil
@@ -57,6 +61,30 @@ func MigrateDb() error {
 
 	fmt.Println("Start migrating database...")
 
+	// xS-UI started from a schema newer than upstream 1.6.4 and reset its
+	// release numbers. Never replay the upstream DNS/transport rewrites on it.
+	var fork int
+	if err := tx.Raw("SELECT count(*) FROM pragma_table_info('clients') WHERE name='subscription_token' AND EXISTS (SELECT 1 FROM sqlite_master WHERE type='table' AND name='telegram_configs')").Scan(&fork).Error; err != nil {
+		return fmt.Errorf("checking client schema: %w", err)
+	}
+	if fork == 0 {
+		if err := migrateUpstream(tx, dbVersion); err != nil {
+			return err
+		}
+	}
+
+	if err := setVersion(tx, currentVersion); err != nil {
+		return fmt.Errorf("update version failed: %w", err)
+	}
+	if err := tx.Commit().Error; err != nil {
+		return fmt.Errorf("committing migration: %w", err)
+	}
+	committed = true
+	fmt.Println("Migration done!")
+	return nil
+}
+
+func migrateUpstream(tx *gorm.DB, dbVersion string) error {
 	// Before 1.2
 	if dbVersion == "" {
 		if err := to1_1(tx); err != nil {
@@ -112,15 +140,6 @@ func MigrateDb() error {
 		}
 	}
 
-	if err := setVersion(tx, currentVersion); err != nil {
-		return fmt.Errorf("update version failed: %w", err)
-	}
-
-	if err := tx.Commit().Error; err != nil {
-		return fmt.Errorf("committing migration: %w", err)
-	}
-	committed = true
-	fmt.Println("Migration done!")
 	return nil
 }
 

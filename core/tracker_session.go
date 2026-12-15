@@ -45,7 +45,9 @@ type Session struct {
 	Upload    *atomic.Int64
 	Download  *atomic.Int64
 
-	closer io.Closer
+	closer                 io.Closer
+	protocol               string
+	sampledUp, sampledDown int64
 }
 
 // SessionInfo is the snapshot handed to the API; the live atomics stay inside.
@@ -76,6 +78,7 @@ type SessionTracker struct {
 	users     map[string]*Counter
 	sessions  map[uint64]*Session
 	health    map[string]FlowHealth
+	paths     map[PathKey]PathMetrics
 	// nextID only has to be unique among live sessions, so it is a counter
 	// rather than a UUID: this runs on every connection.
 	nextID uint64
@@ -115,6 +118,7 @@ func (t *SessionTracker) newSession(metadata adapter.InboundContext, matchedRule
 	session := &Session{
 		closer:      closer,
 		Inbound:     metadata.Inbound,
+		protocol:    metadata.InboundType,
 		User:        metadata.User,
 		Outbound:    outbound,
 		Network:     network,
@@ -165,6 +169,7 @@ func (t *SessionTracker) newSession(metadata adapter.InboundContext, matchedRule
 	h := t.health[session.Inbound]
 	h.Opened++
 	t.health[session.Inbound] = h
+	t.observe(session, true, false, false)
 	return session, readCounter, writeCounter
 }
 
@@ -174,7 +179,9 @@ func (t *SessionTracker) leave(session *Session) {
 	if _, active := t.sessions[session.ID]; active {
 		h := t.health[session.Inbound]
 		h.Closed++
-		if time.Since(session.CreatedAt) < 10*time.Second && session.Download.Load() == 0 {
+		early := time.Since(session.CreatedAt) < 10*time.Second && session.Download.Load() == 0
+		t.observe(session, false, true, early)
+		if early {
 			h.Early++
 		}
 		t.health[session.Inbound] = h
@@ -321,6 +328,8 @@ func (t *SessionTracker) takeSessions(match func(*Session) bool) []io.Closer {
 		if !match(session) {
 			continue
 		}
+		// Administrative closes contribute traffic but are not network failures.
+		t.observe(session, false, false, false)
 		delete(t.sessions, id)
 		if session.closer != nil {
 			closers = append(closers, session.closer)

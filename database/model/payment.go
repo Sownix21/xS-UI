@@ -15,7 +15,10 @@ type Invoice struct {
 	ReceiptDigest *string `gorm:"uniqueIndex" json:"-"`
 	Visual        string  `json:"-"`
 	Similar       string
-	Refunded      int64  `gorm:"default:0;not null"`
+	Refunded      int64 `gorm:"default:0;not null"`
+	NextRetry     int64 `gorm:"default:0;not null"`
+	FailureCode   string
+	Verification  string `json:"-"`
 	Failures      int    `gorm:"default:0;not null"`
 	ID            string `gorm:"primaryKey"`
 	ClientID      uint   `gorm:"index:idx_buyer"`

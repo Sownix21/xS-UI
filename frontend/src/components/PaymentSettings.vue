@@ -203,23 +203,24 @@
           <template v-if="rateUnits[id]">
             <v-select
               v-model="config.Gateways[id].RateSource"
-              :items="[{title:'Manual',value:''},{title:'Automatic with manual fallback',value:'feed'}]"
-              label="Exchange rate source"
+              :items="[{title:op('manual'),value:''},{title:op('automatic'),value:'feed'}]"
+              :label="op('source')"
             />
             <v-text-field
               v-if="config.Gateways[id].RateSource"
               v-model.number="config.Gateways[id].Margin"
-              label="Margin (%)"
+              :label="op('margin')"
               min="0"
               max="50"
               type="number"
             />
           </template>
           <small v-if="overview?.Health?.[id]?.Last">
-            {{ overview.Health[id].Down?'Unavailable · hidden':overview.Health[id].Failures?'Probe failed':'Reachable' }} · {{ new Date(overview.Health[id].Last*1000).toLocaleTimeString(numberLocale) }}
+            {{ overview.Health[id].Down?op('hidden'):overview.Health[id].Failures?op('failed'):op('reachable') }} · {{ new Date(overview.Health[id].Last*1000).toLocaleTimeString(numberLocale) }}
           </small>
+          <small v-if="overview?.Health?.[id]?.LastSuccess">{{ op('verified') }} · {{ new Date(overview.Health[id].LastSuccess*1000).toLocaleString(numberLocale) }}</small>
           <small v-if="config.Gateways[id].RateSource==='feed'">
-            {{ overview?.Health?.[id]?.Rate && Date.now()-overview.Health[id].Quoted*1000 < 1800000 ? 'Feed · '+overview.Health[id].Rate : 'Using manual fallback' }}
+            {{ overview?.Health?.[id]?.Rate && Date.now()-overview.Health[id].Quoted*1000 < 1800000 ? op('feed')+' · '+overview.Health[id].Rate : op('fallback') }}
           </small>
           <small v-if="id === 'stars'">{{ t('stars') }}</small>
           <small v-if="id === 'kartik'">
@@ -237,17 +238,17 @@
     <div class="line">
       <v-switch
         v-model="config.Storefront"
-        label="Public storefront and Telegram Mini App"
+        :label="op('store')"
       />
       <v-switch
         v-model="config.AutoRenew"
         :disabled="!config.WalletEnabled"
-        label="Offer wallet auto-renewal"
+        :label="op('renew')"
       />
     </div>
     <small v-if="config.Storefront">{{ config.Base.replace(/\/$/,'') }}/store/ · New subscriptions only</small>
     <v-alert v-if="overview?.Paused">
-      New sales paused after repeated provisioning failures. Check paid invoices.
+      {{ op('paused') }}
     </v-alert>
     <div class="line">
       <h3>{{ t('offers') }}</h3>
@@ -315,10 +316,10 @@
         v-if="!o.TopUp&&(o.InboundIDs||o.Renew)"
         style="flex-basis:100%"
       >
-        <summary>Plan limits and activation</summary>
+        <summary>{{ op('plan') }}</summary>
         <v-switch
           :model-value="!!o.Policy"
-          label="Apply plan policy"
+          :label="op('apply')"
           @update:model-value="v=>o.Policy=v?defaults():null"
         />
         <div
@@ -329,7 +330,7 @@
             v-for="k in planFields"
             :key="k"
             v-model.number="o.Policy[k]"
-            :label="planLabels[k]"
+            :label="op(k)"
             :disabled="k==='ResetDays' && o.Policy.FirstUse"
             type="number"
             min="0"
@@ -337,12 +338,12 @@
           <v-switch
             v-if="o.Policy.DeviceLimit"
             v-model="o.Policy.DeviceStrict"
-            label="Require device ID"
+            :label="op('strict')"
           />
           <v-switch
             v-if="!o.Renew&&!o.Policy.ResetDays"
             v-model="o.Policy.FirstUse"
-            label="Start on first traffic"
+            :label="op('firstUse')"
           />
         </div>
       </details>
@@ -372,27 +373,27 @@
       </v-btn>
     </div>
     <details>
-      <summary>Bank messages · {{ overview?.Deposits?.length||0 }}</summary>
+      <summary>{{ op('bank') }} · {{ overview?.Deposits?.length||0 }}</summary>
       <v-text-field
         v-model="search"
-        label="Search amounts and matches"
+        :label="op('search')"
       />
       <p
         v-for="d in overview?.Deposits?.filter(d=>[d.Amount,d.Result,d.Invoice].join(' ').includes(search))"
         :key="d.ID"
       >
-        {{ new Date(d.Created*1000).toLocaleString() }} · {{ d.Amount }} · {{ d.Result }} {{ d.Invoice }}
+        {{ new Date(d.Created*1000).toLocaleString() }} · {{ d.Amount }} · {{ depositResult(d.Result) }} {{ d.Invoice }}
         <v-btn
           v-if="d.Result==='unmatched'"
           size="small"
           @click="attachDeposit(d.ID)"
         >
-          Link for review
+          {{ op('link') }}
         </v-btn>
       </p>
     </details>
     <details>
-      <summary>Refund history</summary><p
+      <summary>{{ op('refunds') }}</summary><p
         v-for="r in overview?.Refunds"
         :key="r.ID"
       >
@@ -415,26 +416,33 @@
         color="warning"
         @click="viewReceipt(inv.ID,inv.Similar)"
       >
-        Similar receipt · compare
+        {{ op('similar') }}
       </v-btn>
       <v-btn
         v-if="(inv.State==='paid'||inv.Sync)&&!inv.RefundPending"
         @click="retry(inv.ID)"
       >
-        Retry delivery · {{ inv.Failures }}
+        {{ op('retry') }} · {{ inv.Failures }}
       </v-btn>
       <v-btn
         v-if="!inv.RefundPending&&['paid','delivered'].includes(inv.State)&&!inv.Sync&&inv.Method!=='refund'&&inv.Amount>inv.Refunded"
         @click="refund(inv)"
       >
-        Refund · {{ inv.Amount-inv.Refunded }}
+        {{ op('refund') }} · {{ inv.Amount-inv.Refunded }}
       </v-btn>
       <v-btn
         v-if="inv.RefundPending"
         color="warning"
         @click="resolveStars(inv)"
       >
-        Reconcile pending refund
+        {{ op('resolve') }}
+      </v-btn>
+      <span v-if="inv.State==='paid'&&inv.FailureCode">{{ op(inv.FailureCode) }} · {{ op('next') }} {{ new Date(inv.NextRetry*1000).toLocaleString(numberLocale) }}</span>
+      <v-btn
+        v-if="inv.State==='open'&&inv.ProviderRef"
+        @click="retry(inv.ID)"
+      >
+        {{ op('recheck') }}
       </v-btn>
       <span v-if="inv.SMSMatch">{{ t('match') }}</span>
       <span v-if="inv.Hint">{{ t(inv.Hint === 'OCR unavailable' ? 'ocrError' : inv.Hint.startsWith('OCR fields match') ? 'ocrMatch' : 'ocrMismatch') }}</span>
@@ -490,9 +498,9 @@
             >
           </div>
           <div v-if="priorReceipt">
-            <b>Similar submission</b><img
+            <b>{{ op('earlier') }}</b><img
               :src="priorReceipt"
-              alt="Earlier receipt"
+              :alt="op('earlier')"
               style="width:100%"
             >
           </div>
@@ -503,6 +511,8 @@
 </template>
 
 <script lang="ts" setup>
+import { i18n } from '@/locales'
+const op=(key:string)=>i18n.global.t('ops.'+key)
 import HttpUtils from '@/plugins/httputil'
 import { computed, onMounted, onBeforeUnmount, ref } from 'vue'
 import Data from '@/store/modules/data'
@@ -512,6 +522,10 @@ import { payMessages } from '@/locales/pay'
 
 const { t, locale } = useI18n({ useScope:'local', messages: payMessages })
 const numberLocale = computed(() => locale.value.replace(/^zh(Han[st])$/, 'zh-$1'))
+function depositResult(value:string) {
+  const keys: Record<string,string> = { 'amount match':'smsAmount', 'linked for review':'smsManual', unmatched:'smsNone' }
+  return keys[value] ? op(keys[value]) : value
+}
 function generateToken() {
   if (config.value) config.value.SMSKey = Array.from(crypto.getRandomValues(new Uint8Array(32)), n => n.toString(16).padStart(2,'0')).join('')
 }
@@ -560,7 +574,6 @@ async function viewReceipt(id:string,prior?:string) {
 }
 import {operation} from '@/plugins/operations'
 const planFields=['IPLimit','ConnectionLimit','DeviceLimit','UploadMbps','DownloadMbps','ResetDays'] as const
-const planLabels = { IPLimit:'Concurrent IPs', ConnectionLimit:'Connections', DeviceLimit:'Registered devices', UploadMbps:'Upload (Mbps)', DownloadMbps:'Download (Mbps)', ResetDays:'Reset interval (days)' }
 const defaults=()=>({IPLimit:0,ConnectionLimit:0,DeviceLimit:0,UploadMbps:0,DownloadMbps:0,DeviceStrict:false,ResetDays:0,FirstUse:false})
 interface Config {
   Storefront:boolean
@@ -586,6 +599,9 @@ interface Invoice {
   Refunded:number
   Sync:boolean
   Failures:number
+  NextRetry:number
+  FailureCode:string
+  ProviderRef:string
   Hint:string
   HasReceipt:boolean
   SMSMatch:boolean
@@ -608,29 +624,29 @@ const invoices = ref<Invoice[]>([])
 const refs = ref<Record<string,string>>({})
 const busy = ref(false)
 let revision = ''
-interface Overview {Config:Config,Revision:string,Invoices:Invoice[],Paused:boolean,Health:Record<string,{Failures:number,Down:boolean,Rate:number,Last:number,Quoted:number}>,Deposits:{ID:number,Amount:number,Result:string,Invoice:string,Created:number}[],Refunds:{ID:string,Invoice:string,Mode:string,Amount:number,Reason:string,Actor:string}[]}
+interface Overview {Config:Config,Revision:string,Invoices:Invoice[],Paused:boolean,Health:Record<string,{Failures:number,LastSuccess:number,Down:boolean,Rate:number,Last:number,Quoted:number}>,Deposits:{ID:number,Amount:number,Result:string,Invoice:string,Created:number}[],Refunds:{ID:string,Invoice:string,Mode:string,Amount:number,Reason:string,Actor:string}[]}
 const overview=ref<Overview>(),search=ref('')
 async function attachDeposit(Device:number){
- const ID=prompt('Paste the matching card invoice ID. This does not approve payment.')
+ const ID=prompt(op('match'))
  if(ID){await operation('deposit',{Device,ID:ID.trim()});await load(false)}
 }
 async function retry(ID:string){await operation('retry',{ID});await load(false)}
 async function resolveStars(inv:Invoice){
- const Mode=prompt('Check Telegram first. Type confirmed or refused only after verification.')
+ const Mode=prompt(op('check'))
  if(Mode!=='confirmed'&&Mode!=='refused')return
- const Reference=prompt('Confirmation reference')
+ const Reference=prompt(op('reference'))
  if(!Reference)return
  await operation('resolveStars',{ID:inv.ID,Request:inv.RefundPending,Mode,Reference})
  await load(false)
 }
 async function refund(inv:Invoice){
- const Amount=Number(prompt('Amount in toman',String(inv.Amount-inv.Refunded)))
+ const Amount=Number(prompt(op('amount'),String(inv.Amount-inv.Refunded)))
  if(!Amount)return
- const Mode=prompt('wallet = credit wallet · external = record a completed payout'+(inv.Method==='stars'?' · stars = issue full Telegram refund':''),inv.Method==='stars'?'stars':'wallet')
+ const Mode=prompt(op('modes')+(inv.Method==='stars'?' · '+op('stars'):''),inv.Method==='stars'?'stars':'wallet')
  if(!Mode)return
- const Reference=Mode==='external'?prompt('Already refunded externally? Enter verified payout ID'):''
- const Reason=prompt('Reason for refund')
- if(!Reason||!confirm(Mode+' · '+Amount+' · '+inv.Name+'? This leaves access unchanged.'))return
+ const Reference=Mode==='external'?prompt(op('payout')):''
+ const Reason=prompt(op('reason'))
+ if(!Reason||!confirm(Mode+' · '+Amount+' · '+inv.Name+'? '+op('access')))return
  await operation('refund',{ID:inv.ID,Request:crypto.randomUUID(),Amount,Mode,Reason,Reference})
  await load(false)
 }
