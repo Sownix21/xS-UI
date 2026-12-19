@@ -118,12 +118,20 @@ func InitDB(dbPath string) error {
 		return err
 	}
 
+	legacyQuotas := db.Migrator().HasTable("clients") && !db.Migrator().HasColumn(&model.Client{}, "Depleted")
 	err = db.AutoMigrate(schemaModels()...)
 	if err != nil {
 		return err
 	}
 	// Existing subscriptions keep their names, while dashboards always have private URLs.
 	err = db.Transaction(func(tx *gorm.DB) error {
+		// Old upstream databases have no reason flag for a disabled client.
+		// Apply their original quota heuristic only on the first migration.
+		if legacyQuotas {
+			if err := tx.Model(&model.Client{}).Where("enable = false AND volume > 0 AND up + down > volume AND (expiry <= 0 OR expiry >= ?)", time.Now().Unix()).Update("depleted", true).Error; err != nil {
+				return err
+			}
+		}
 		var clients []model.Client
 		// rand.Text produced 26-character uppercase base32 keys. Keep the old URL as
 		// an alias until the administrator explicitly rotates the client's links.

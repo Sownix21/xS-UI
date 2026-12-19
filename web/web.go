@@ -23,7 +23,6 @@ import (
 
 	"github.com/gin-contrib/gzip"
 	"github.com/gin-contrib/sessions"
-	"github.com/gin-contrib/sessions/cookie"
 	"github.com/gin-gonic/gin"
 )
 
@@ -48,7 +47,7 @@ func NewServer() *Server {
 	}
 }
 
-func (s *Server) initRouter() (*gin.Engine, error) {
+func (s *Server) initRouter() (http.Handler, error) {
 	if config.IsDebug() {
 		gin.SetMode(gin.DebugMode)
 	} else {
@@ -82,28 +81,23 @@ func (s *Server) initRouter() (*gin.Engine, error) {
 		return nil, err
 	}
 
-	if webDomain != "" {
-		engine.Use(middleware.DomainValidator(webDomain))
-	}
-
 	secret, err := s.settingService.GetSecret()
 	if err != nil {
 		return nil, err
 	}
 
-	engine.Use(gzip.Gzip(gzip.DefaultCompression))
+	engine.Use(middleware.BufferResponse, gzip.Gzip(gzip.DefaultCompression))
 
 	sessionMaxAge, err := s.settingService.GetSessionMaxAge()
 	if err != nil {
 		return nil, err
 	}
 
-	store := cookie.NewStore(secret)
 	// The per-session options set at login only reach the cookie the login
 	// response writes. Without the same lifetime on the store, every later
 	// response rewrote the cookie as a session cookie, so "remember me" lasted
 	// until the browser was closed whatever the operator configured.
-	store.Options(api.BaseSessionOptions(sessionMaxAge))
+	store := api.NewSessionStore(secret, sessionMaxAge)
 	engine.Use(sessions.Sessions("xs-ui", store))
 
 	// The panel is an admin surface: nothing may frame it, guess its
@@ -137,6 +131,12 @@ func (s *Server) initRouter() (*gin.Engine, error) {
 
 	if err := mountFrontend(engine, content, base_url, api.IsLogin); err != nil {
 		return nil, err
+	}
+
+	if webDomain != "" {
+		// Wrapped around the engine rather than added with engine.Use:
+		// gin answers some requests without running any middleware.
+		return middleware.DomainValidator(webDomain, engine), nil
 	}
 
 	return engine, nil
@@ -237,6 +237,11 @@ func (s *Server) Stop() error {
 		err = s.httpServer.Shutdown(shutdownCtx)
 		cancelShutdown()
 		if err != nil {
+			// Shutdown only stops waiting at its deadline; connections with a
+			// request in progress stay open. Close them here, or such a request
+			// keeps running in the old handlers after an in-process restart,
+			// admitted by a session secret and API tokens that may since be gone.
+			_ = s.httpServer.Close()
 			s.cancel()
 			if s.listener != nil {
 				_ = s.listener.Close()

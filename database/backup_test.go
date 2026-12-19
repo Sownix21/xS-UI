@@ -65,6 +65,18 @@ func openBackup(t *testing.T, contents []byte) *gorm.DB {
 	return restored
 }
 
+// Restores replace the pool. Look up the final one at cleanup time.
+func closeCurrentDBOnCleanup(t *testing.T) {
+	t.Helper()
+	t.Cleanup(func() {
+		if db != nil {
+			if pool, e := db.DB(); e == nil {
+				_ = pool.Close()
+			}
+		}
+	})
+}
+
 // The schema drift: InitDB migrated eleven models while GetDb backed up nine,
 // so services and API tokens were absent from every backup.
 func TestBackupCarriesEveryTable(t *testing.T) {
@@ -92,8 +104,50 @@ func TestBackupCarriesEveryTable(t *testing.T) {
 		if live == 0 {
 			t.Errorf("table %q had no rows to back up; the fixture needs one", table.name)
 		}
+		// A session is a login to this panel. Whoever reads a backup that
+		// held one would be handed that login along with it.
+		if table.copyRows == nil {
+			if backed != 0 {
+				t.Errorf("table %q is not part of a backup, yet the backup has %d of its rows", table.name, backed)
+			}
+			continue
+		}
 		if backed != live {
 			t.Errorf("table %q: backup has %d rows, live database has %d", table.name, backed, live)
+		}
+	}
+}
+
+// The enable column defaults to true and gorm's Create puts a column default
+// where a struct holds the zero value, so a disabled inbound was written to the
+// backup as enabled and the core started it again after a restore.
+func TestBackupKeepsDisabledInboundsDisabled(t *testing.T) {
+	if err := InitDB(filepath.Join(t.TempDir(), "test.db")); err != nil {
+		t.Fatal(err)
+	}
+	closeCurrentDBOnCleanup(t)
+	for _, tag := range []string{"in-on", "in-off"} {
+		if err := db.Create(&model.Inbound{Type: "mixed", Tag: tag, Enable: true}).Error; err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := db.Model(&model.Inbound{}).Where("tag = ?", "in-off").Update("enable", false).Error; err != nil {
+		t.Fatal(err)
+	}
+
+	contents, err := GetDb("")
+	if err != nil {
+		t.Fatalf("GetDb: %v", err)
+	}
+	restored := openBackup(t, contents)
+
+	for tag, want := range map[string]bool{"in-on": true, "in-off": false} {
+		var inbound model.Inbound
+		if err := restored.Where("tag = ?", tag).First(&inbound).Error; err != nil {
+			t.Fatalf("reading %s from the backup: %v", tag, err)
+		}
+		if inbound.Enable != want {
+			t.Errorf("inbound %q: enable is %v in the backup, %v in the live database", tag, inbound.Enable, want)
 		}
 	}
 }

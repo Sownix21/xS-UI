@@ -34,13 +34,60 @@ var CronParser = cron.NewParser(
 	cron.SecondOptional | cron.Minute | cron.Hour | cron.Dom | cron.Month | cron.Dow | cron.Descriptor,
 )
 
+// defaultConfig is the sing-box base config a new installation is stored
+// with. The two rules at the end of its route section stop proxy clients from
+// using the server as a way into places only the server can reach: loopback,
+// private and link-local addresses (the cloud metadata service among them)
+// and the CGNAT range. Before they were there no rule looked at the
+// destination at all, so the default direct outbound dialled 127.0.0.1 or an
+// internal host for anyone holding proxy credentials.
+//
+// The order matters. The pair comes after hijack-dns, so that DNS sent to a
+// private resolver address is still answered. resolve comes before reject,
+// because ip_is_private and ip_cidr only match addresses: a destination given
+// as a name (localhost) has none until it has been resolved, and would pass.
+// The CGNAT range is listed twice because ip_cidr, unlike ip_is_private, does
+// not recognise an address in its IPv4-mapped form (::ffff:100.64.0.0/106).
+//
+// The rules hold for everything that goes through the router, not only for
+// what clients ask for: a Trojan fallback or a direct inbound aimed at an
+// internal address needs a rule of its own placed above them. An operator who
+// does want clients to reach the server's network deletes them in the panel.
+// So does one who sends traffic on to an upstream that has to resolve names
+// itself (Tor, say): resolve looks every name up on this server.
+//
+// The DNS section serves the same end. hijack-dns answers the queries clients
+// send through the proxy from the final DNS server, and resolve looks names up
+// there too. With no server named, that was the host's own resolver: clients
+// read its /etc/hosts, the private zones and the reverse lookups of the
+// server's network. The final server is therefore a public one, over HTTPS so
+// that the questions do not cross the network in the clear. "local" is kept
+// for lookups whose answers never reach a client: what the core dials on its
+// own behalf (outbound servers, rule-set downloads), and the resolve rule,
+// which only feeds the private-address check after it and so keeps working
+// where the public server cannot be reached.
+//
+// Only new installations get them. A stored config is the operator's, and an
+// installation that relies on clients reaching the server's network would
+// break on the update.
 var defaultConfig = `{
   "log": {
     "level": "info"
   },
   "dns": {
-    "servers": [],
-    "rules": []
+    "servers": [
+      {
+        "tag": "local",
+        "type": "local"
+      },
+      {
+        "tag": "public",
+        "type": "https",
+        "server": "1.1.1.1"
+      }
+    ],
+    "rules": [],
+    "final": "public"
   },
   "route": {
     "rules": [
@@ -52,8 +99,21 @@ var defaultConfig = `{
           "dns"
         ],
         "action": "hijack-dns"
+      },
+      {
+        "action": "resolve",
+        "server": "local"
+      },
+      {
+        "ip_is_private": true,
+        "ip_cidr": [
+          "100.64.0.0/10",
+          "::ffff:100.64.0.0/106"
+        ],
+        "action": "reject"
       }
-    ]
+    ],
+    "default_domain_resolver": "local"
   },
   "experimental": {}
 }`
@@ -110,6 +170,8 @@ var defaultValueMap = map[string]string{
 	"maintenance":        "false",
 	"globalReset":        "",
 	"globalResetLast":    "0",
+	"changesLog":         "true",
+	"changesAge":         "0",
 	"config":             defaultConfig,
 	"version":            config.GetVersion(),
 }
@@ -702,6 +764,17 @@ func (s *SettingService) Save(tx *gorm.DB, data json.RawMessage) error {
 				if err = tx.Model(model.Setting{}).Where("key = ?", "globalResetLast").Update("value", "0").Error; err != nil {
 					return err
 				}
+			}
+		}
+
+		if key == "changesLog" {
+			if _, err = strconv.ParseBool(obj); err != nil {
+				return common.NewError("invalid changesLog <", obj, ">: must be true or false")
+			}
+		}
+		if key == "changesAge" {
+			if days, convErr := strconv.Atoi(obj); convErr != nil || days < 0 {
+				return common.NewError("invalid changesAge <", obj, ">: must be a whole number of days, 0 to keep every entry")
 			}
 		}
 

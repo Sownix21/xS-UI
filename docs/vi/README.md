@@ -1,4 +1,4 @@
-# xS-UI 1.3.1 · Hướng dẫn quản trị và sử dụng
+# xS-UI 1.3.2 · Hướng dẫn quản trị và sử dụng
 
 [English](../en/README.md) · [فارسی](../fa/README.md) · [Русский](../ru/README.md) · [Tiếng Việt](../vi/README.md) · [简体中文](../zh-Hans/README.md) · [繁體中文](../zh-Hant/README.md)
 
@@ -40,7 +40,7 @@ Happ, sing-box và GhostLane mặc định chỉ có QR. Thử trên phiên bả
 
 ## Giới hạn và Pulse
 
-Giới hạn IP đếm địa chỉ đồng thời, nhiều thiết bị có thể dùng chung một IP. Chấm đỏ báo lần từ chối gần đây. Giới hạn kết nối đếm phiên. Giới hạn tốc độ Mbps tính tổng theo khách, tách chiều tải lên và xuống. Số 0 là không giới hạn. Trong thống kê chuyển giữa lưu lượng và tốc độ trực tiếp. Chọn bắt đầu khi dùng lần đầu hoặc đặt lại định kỳ theo gói.
+Giới hạn IP đếm địa chỉ đồng thời, nhiều thiết bị có thể dùng chung một IP. Chấm đỏ báo lần từ chối gần đây. Giới hạn kết nối đếm phiên. Giới hạn tốc độ Mbps tính tổng theo khách, tách chiều tải lên và xuống. Số 0 là không giới hạn. Trong thống kê chuyển giữa lưu lượng và tốc độ trực tiếp. Chọn bắt đầu khi dùng lần đầu hoặc đặt lại định kỳ theo gói. Mỗi IPv4 chiếm một chỗ. Các địa chỉ IPv6 cùng mạng `/64` dùng chung một chỗ. Đóng kết nối cuối cùng sẽ giải phóng chỗ ngay. Khi hết chỗ, mạng mới có thể thay nhóm không có lưu lượng trong mười phút. IPv4 và IPv6 được tính riêng.
 
 Khi có giới hạn thiết bị, mỗi lần tải đăng ký sẽ ghi giá trị băm của `X-HWID`. Chế độ tương thích chấp nhận thiếu ID. Chế độ nghiêm ngặt từ chối. Xem lần tải gần nhất và xóa thiết bị cũ để giải phóng chỗ. Giảm giới hạn vẫn giữ thiết bị cũ. Xóa chỗ không thu hồi cấu hình đã lưu.
 
@@ -56,7 +56,7 @@ Tạo bot qua BotFather, bắt đầu trò chuyện riêng. Trong cài đặt bo
 
 Trong Cài đặt → xS-Pay, đặt giá toman, số ngày, lưu lượng, đầu vào và giới hạn. Gói mới cấp tài khoản, gia hạn đặt lại mức dùng và bổ sung giữ nguyên mức dùng. Hóa đơn lưu điều kiện lúc mua. Chỉ bật phương thức đã có thông tin người bán và tỷ giá phù hợp. Thử mua và cấp dịch vụ. Kiểm tra khoản tiền và mã tham chiếu duy nhất tại ngân hàng. So ảnh biên lai và khớp SMS qua Relay chỉ hỗ trợ xét duyệt. Kiểm tra hóa đơn trước khi cấp lại. Ghi lý do hoàn tiền và kiểm tra riêng khoản chuyển ngoài cùng quyền truy cập đã cấp.
 
-Bật cửa hàng với địa chỉ HTTPS. Nếu đường dẫn là `/sub/`, cửa hàng ở `/sub/store/`, Mini App ở `/sub/store/mini`. Bật Stars, liên kết người dùng Telegram rồi mở `/pay`. Chọn tài khoản để xem gói và trung tâm ứng dụng. Sau mười phút hãy mở lại nếu xác thực hết hạn.
+Bật cửa hàng với địa chỉ HTTPS. Nếu đường dẫn là `/sub/`, cửa hàng ở `/sub/store/`, Mini App ở `/sub/store/mini`. Bật Stars, liên kết người dùng Telegram rồi mở `/pay`. Chọn tài khoản để xem gói và trung tâm ứng dụng. Sau mười phút hãy mở lại nếu xác thực hết hạn. URL ngắn cho BotFather là `https://example.org/m/` trên máy chủ đăng ký. Chuyển cả `/m/` và `/m/stars` qua proxy ngược. Dùng URL đầy đủ nếu chỉ chuyển đường dẫn đăng ký. Kartik tạo liên kết `/p/` riêng cho từng hóa đơn. Nhập khóa bí mật của trang web vào xS-Pay và chỉ gửi liên kết thanh toán tương ứng cho khách.
 
 ## Giao diện và phục hồi
 

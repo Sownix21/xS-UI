@@ -1,6 +1,7 @@
 name: Docker Image CI
 on:
   push:
+    branches: [main]
     tags:
       - "*"
   workflow_dispatch:
@@ -43,7 +44,40 @@ jobs:
           name: frontend-dist
           path: frontend/dist/
 
+  verify:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: frontend-build
+    permissions:
+      contents: read
+    runs-on: ubuntu-26.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: frontend-dist
+          path: frontend_dist
+      - uses: docker/setup-buildx-action@v4
+      - uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: Dockerfile.frontend-artifact
+          platforms: linux/amd64
+          tags: xs-ui:verify
+          load: true
+          cache-from: type=gha,scope=linux-amd64
+          cache-to: type=gha,scope=linux-amd64,mode=max
+      - name: Check the embedded binary and runtime files
+        run: |
+          docker run --rm --entrypoint /bin/sh xs-ui:verify -ec '
+            test -x /app/xS-UI
+            test -x /app/entrypoint.sh
+            test -s /app/libcronet.so
+            test -x "$XSUI_BOT_PYTHON"
+            /app/xS-UI installer-script >/dev/null
+          '
+
   build:
+    if: github.event_name != 'push' || startsWith(github.ref, 'refs/tags/')
     needs: frontend-build
     strategy:
       fail-fast: false

@@ -3,6 +3,7 @@ package core
 import (
 	"github.com/sagernet/sing-box/adapter"
 	M "github.com/sagernet/sing/common/metadata"
+	"io"
 	"net/netip"
 	"testing"
 )
@@ -12,7 +13,11 @@ func TestPulsePathAccounting(t *testing.T) {
 	ip := netip.MustParseAddr("192.0.2.1")
 	ctx := adapter.InboundContext{Inbound: "in", InboundType: "vless", Source: M.Socksaddr{Addr: ip}}
 	key := PathKey{ip, "in", "vless", "tcp"}
-	open := func() *Session { s, _, _ := tr.newSession(ctx, nil, nil, "tcp", nil); return s }
+	open := func() *Session {
+		s, _, _ := tr.newSession(ctx, nil, nil, "tcp")
+		tr.enter(s, io.NopCloser(nil))
+		return s
+	}
 	s := open()
 	s.Upload.Add(11)
 	if m := tr.DrainPaths()[key]; m.Opened != 1 || m.Up != 11 || m.Closed != 0 {

@@ -23,6 +23,7 @@ import (
 	"github.com/sagernet/sing-box/experimental/cachefile"
 	"github.com/sagernet/sing-box/experimental/clashmode"
 	"github.com/sagernet/sing-box/experimental/deprecated"
+	"github.com/sagernet/sing-box/experimental/v2rayapi"
 	"github.com/sagernet/sing-box/log"
 	"github.com/sagernet/sing-box/option"
 	"github.com/sagernet/sing-box/protocol/direct"
@@ -52,6 +53,7 @@ type Box struct {
 	dnsRouter           *dns.Router
 	connection          *route.ConnectionManager
 	router              *route.Router
+	inboundRouter       adapter.Router
 	referenceManager    *route.ReferenceManager
 	httpClientService   adapter.LifecycleService
 	internalService     []adapter.LifecycleService
@@ -233,7 +235,8 @@ func NewBox(options Options) (_ *Box, err error) {
 	}
 	service.MustRegister[adapter.NetworkManager](ctx, networkManager)
 	connectionManager := route.NewConnectionManager(ctx, logFactory.NewLogger("connection"))
-	service.MustRegister[adapter.ConnectionManager](ctx, connectionManager)
+	// Registered wrapped: the panel has to tell a connection the core dialed from one of its reverse proxy, see dialed.go.
+	service.MustRegister[adapter.ConnectionManager](ctx, &dialRecorder{connectionManager})
 	// Must register after ConnectionManager: the Apple HTTP engine's proxy bridge reads it from the context when Manager.Start resolves the default client.
 	httpClientManager := httpclient.NewManager(ctx, logFactory.NewLogger("httpclient"), options.HTTPClients, routeOptions.DefaultHTTPClient)
 	service.MustRegister[adapter.HTTPClientManager](ctx, httpClientManager)
@@ -309,6 +312,10 @@ func NewBox(options Options) (_ *Box, err error) {
 			return nil, E.Cause(err, "initialize endpoint[", i, "]")
 		}
 	}
+	// The inbounds get the router through the session tracker: a user's
+	// connection is then counted and closable, however the router ends it.
+	sessionTracker := NewSessionTracker()
+	inboundRouter := &sessionRouter{Router: router, tracker: sessionTracker}
 	for i, inboundOptions := range options.Inbounds {
 		var tag string
 		if inboundOptions.Tag != "" {
@@ -318,7 +325,7 @@ func NewBox(options Options) (_ *Box, err error) {
 		}
 		err = inboundManager.Create(
 			ctx,
-			router,
+			inboundRouter,
 			logFactory.NewLogger(F.ToString("inbound/", inboundOptions.Type, "[", tag, "]")),
 			tag,
 			inboundOptions.Type,
@@ -326,6 +333,9 @@ func NewBox(options Options) (_ *Box, err error) {
 		)
 		if err != nil {
 			return nil, E.Cause(err, "initialize inbound[", i, "]")
+		}
+		if names, listed := inboundUserNames(inboundOptions.Options); listed {
+			sessionTracker.setInboundUsers(tag, names, true)
 		}
 	}
 	for i, serviceOptions := range options.Services {
@@ -419,8 +429,10 @@ func NewBox(options Options) (_ *Box, err error) {
 		if err != nil {
 			return nil, E.Cause(err, "create v2ray-server")
 		}
-		if v2rayServer.StatsService() != nil {
-			router.AppendTracker(v2rayServer.StatsService())
+		// The getter hands back an interface value. When stats are disabled it wraps
+		// a nil *StatsService, and such a value is never equal to nil.
+		if statsService, _ := v2rayServer.StatsService().(*v2rayapi.StatsService); statsService != nil {
+			router.AppendTracker(statsService)
 			internalServices = append(internalServices, v2rayServer)
 			service.MustRegister[adapter.V2RayServer](ctx, v2rayServer)
 		}
@@ -479,7 +491,6 @@ func NewBox(options Options) (_ *Box, err error) {
 	if err != nil {
 		return nil, E.Cause(err, "initialize router")
 	}
-	sessionTracker := NewSessionTracker()
 	router.AppendTracker(sessionTracker)
 
 	return &Box{
@@ -493,6 +504,7 @@ func NewBox(options Options) (_ *Box, err error) {
 		dnsRouter:           dnsRouter,
 		connection:          connectionManager,
 		router:              router,
+		inboundRouter:       inboundRouter,
 		referenceManager:    referenceManager,
 		httpClientService:   httpClientService,
 		createdAt:           createdAt,
@@ -519,11 +531,13 @@ func (s *Box) PreStart() error {
 
 func (s *Box) Start() error {
 	err := s.start()
+	if err == nil {
+		err = s.finishStart()
+	}
 	if err != nil {
 		s.Close()
 		return err
 	}
-	s.logger.Info("sing-box started (", F.Seconds(time.Since(s.createdAt).Seconds()), "s)")
 	return nil
 }
 
@@ -665,16 +679,30 @@ func (s *Box) start() error {
 	if err != nil {
 		return err
 	}
-	err = s.startInternalServices(adapter.StartStateStarted)
+	return nil
+}
+
+// finishStart is the final stage of a start, kept out of start because it may
+// block on a remote host: this is where the Clash API fetches its external UI,
+// without any timeout, and the inbounds have been serving clients ever since
+// StartStateStart. All component managers are fully started at this point, so
+// Core publishes the box after start and before finishStart.
+func (s *Box) finishStart() error {
+	err := s.startInternalServices(adapter.StartStateStarted)
 	if err != nil {
 		return err
 	}
+	s.logger.Info("sing-box started (", F.Seconds(time.Since(s.createdAt).Seconds()), "s)")
 	return nil
 }
 
 func (s *Box) Close() error {
 	s.cancel()
-	return s.scope.Close()
+	err := s.scope.Close()
+	// Inbounds removed while the core ran are no longer in the scope, but
+	// may still serve connections they had accepted.
+	s.sessionTracker.closeRetired()
+	return err
 }
 
 func (s *Box) Network() adapter.NetworkManager {

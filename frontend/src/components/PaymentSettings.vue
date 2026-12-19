@@ -144,7 +144,7 @@
               </v-btn>
               <v-btn
                 v-if="config.SMSKey && config.SMSKey !== '••••••••'"
-                @click="copyToken"
+                @click="copyValue(config.SMSKey)"
               >
                 {{ t('copy') }}
               </v-btn>
@@ -294,7 +294,26 @@
             </template>
           </v-switch>
         </div>
-        <small v-if="config.Storefront">{{ config.Base.replace(/\/$/,'') }}/store/</small>
+        <template v-if="config.Storefront && launchLinks.length">
+          <div
+            v-for="link in launchLinks"
+            :key="link.label"
+            class="launch-link"
+          >
+            <div>
+              <strong>{{ link.label }}</strong>
+              <code dir="ltr">{{ link.url }}</code>
+            </div>
+            <v-btn
+              size="small"
+              variant="tonal"
+              @click="copyValue(link.url)"
+            >
+              {{ t('copy') }}
+            </v-btn>
+          </div>
+          <small>{{ t('miniRoute') }}</small>
+        </template>
         <v-alert v-if="overview?.Paused">
           {{ op('paused') }}
         </v-alert>
@@ -608,10 +627,21 @@ function depositResult(value:string) {
 function generateToken() {
   if (config.value) config.value.SMSKey = Array.from(crypto.getRandomValues(new Uint8Array(32)), n => n.toString(16).padStart(2,'0')).join('')
 }
-async function copyToken() {
-  if (!config.value) return
+const launchLinks = computed(() => {
   try {
-    await navigator.clipboard.writeText(config.value.SMSKey)
+    const base = new URL(config.value?.Base || '')
+    if (base.protocol !== 'https:' || base.username || base.password || base.search || base.hash) return []
+    const shop = base.href.replace(/\/$/, '') + '/store/'
+    return [
+      { label: t('publicShop'), url: shop },
+      { label: 'Telegram Mini App · BotFather', url: base.origin + '/m/' },
+      { label: t('fullMini'), url: shop + 'mini' },
+    ]
+  } catch { return [] }
+})
+async function copyValue(value: string) {
+  try {
+    await navigator.clipboard.writeText(value)
     push.success({ message: t('copied') })
   } catch { push.error({ message: t('check') }) }
 }
@@ -803,6 +833,9 @@ onMounted(async()=>{await load(true);await focusSection()})
 .methods { display:grid; grid-template-columns:minmax(0,1fr); gap:12px; }
 .providers .methods { padding:6px 10px; }
 .providers .active { padding-bottom:14px; border-color:rgba(var(--v-theme-primary),.4); background:rgba(var(--v-theme-primary),.065); }
+.launch-link { display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; padding:10px 14px; border-radius:16px; background:rgba(var(--v-theme-on-surface),.055); }
+.launch-link > div { min-width:0; flex:1 1 190px; font-size:.85rem; }
+.launch-link code { display:block; overflow-wrap:anywhere; user-select:all; margin-top:4px; }
 .checkout { display:grid; grid-template-columns:minmax(0,1fr); gap:14px; }
 .checkout > .v-btn { justify-self:start; }
 .checkout h3 { font-size:1rem; }

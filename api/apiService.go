@@ -2,6 +2,7 @@ package api
 
 import (
 	"encoding/json"
+	"net/http"
 	"runtime"
 	"strconv"
 	"strings"
@@ -327,6 +328,11 @@ func (a *ApiService) WireguardPublicKey(c *gin.Context) {
 	jsonObj(c, key, err)
 }
 
+func (a *ApiService) DelChanges(c *gin.Context) {
+	err := a.ConfigService.DelChanges()
+	jsonMsg(c, "", err)
+}
+
 func (a *ApiService) GetKeypairs(c *gin.Context) {
 	c.Header("Cache-Control", "no-store")
 	kType := c.Query("k")
@@ -365,7 +371,16 @@ func (a *ApiService) postActions(c *gin.Context) (string, json.RawMessage, error
 	return string(data["action"]), data["data"], nil
 }
 
+// maxLoginBody bounds the login form: a user name and a password fit in it
+// many times over.
+const maxLoginBody = 64 << 10
+
 func (a *ApiService) Login(c *gin.Context) {
+	// This is the only body the panel parses before a session exists, and
+	// FormValue consumes the whole of it ahead of the lockout check. Left
+	// alone, a multipart form is unbounded: its values pile up in memory and
+	// a file part is written to a temp file without any size limit.
+	c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, maxLoginBody)
 	remoteIP := getRemoteIp(c)
 	loginUser, err := a.UserService.LoginCode(c.Request.FormValue("user"), c.Request.FormValue("pass"), remoteIP, c.Request.FormValue("otp"))
 	if err != nil {
@@ -398,6 +413,12 @@ func (a *ApiService) ChangePass(c *gin.Context) {
 	newPass := c.Request.FormValue("newPass")
 	err := a.UserService.ChangePass(loginUser, oldPass, newUsername, newPass)
 	if err == nil {
+		// Every session of the account went with the old credentials, this
+		// one included. The caller gets a new one, filed under the new name.
+		sessionMaxAge, _ := a.SettingService.GetSessionMaxAge()
+		if err := SetLoginUser(c, newUsername, sessionMaxAge); err != nil {
+			logger.Warning("unable to renew the session after a credentials change: ", err)
+		}
 		logger.Info("change user credentials success")
 		jsonMsg(c, "save", nil)
 	} else {
@@ -453,7 +474,7 @@ func (a *ApiService) ResetTraffic(c *gin.Context) {
 		return
 	}
 	if len(inboundIds) > 0 {
-		err = a.InboundService.UpdateInboundsUsers(database.GetDB(), inboundIds)
+		err = a.InboundService.SyncInboundsUsers(inboundIds)
 	}
 	jsonMsg(c, "resetTraffic", err)
 }
@@ -537,8 +558,7 @@ func (a *ApiService) Logout(c *gin.Context) {
 	if loginUser != "" {
 		logger.Infof("user %s logout", loginUser)
 	}
-	ClearSession(c)
-	jsonMsg(c, "", nil)
+	jsonMsg(c, "", ClearSession(c))
 }
 
 func (a *ApiService) LoadTokens() ([]byte, error) {

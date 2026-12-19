@@ -215,13 +215,13 @@
 </template>
 
 <script lang="ts">
-import { editSelection, orderSelectors, selection } from '@/plugins/subscriptionOrder'
 import { PropType } from 'vue'
 import Editor from './Editor.vue'
 import SimpleDNS from './SimpleDNS.vue'
 import { push } from 'notivue'
 import { i18n } from '@/locales'
 import { geoCatalog, geoList, geositeList } from '@/plugins/rulesetCatalog'
+import { RuleCategory, categoryRuleSets, normalizeRouteRules, setCategoryRuleSets, sortRouteRules } from '@/plugins/subJsonRules'
 
 // The one setting this form reads and writes, as a string of sing-box JSON.
 interface Settings {
@@ -565,31 +565,16 @@ export default {
       }
     },
     ruleToProxy: {
-      get(): string[] { return selection(this.rules, 'proxy') },
-      set(tags: string[]) {
-        const updated = editSelection(this.rules, 'proxy', tags)
-        if (updated.length) this.subJsonExt.rules = updated
-        else delete this.subJsonExt.rules
-        this.updateRuleSets()
-      }
+      get() :string[] { return categoryRuleSets(this.rules, 'proxy') },
+      set(v:string[]) { this.setCategory('proxy', v) }
     },
     ruleToDirect: {
-      get(): string[] { return selection(this.rules, 'direct') },
-      set(tags: string[]) {
-        const updated = editSelection(this.rules, 'direct', tags)
-        if (updated.length) this.subJsonExt.rules = updated
-        else delete this.subJsonExt.rules
-        this.updateRuleSets()
-      }
+      get() :string[] { return categoryRuleSets(this.rules, 'direct') },
+      set(v:string[]) { this.setCategory('direct', v) }
     },
     ruleToBlock: {
-      get(): string[] { return selection(this.rules, 'block') },
-      set(tags: string[]) {
-        const updated = editSelection(this.rules, 'block', tags)
-        if (updated.length) this.subJsonExt.rules = updated
-        else delete this.subJsonExt.rules
-        this.updateRuleSets()
-      }
+      get() :string[] { return categoryRuleSets(this.rules, 'block') },
+      set(v:string[]) { this.setCategory('block', v) }
     }
   },
   watch:{
@@ -606,8 +591,10 @@ export default {
   methods: {
     loadData() {
       if (this.$props.settings?.subJsonExt?.length>0){
-        this.subJsonExt = JSON.parse(this.$props.settings.subJsonExt)
-        if (Array.isArray(this.subJsonExt.rules)) this.subJsonExt.rules = orderSelectors(this.subJsonExt.rules)
+        const subJsonExt = <SubJson>JSON.parse(this.$props.settings.subJsonExt)
+        // Rules saved before the Site/IP split put both kinds in one rule.
+        if (Array.isArray(subJsonExt.rules)) subJsonExt.rules = normalizeRouteRules(subJsonExt.rules)
+        this.subJsonExt = subJsonExt
       } else {
         this.subJsonExt = <SubJson>{}
       }
@@ -627,17 +614,16 @@ export default {
         if (this.subJsonExt.rules.length === 0) delete this.subJsonExt.rules
       }
     },
-    ruleWeight(r:SbRule): number {
-      if (r.protocol == "dns") return 0
-      if (r.action == "sniff") return 1
-      if (r.clash_mode == "Direct") return 2
-      if (r.clash_mode == "Global") return 3
-      return 4
-    },
     normalizeRulesOrder() {
       if (Array.isArray(this.subJsonExt?.rules)) {
-        this.subJsonExt.rules.sort((a,b) => this.ruleWeight(a) - this.ruleWeight(b))
+        this.subJsonExt.rules = sortRouteRules(this.subJsonExt.rules)
       }
+    },
+    setCategory(category:RuleCategory, v:string[]) {
+      const rules = setCategoryRuleSets(this.rules, category, v)
+      if (rules.length > 0) this.subJsonExt.rules = rules
+      else delete this.subJsonExt.rules
+      this.updateRuleSets()
     },
     updateRuleSets(){
       let tags = <string[]>[]

@@ -251,16 +251,11 @@ jobs:
         run: |
           set -e
           export GODEBUG=http2client=0
-          for i in 1 2 3 4 5; do
-            if go mod download -x; then
-              echo "go mod download succeeded"
-              exit 0
-            fi
-            echo "go mod download failed (attempt $i), retrying in $((i * 10))s..."
-            sleep $((i * 10))
-          done
-          echo "go mod download failed after 5 attempts" >&2
-          exit 1
+          if [ "${{ matrix.naive }}" = "true" ]; then
+            sh download-modules.sh release
+          else
+            sh download-modules.sh test
+          fi
 
       - name: Save Go module cache
         if: matrix.platform == 'amd64' && steps.go-mod-cache.outputs.cache-hit != 'true'

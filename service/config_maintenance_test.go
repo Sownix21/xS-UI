@@ -58,7 +58,7 @@ func TestRestartCoreRefusedInMaintenance(t *testing.T) {
 // the config is still saved; it just does not take effect yet.
 func TestRestartCoreWithConfigStopsAtMaintenance(t *testing.T) {
 	s := maintenanceService(t, true)
-	if err := s.reloadSavedConfig(); err != nil {
+	if err := s.restartCoreWithConfig(nil); err != nil {
 		t.Fatalf("reloadSavedConfig: %v", err)
 	}
 }

@@ -11,9 +11,9 @@ func TestLivePacing(t *testing.T) {
 	l := new(ClientLimits)
 	deferRelease, _ := l.admit("user", netip.MustParseAddr("192.0.2.1"), nil)
 	defer deferRelease(nil)
-	a := l.pacer(context.Background(), "user")
+	a := newPacer(context.Background(), &l.active["user"].speed)
 	defer a.stop()
-	b := l.pacer(context.Background(), "user")
+	b := newPacer(context.Background(), &l.active["user"].speed)
 	defer b.stop()
 	if a.bandwidth != b.bandwidth {
 		t.Fatal("independent budgets")

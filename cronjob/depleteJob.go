@@ -1,7 +1,6 @@
 package cronjob
 
 import (
-	"github.com/Sownix21/xS-UI/database"
 	"github.com/Sownix21/xS-UI/logger"
 	"github.com/Sownix21/xS-UI/service"
 )
@@ -22,7 +21,7 @@ func (s *DepleteJob) Run() {
 		return
 	}
 	if len(inboundIds) > 0 {
-		err := s.InboundService.UpdateInboundsUsers(database.GetDB(), inboundIds)
+		err := s.InboundService.SyncInboundsUsers(inboundIds)
 		if err != nil {
 			logger.Error("unable to update inbound users: ", err)
 		}

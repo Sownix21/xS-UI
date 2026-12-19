@@ -10,6 +10,7 @@ import (
 	"github.com/Sownix21/xS-UI/database/model"
 
 	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 )
 
 type InboundData struct {
@@ -229,11 +230,20 @@ func moveJsonToDb(db *gorm.DB) error {
 	}).Error
 }
 
+// dropColumn takes a column out through SQLite's native ALTER TABLE. gorm's
+// DropColumn recreates the table instead: the CREATE TABLE text kept in the
+// file is cut at its commas and the rejoined result is executed, and comments
+// are not read there the way SQLite reads them. This database may have been
+// imported, and inert text in its schema then ran as separate statements.
+func dropColumn(db *gorm.DB, table, column string) error {
+	return db.Exec("ALTER TABLE ? DROP COLUMN ?", clause.Table{Name: table}, clause.Column{Name: column}).Error
+}
+
 func migrateTls(db *gorm.DB) error {
 	if !db.Migrator().HasColumn(&model.Tls{}, "inbounds") {
 		return nil
 	}
-	err := db.Migrator().DropColumn(&model.Tls{}, "inbounds")
+	err := dropColumn(db, "tls", "inbounds")
 	if err != nil {
 		return err
 	}
@@ -294,7 +304,10 @@ func migrateClients(db *gorm.DB) error {
 }
 
 func migrateChanges(db *gorm.DB) error {
-	return db.Migrator().DropColumn(&model.Changes{}, "index")
+	if !db.Migrator().HasColumn(&model.Changes{}, "index") {
+		return nil
+	}
+	return dropColumn(db, "changes", "index")
 }
 
 func to1_2(db *gorm.DB) error {

@@ -168,17 +168,13 @@ func syncPayments() {
 		keys = append(keys, i.ID)
 	}
 	if len(ids) > 0 {
-		if err := (&InboundService{}).UpdateInboundsUsers(db, ids); err != nil {
+		if err := (&InboundService{}).SyncInboundsUsers(ids); err != nil {
 			logger.Warning("xS-Pay will retry updating inbound users: ", err)
 			return
 		}
 	}
-	if box := corePtr.GetInstance(); box != nil {
-		limits, e := readClientLimits(db)
-		if e != nil {
-			return
-		}
-		box.SetClientLimits(limits)
+	if err := syncClientLimits(); err != nil {
+		return
 	}
 	db.Model(&model.Invoice{}).Where("id IN ?", keys).Update("sync", false)
 }

@@ -8,7 +8,6 @@ import (
 	"time"
 
 	"github.com/Sownix21/xS-UI/core"
-	"github.com/Sownix21/xS-UI/core/manager"
 	"github.com/Sownix21/xS-UI/database"
 	"github.com/Sownix21/xS-UI/database/model"
 	"github.com/Sownix21/xS-UI/logger"
@@ -259,11 +258,12 @@ func (s *ConfigService) startCoreLocked(bypassCooldown bool) error {
 	}
 
 	logger.Info("starting core")
+	takeMissedUsers() // covered by the GetConfig that follows
 	rawConfig, err := s.GetConfig("")
 	if err != nil {
 		return err
 	}
-	if err = startWithClientLimits(*rawConfig); err != nil {
+	if err = s.startWithUsers(*rawConfig); err != nil {
 		failMu.Lock()
 		lastStartFailTime = time.Now()
 		failMu.Unlock()
@@ -278,12 +278,48 @@ func (s *ConfigService) startCoreLocked(bypassCooldown bool) error {
 	return nil
 }
 
+// startWithUsers starts the core, then pushes the users of the inbounds that
+// changed between the read of its config and the publication of its instance:
+// those changes found no core to go to. The caller must hold lifecycleMu.
+func (s *ConfigService) startWithUsers(rawConfig []byte) error {
+	if err := startWithClientLimits(rawConfig); err != nil {
+		return err
+	}
+	// A client limit may have changed during startup even without an inbound edit.
+	if err := syncClientLimits(); err != nil {
+		logger.Error("reload client limits after startup: ", err)
+	}
+	if ids := takeMissedUsers(); len(ids) > 0 {
+		if err := s.InboundService.SyncInboundsUsers(ids); err != nil {
+			logger.Error("unable to update inbound users after start: ", err)
+		}
+	}
+	return nil
+}
+
 // coolingDown reports whether a start failed recently enough that the watchdog
 // should hold off.
 func coolingDown() bool {
 	failMu.Lock()
 	defer failMu.Unlock()
 	return time.Since(lastStartFailTime) < startCooldown
+}
+
+// Read and install in one serialized operation, after the write transaction.
+// A slow save must not publish an older snapshot over a newer edit or renewal.
+var limitSyncMu sync.Mutex
+
+func syncClientLimits() error {
+	limitSyncMu.Lock()
+	defer limitSyncMu.Unlock()
+	if box := corePtr.GetInstance(); box != nil {
+		limits, err := readClientLimits(database.GetDB())
+		if err != nil {
+			return err
+		}
+		box.SetClientLimits(limits)
+	}
+	return nil
 }
 
 func startWithClientLimits(config []byte) error {
@@ -302,6 +338,9 @@ func startWithClientLimits(config []byte) error {
 // bailing out like StartCore, so an operator action cannot report success with
 // the core left down.
 func (s *ConfigService) RestartCore() error {
+	// A start that is under way may be waiting on a remote host with no end;
+	// the restart replaces it anyway.
+	corePtr.CancelStart()
 	lifecycleMu.Lock()
 	defer lifecycleMu.Unlock()
 
@@ -314,21 +353,35 @@ func (s *ConfigService) RestartCore() error {
 	return s.startCoreLocked(true)
 }
 
-// Reload the committed configuration after any lifecycle operation already in progress.
-func (s *ConfigService) reloadSavedConfig() error {
-	lifecycleMu.Lock()
+func (s *ConfigService) restartCoreWithConfig(config json.RawMessage) error {
+	if !lifecycleMu.TryLock() {
+		// Whatever is starting was given a config older than the one just
+		// saved, and may be stuck on a server this save took out. Cancel it;
+		// the watchdog brings the core up with the stored config.
+		corePtr.CancelStart()
+		return nil
+	}
 	defer lifecycleMu.Unlock()
 	if s.inMaintenance() {
 		return nil
 	}
-	rawConfig, err := s.GetConfig("")
+
+	if corePtr.IsRunning() {
+		if err := s.stopCoreLocked(); err != nil {
+			logger.Error("restart sing-box err (stop):", err.Error())
+			return err
+		}
+	}
+	takeMissedUsers() // covered by the GetConfig that follows
+	rawConfig, err := s.GetConfig(string(config))
 	if err != nil {
 		return err
 	}
-	if err = s.stopCoreLocked(); err != nil {
+	if err := s.startWithUsers(*rawConfig); err != nil {
+		logger.Error("restart sing-box err (start):", err.Error())
 		return err
 	}
-	return startWithClientLimits(*rawConfig)
+	return nil
 }
 
 // SetMaintenance takes the core out of service, or puts it back. The setting is
@@ -336,6 +389,9 @@ func (s *ConfigService) reloadSavedConfig() error {
 // blocking lock means an in-flight start has finished before we look at
 // IsRunning().
 func (s *ConfigService) SetMaintenance(enabled bool) error {
+	if enabled {
+		corePtr.CancelStart()
+	}
 	lifecycleMu.Lock()
 	defer lifecycleMu.Unlock()
 
@@ -353,7 +409,12 @@ func (s *ConfigService) SetMaintenance(enabled bool) error {
 	return s.startCoreLocked(true)
 }
 
+// StopCore stops the core. A start that is under way is cancelled first, not
+// waited for: the caller is the panel going down or restarting, with its
+// servers closed already, and the start keeps the lock for as long as the
+// remote server it is fetching from leaves it waiting.
 func (s *ConfigService) StopCore() error {
+	corePtr.CancelStart()
 	lifecycleMu.Lock()
 	defer lifecycleMu.Unlock()
 	return s.stopCoreLocked()
@@ -361,7 +422,16 @@ func (s *ConfigService) StopCore() error {
 
 // stopCoreLocked stops the core. The caller must hold lifecycleMu.
 func (s *ConfigService) stopCoreLocked() error {
-	if err := corePtr.Stop(); err != nil {
+	instance := corePtr.GetInstance()
+	err := corePtr.Stop()
+	// The instance takes its traffic counters with it, so whatever it counted
+	// since the last stats run is saved now. Only after the stop, once its
+	// connections are closed, and also when the stop returned an error: the
+	// instance is detached in both cases.
+	if sErr := (&StatsService{}).saveStoppedStats(instance); sErr != nil {
+		logger.Warning("save stats of the stopped core failed: ", sErr)
+	}
+	if err != nil {
 		return err
 	}
 	logger.Info("sing-box stopped")
@@ -380,21 +450,16 @@ func (s *ConfigService) CheckOutbound(tag string, link string) core.CheckOutboun
 
 func (s *ConfigService) Save(obj string, act string, data json.RawMessage, initUsers string, loginUser string, hostname string, configBase ...string) (result []string, err error) {
 	var objs []string = []string{obj}
-	// Set when the config object changed. The restart waits for the commit, or
-	// a later rollback leaves the core running a config that was never saved.
-	var reloadConfig bool
 
-	var limits map[string]manager.ClientLimit
+	var restartWith json.RawMessage
+	// Ids of the inbounds that were given new users inside the transaction.
+	// A rollback does not reach the core, so when the save does not commit
+	// they have to be set back to the users that are stored.
+	var pushedUsers []uint
+	// The inbounds whose users this save changed, and the core instance that
+	// was there to receive them when the save began (nil if none was).
 	var inboundIds []uint
-	if obj == "clients" {
-		lifecycleMu.Lock()
-		defer func() {
-			lifecycleMu.Unlock()
-			if err == nil && !corePtr.IsRunning() {
-				s.StartCore()
-			}
-		}()
-	}
+	box := corePtr.GetInstance()
 
 	db := database.GetDB()
 	tx := db.Begin()
@@ -403,40 +468,42 @@ func (s *ConfigService) Save(obj string, act string, data json.RawMessage, initU
 		// transaction while gin tells the operator the save failed.
 		if r := recover(); r != nil {
 			tx.Rollback()
+			s.InboundService.RestoreInboundsUsers(pushedUsers)
 			panic(r)
 		}
 		if err != nil {
 			tx.Rollback()
+			s.InboundService.RestoreInboundsUsers(pushedUsers)
 			return
 		}
 		if cErr := tx.Commit().Error; cErr != nil {
 			err = cErr
 			result = nil
 			logger.Error("failed to commit config save: ", cErr)
+			s.InboundService.RestoreInboundsUsers(pushedUsers)
+			// This is why the results carry names: the database holds none
+			// of it, and the caller has to hear that instead of a success.
+			result, err = nil, common.NewErrorf("failed to commit: %v", cErr)
+			// The users were put back above; any other change reached the
+			// core before the commit and needs it started again.
+			s.revertCore(obj, nil)
 			return
 		}
 		markConfigChanged(time.Now().Unix())
 		if obj == "clients" {
-			if box := corePtr.GetInstance(); box != nil {
-				box.SetClientLimits(limits)
-				if len(inboundIds) > 0 {
-					err = s.InboundService.UpdateInboundsUsers(db, inboundIds)
-					if err != nil {
-						// Rebuild from the committed database if an inbound refused a hot update.
-						logger.Warning("client saved, rebuilding core after inbound update: ", err)
-						err = s.stopCoreLocked()
-						if err == nil {
-							err = s.startCoreLocked(true)
-						}
-						if err != nil {
-							result = nil
-						}
-					}
-				}
+			if e := syncClientLimits(); e != nil {
+				logger.Error("reload client limits: ", e)
+				s.revertCore(obj, nil)
 			}
-			return
 		}
-		if reloadConfig {
+		// The push in the transaction reached no core, or one replaced since,
+		// and a core that was starting may have loaded the pre-commit users.
+		if len(inboundIds) > 0 && (box == nil || box != corePtr.GetInstance()) {
+			if uErr := s.InboundService.SyncInboundsUsers(inboundIds); uErr != nil {
+				logger.Error("unable to update inbound users: ", uErr)
+			}
+		}
+		if restartWith != nil {
 			// Detached: a restart takes seconds and this is an HTTP handler.
 			// The recover is required -- a panic here is outside gin's reach.
 			go func() {
@@ -445,7 +512,7 @@ func (s *ConfigService) Save(obj string, act string, data json.RawMessage, initU
 						logger.Error("panic while restarting core with new config: ", r)
 					}
 				}()
-				if err := s.reloadSavedConfig(); err != nil {
+				if err := s.restartCoreWithConfig(nil); err != nil {
 					logger.Error("reload saved config: ", err)
 				}
 			}()
@@ -460,11 +527,16 @@ func (s *ConfigService) Save(obj string, act string, data json.RawMessage, initU
 	switch obj {
 	case "clients":
 		inboundIds, err = s.ClientService.Save(tx, act, data, hostname)
-		if err == nil {
-			limits, err = readClientLimits(tx)
+		if err != nil {
+			return nil, err
 		}
 		if len(inboundIds) > 0 {
 			objs = append(objs, "inbounds")
+			pushedUsers = inboundIds
+			err = s.InboundService.UpdateInboundsUsers(tx, inboundIds)
+			if err != nil {
+				return nil, common.NewErrorf("failed to update users for inbounds: %v", err)
+			}
 		}
 	case "tls":
 		err = s.TlsService.Save(tx, act, data, hostname)
@@ -477,7 +549,19 @@ func (s *ConfigService) Save(obj string, act string, data json.RawMessage, initU
 	case "services":
 		err = s.ServicesService.Save(tx, act, data)
 	case "endpoints":
+		held := false
+		if act == "edit" {
+			held, err = s.EndpointService.heldByRoute(tx, data)
+			if err != nil {
+				return nil, err
+			}
+		}
 		err = s.EndpointService.Save(tx, act, data)
+		if err == nil && held {
+			// The running core was not given this edit. An empty config
+			// means the stored one: the core starts again with that.
+			restartWith = json.RawMessage{}
+		}
 	case "config":
 		if len(configBase) > 0 {
 			if err = s.SettingService.checkConfigBase(tx, configBase[0]); err != nil {
@@ -496,7 +580,7 @@ func (s *ConfigService) Save(obj string, act string, data json.RawMessage, initU
 		if err != nil {
 			return nil, err
 		}
-		reloadConfig = true
+		restartWith = json.RawMessage{}
 	case "settings":
 		remarkPrefix := s.SettingService.SubRemarkPrefix(tx)
 		err = s.SettingService.Save(tx, data)
@@ -518,13 +602,13 @@ func (s *ConfigService) Save(obj string, act string, data json.RawMessage, initU
 	}
 
 	dt := time.Now().Unix()
-	err = tx.Create(&model.Changes{
+	err = recordChanges(tx, model.Changes{
 		DateTime: dt,
 		Actor:    loginUser,
 		Key:      obj,
 		Action:   act,
 		Obj:      data,
-	}).Error
+	})
 	if err != nil {
 		return nil, err
 	}
@@ -544,6 +628,31 @@ var revisionEpoch = strconv.FormatInt(time.Now().UnixNano(), 36)
 
 func (s *ConfigService) Revision() string {
 	return revisionEpoch + "-" + strconv.FormatUint(configRevision.Load(), 36)
+}
+
+// revertCore brings the running core back in line with the database when a
+// save that the core had already been given could not be committed. Left
+// alone, the core would go on with a change the operator was just told is not
+// saved, and the next update read from the database would silently undo it.
+// Users can be swapped in place, the way the deplete job does it; every other
+// kind has no in-place undo and needs the core started again. The config
+// object is absent: its restart only happens once the commit went through.
+func (s *ConfigService) revertCore(obj string, inboundIds []uint) {
+	if !corePtr.IsRunning() {
+		return
+	}
+	var err error
+	switch obj {
+	case "clients":
+		if len(inboundIds) > 0 {
+			err = s.InboundService.SyncInboundsUsers(inboundIds)
+		}
+	case "tls", "inbounds", "outbounds", "services", "endpoints":
+		err = s.RestartCore()
+	}
+	if err != nil {
+		logger.Error("failed to revert core after a failed commit: ", err)
+	}
 }
 
 func (s *ConfigService) CheckChanges(lu string) (bool, error) {

@@ -1,7 +1,10 @@
 // Local to the lazy-loaded payment settings page.
 export const payMessages = {
   en: {
-    kartikHint: 'Use a kartik_live_ website key and the Kartik Android app. Transfer amounts exceed plan prices.',
+    publicShop: 'Web storefront',
+    fullMini: 'Mini App · full URL',
+    miniRoute: 'Forward /m/ and /m/stars to the subscription server. If your proxy only forwards the subscription path, use the full URL.',
+    kartikHint: 'Use the live website key and Kartik Android app. Each invoice generates its own public /p/ link. Do not enter a payment link as a key. Pay the exact amount shown.',
     card: 'Card transfer',
     wallet: 'Subscriber wallet',
     save: 'Save payments',
@@ -86,7 +89,10 @@ export const payMessages = {
     empty: 'No invoices yet',
   },
   fa: {
-    kartikHint: 'کلید سایت kartik_live_ و اپ اندروید کارتیک لازم است. مبلغ واریز بیشتر از قیمت بسته است.',
+    publicShop: 'فروشگاه وب',
+    fullMini: 'نشانی کامل مینی‌اپ',
+    miniRoute: 'مسیرهای ‎/m/‎ و ‎/m/stars‎ را به سرور اشتراک هدایت کنید. اگر پروکسی فقط مسیر اشتراک را عبور می‌دهد از نشانی کامل استفاده کنید.',
+    kartikHint: 'کلید زنده وب‌سایت و برنامه اندروید کارتیک لازم است. هر فاکتور لینک عمومی ‎/p/‎ خودش را دارد. لینک پرداخت را جای کلید وارد نکنید. مبلغ نمایش‌داده‌شده را دقیق واریز کنید.',
     card: 'کارت به کارت',
     wallet: 'کیف پول مشترک',
     save: 'ذخیره تنظیمات پرداخت',
@@ -171,7 +177,10 @@ export const payMessages = {
     empty: 'هنوز فاکتوری ثبت نشده',
   },
   ru: {
-    kartikHint: 'Нужны ключ сайта kartik_live_ и приложение Kartik для Android. Сумма перевода выше цены тарифа.',
+    publicShop: 'Веб-магазин',
+    fullMini: 'Мини-приложение · полный URL',
+    miniRoute: 'Перенаправьте /m/ и /m/stars на сервер подписок. Если прокси обслуживает только путь подписки, используйте полный URL.',
+    kartikHint: 'Используйте рабочий ключ сайта и приложение Kartik для Android. Для каждого счёта создаётся отдельная ссылка /p/. Не вводите её вместо ключа. Переводите точную сумму.',
     card: 'Перевод на карту',
     wallet: 'Кошелёк абонента',
     save: 'Сохранить настройки',
@@ -256,7 +265,10 @@ export const payMessages = {
     empty: 'Счетов пока нет',
   },
   vi: {
-    kartikHint: 'Dùng khóa kartik_live_ và ứng dụng Android Kartik. Số tiền chuyển cao hơn giá gói.',
+    publicShop: 'Cửa hàng web',
+    fullMini: 'Mini App · URL đầy đủ',
+    miniRoute: 'Chuyển /m/ và /m/stars tới máy chủ đăng ký. Nếu proxy chỉ chuyển đường dẫn đăng ký, hãy dùng URL đầy đủ.',
+    kartikHint: 'Dùng khóa thật của trang web và ứng dụng Kartik Android. Mỗi hóa đơn có liên kết /p/ riêng. Không nhập liên kết thay cho khóa. Chuyển đúng số tiền hiển thị.',
     card: 'Chuyển khoản',
     wallet: 'Ví thuê bao',
     save: 'Lưu thanh toán',
@@ -341,7 +353,10 @@ export const payMessages = {
     empty: 'Chưa có hóa đơn',
   },
   zhHans: {
-    kartikHint: '使用 kartik_live_ 网站密钥及 Kartik 安卓应用。转账额高于方案价格。',
+    publicShop: '网页商店',
+    fullMini: '小程序完整网址',
+    miniRoute: '将 /m/ 和 /m/stars 转发到订阅服务器。如果代理仅转发订阅路径，请使用完整网址。',
+    kartikHint: '使用正式网站密钥和 Kartik 安卓应用。每张账单生成独立的 /p/ 付款链接。请勿把链接当作密钥。请按显示的准确金额转账。',
     card: '银行卡转账',
     wallet: '订阅钱包',
     save: '保存支付设置',
@@ -426,7 +441,10 @@ export const payMessages = {
     empty: '暂无账单',
   },
   zhHant: {
-    kartikHint: '使用 kartik_live_ 網站金鑰與 Kartik 安卓應用程式。轉帳額高於方案價格。',
+    publicShop: '網頁商店',
+    fullMini: '迷你應用程式完整網址',
+    miniRoute: '將 /m/ 和 /m/stars 轉送至訂閱伺服器。如果代理僅轉送訂閱路徑，請使用完整網址。',
+    kartikHint: '使用正式網站金鑰和 Kartik 安卓應用程式。每張帳單都會產生專屬的 /p/ 付款連結。請勿將連結當成金鑰。請按顯示的確切金額轉帳。',
     card: '銀行卡轉帳',
     wallet: '訂閱錢包',
     save: '儲存付款設定',

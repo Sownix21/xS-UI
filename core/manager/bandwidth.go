@@ -35,15 +35,14 @@ func (c *clockBudget) set(rate uint32) {
 
 type flowPacer struct {
 	*bandwidth
-	ctx  context.Context
-	stop context.CancelFunc
+	group *ipGroup
+	ctx   context.Context
+	stop  context.CancelFunc
 }
 
-func (l *ClientLimits) pacer(ctx context.Context, user string) *flowPacer {
-	l.mu.Lock()
-	defer l.mu.Unlock()
+func newPacer(ctx context.Context, b *bandwidth) *flowPacer {
 	ctx, cancel := context.WithCancel(ctx)
-	return &flowPacer{&l.active[user].speed, ctx, cancel}
+	return &flowPacer{bandwidth: b, ctx: ctx, stop: cancel}
 }
 func (c *clockBudget) wait(ctx context.Context, n int) error {
 	if n <= 0 || c.rate.Load() == 0 {
@@ -81,12 +80,18 @@ func (c *limitConn) Read(p []byte) (int, error) {
 		p = p[:32768]
 	}
 	n, e := c.Conn.Read(p)
+	if n > 0 && !c.pace.group.touch() {
+		return 0, errClientLimit
+	}
 	if err := c.pace.up.wait(c.pace.ctx, n); err != nil {
 		return 0, err
 	}
 	return n, e
 }
 func (c *limitConn) Write(p []byte) (int, error) {
+	if len(p) > 0 && !c.pace.group.touch() {
+		return 0, errClientLimit
+	}
 	if c.pace.down.rate.Load() == 0 {
 		return c.Conn.Write(p)
 	}
@@ -95,6 +100,9 @@ func (c *limitConn) Write(p []byte) (int, error) {
 		size := min(32768, len(p))
 		if err := c.pace.down.wait(c.pace.ctx, size); err != nil {
 			return total, err
+		}
+		if !c.pace.group.touch() {
+			return total, errClientLimit
 		}
 		n, e := c.Conn.Write(p[:size])
 		total += n
@@ -109,11 +117,18 @@ func (c *limitPacketConn) ReadPacket(b *buf.Buffer) (M.Socksaddr, error) {
 	n := b.Len()
 	addr, e := c.PacketConn.ReadPacket(b)
 	if e == nil {
+		if !c.pace.group.touch() {
+			return addr, errClientLimit
+		}
 		e = c.pace.up.wait(c.pace.ctx, b.Len()-n)
 	}
 	return addr, e
 }
 func (c *limitPacketConn) WritePacket(b *buf.Buffer, d M.Socksaddr) error {
+	if !c.pace.group.touch() {
+		b.Release()
+		return errClientLimit
+	}
 	if e := c.pace.down.wait(c.pace.ctx, b.Len()); e != nil {
 		b.Release()
 		return e

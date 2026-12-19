@@ -1,6 +1,6 @@
 # xS-UI
 
-**1.3.1 · Administrator and subscriber guides**
+**1.3.2 · Administrator and subscriber guides** · [Changes and upgrade notes](docs/1.3.2.md)
 
 [English](docs/en/README.md) · [فارسی](docs/fa/README.md) · [Русский](docs/ru/README.md) · [Tiếng Việt](docs/vi/README.md) · [简体中文](docs/zh-Hans/README.md) · [繁體中文](docs/zh-Hant/README.md)
 

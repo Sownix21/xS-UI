@@ -68,41 +68,43 @@ func miniUser(raw, token string, now int64) int64 {
 	}
 	return u.ID
 }
-func registerStore(g *gin.RouterGroup) {
+func registerStore(g, short *gin.RouterGroup) {
 	limit := rate.NewLimiter(3, 25)
-	store := g.Group("/store", func(c *gin.Context) {
+	headers := func(c *gin.Context) {
 		c.Header("Cache-Control", "private, no-store")
 		c.Header("Referrer-Policy", "no-referrer")
 		c.Header("X-Content-Type-Options", "nosniff")
-	})
-	const cookie = "__Host-xs-shop"
-	page := func(c *gin.Context) {
-		if !service.StoreEnabled() {
-			c.Status(404)
-			return
-		}
-		mini := strings.HasSuffix(c.Request.URL.Path, "/mini")
-		key, _ := c.Cookie(cookie)
-		if !mini && len(key) != 32 {
-			key = model.NewAccessToken()
-			c.SetSameSite(http.SameSiteLaxMode)
-			c.SetCookie(cookie, key, 86400*30, "/", "", true, true)
-		}
-		var shop *service.Shop
-		if !mini {
-			shop, _ = service.SubscriberShop(database.GetDB(), &model.Client{Enable: true, PortalKey: key})
-		}
-		nonce := rand.Text()
-		policy := "default-src 'none'; script-src 'nonce-" + nonce + "'; style-src 'unsafe-inline'; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'"
-		if mini {
-			policy = "default-src 'none'; script-src 'nonce-" + nonce + "' https://telegram.org; style-src 'unsafe-inline'; connect-src 'self'; base-uri 'none'; frame-ancestors https://web.telegram.org https://*.telegram.org"
-		}
-		c.Header("Content-Security-Policy", policy)
-		c.Header("Content-Type", "text/html; charset=utf-8")
-		storeView.Execute(c.Writer, gin.H{"Words": shopWords, "Nonce": nonce, "Mini": mini, "Shop": shop})
 	}
-	store.GET("/", page)
-	store.GET("/mini", page)
+	store := g.Group("/store", headers)
+	const cookie = "__Host-xs-shop"
+	page := func(mini bool) gin.HandlerFunc {
+		return func(c *gin.Context) {
+			if !service.StoreEnabled() {
+				c.Status(404)
+				return
+			}
+			key, _ := c.Cookie(cookie)
+			if !mini && len(key) != 32 {
+				key = model.NewAccessToken()
+				c.SetSameSite(http.SameSiteLaxMode)
+				c.SetCookie(cookie, key, 86400*30, "/", "", true, true)
+			}
+			var shop *service.Shop
+			if !mini {
+				shop, _ = service.SubscriberShop(database.GetDB(), &model.Client{Enable: true, PortalKey: key})
+			}
+			nonce := rand.Text()
+			policy := "default-src 'none'; script-src 'nonce-" + nonce + "'; style-src 'unsafe-inline'; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'"
+			if mini {
+				policy = "default-src 'none'; script-src 'nonce-" + nonce + "' https://telegram.org; style-src 'unsafe-inline'; connect-src 'self'; base-uri 'none'; frame-ancestors https://web.telegram.org https://*.telegram.org"
+			}
+			c.Header("Content-Security-Policy", policy)
+			c.Header("Content-Type", "text/html; charset=utf-8")
+			storeView.Execute(c.Writer, gin.H{"Words": shopWords, "Nonce": nonce, "Mini": mini, "Shop": shop})
+		}
+	}
+	store.GET("/", page(false))
+	store.GET("/mini", page(true))
 	store.POST("/checkout", middleware.SameOrigin(), func(c *gin.Context) {
 		if !limit.Allow() {
 			c.Status(429)
@@ -117,7 +119,7 @@ func registerStore(g *gin.RouterGroup) {
 		}
 		c.Status(204)
 	})
-	store.POST("/stars", middleware.SameOrigin(), func(c *gin.Context) {
+	stars := func(c *gin.Context) {
 		if !limit.Allow() || !service.StoreEnabled() {
 			c.Status(429)
 			return
@@ -200,5 +202,12 @@ func registerStore(g *gin.RouterGroup) {
 			return
 		}
 		c.JSON(200, gin.H{"url": link})
-	})
+	}
+	store.POST("/stars", middleware.SameOrigin(), stars)
+	// A short launch URL for BotFather. Serve directly so Telegram's URL
+	// fragment survives and no subscription path or account key is disclosed.
+	if short != nil {
+		short.GET("/", headers, page(true))
+		short.POST("/stars", headers, middleware.SameOrigin(), stars)
+	}
 }

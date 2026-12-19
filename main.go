@@ -3,6 +3,7 @@ package main
 import (
 	_ "embed"
 	"errors"
+	"fmt"
 	"log"
 	"os"
 	"os/signal"
@@ -28,12 +29,18 @@ func runApp() {
 		log.Fatal(err)
 	}
 
+	sigCh := make(chan os.Signal, 1)
+	// Catch SIGHUP before Start. Start brings the panel up and only then
+	// waits for the core, and Restart App or a backup restore in the panel
+	// sends SIGHUP. Uncaught it kills the process, a clean exit to systemd.
+	// Caught, it is held in sigCh and restarts the app after Start returns.
+	signal.Notify(sigCh, syscall.SIGHUP)
+
 	err = panel.Start()
 	if err != nil {
 		log.Fatal(err)
 	}
 
-	sigCh := make(chan os.Signal, 1)
 	// Trap shutdown signals
 	signal.Notify(sigCh, syscall.SIGHUP, syscall.SIGTERM, os.Interrupt)
 	defer signal.Stop(sigCh)
@@ -62,7 +69,12 @@ func runApp() {
 			}
 		case <-service.PanelRestarts():
 		}
-		if err := panel.RestartApp(); err != nil {
+		err := restartApp(panel)
+		if err != nil && !errors.Is(err, app.ErrListenerRestored) && database.RevertImport() {
+			err = restartApp(panel)
+		}
+		database.ImportSettled()
+		if err != nil {
 			if db := database.GetDB(); db != nil {
 				service.RecordEvent(db, "panel.failed", "Restart")
 			}
@@ -73,6 +85,17 @@ func runApp() {
 			logger.Warning("panel restart: ", err)
 		}
 	}
+}
+
+// restartApp restarts the app, and returns a panic as an error: a stored path
+// gin cannot register a route under panics on start.
+func restartApp(a *app.APP) (err error) {
+	defer func() {
+		if r := recover(); r != nil {
+			err = fmt.Errorf("panic: %v", r)
+		}
+	}()
+	return a.RestartApp()
 }
 
 func main() {

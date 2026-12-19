@@ -20,14 +20,15 @@ type SubHandler struct {
 	SubService
 	JsonService
 	ClashService
+	customHeaders []customHeader
 }
 
-func NewSubHandler(g *gin.RouterGroup) {
-	a := &SubHandler{}
-	a.initRouter(g)
+func NewSubHandler(g *gin.RouterGroup, customHeaders ...customHeader) {
+	a := &SubHandler{customHeaders: customHeaders}
+	a.initRouter(g, nil)
 }
 
-func (s *SubHandler) initRouter(g *gin.RouterGroup) {
+func (s *SubHandler) initRouter(g, mini *gin.RouterGroup) {
 	for _, file := range []string{"portal.js", "material.js", "optics.js", "day.webp", "night.webp", "LICENSE"} {
 		g.GET("/_xs-material/"+file, func(c *gin.Context) { c.FileFromFS("material/"+file, http.FS(liquidAssets)) })
 	}
@@ -48,7 +49,7 @@ func (s *SubHandler) initRouter(g *gin.RouterGroup) {
 	})
 	g.GET("/t/:token", s.subs)
 	registerPayments(g)
-	registerStore(g)
+	registerStore(g, mini)
 	g.HEAD("/t/:token", s.subHeaders)
 	g.GET("/:subid", s.subs)
 	g.HEAD("/:subid", s.subHeaders)
@@ -119,6 +120,14 @@ func (s *SubHandler) subHeaders(c *gin.Context) {
 }
 
 func (s *SubHandler) addHeaders(c *gin.Context, headers []string) {
+	// Custom headers from the settings are part of a subscription, so they
+	// are written here, next to the built-in ones, and not for the whole
+	// engine: there they were also sent with the 403 of the domain check
+	// and with the 404/400 for an unknown path or client. They come first
+	// so that a built-in header below still wins over one of the same name.
+	for _, h := range s.customHeaders {
+		c.Writer.Header().Set(h.key, h.value)
+	}
 	c.Writer.Header().Set("Subscription-Userinfo", headers[0])
 	c.Writer.Header().Set("Profile-Update-Interval", headers[1])
 	c.Writer.Header().Set("Profile-Title", headers[2])

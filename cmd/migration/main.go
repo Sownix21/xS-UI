@@ -73,6 +73,9 @@ func MigrateFile(path string) error {
 		}
 	}
 
+	if err := to1_6_12(tx); err != nil {
+		return err
+	}
 	if err := setVersion(tx, currentVersion); err != nil {
 		return fmt.Errorf("update version failed: %w", err)
 	}

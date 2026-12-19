@@ -3,16 +3,23 @@ package manager
 import (
 	"context"
 	"errors"
+	"io"
 	"net"
 	"net/netip"
 	"sync"
 	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/sagernet/sing-box/adapter"
 	M "github.com/sagernet/sing/common/metadata"
 	N "github.com/sagernet/sing/common/network"
 )
+
+func (l *ClientLimits) admit(user string, ip netip.Addr, _ N.CloseHandlerFunc) (N.CloseHandlerFunc, bool) {
+	release, _, ok := l.reserve(context.Background(), user, ip, nil)
+	return release, ok
+}
 
 func TestLimitAdmission(t *testing.T) {
 	l := &ClientLimits{}
@@ -141,4 +148,57 @@ func TestLimitsSharedByTCPAndUDP(t *testing.T) {
 		t.Fatal("closed UDP still occupies an IP")
 	}
 	next.udp(nil)
+}
+
+func TestPrivacyAddressesAndStaleTransport(t *testing.T) {
+	l := new(ClientLimits)
+	l.Replace(map[string]ClientLimit{"alice": {IPs: 1, Connections: 2}})
+	a := netip.MustParseAddr("2001:db8:1:2::1")
+	b := netip.MustParseAddr("2001:db8:1:2:ffff::2%wifi")
+	other := netip.MustParseAddr("2001:db8:1:3::1")
+	conn, peer := net.Pipe()
+	defer peer.Close()
+	defer conn.Close()
+	first, pace, ok := l.reserve(t.Context(), "alice", a, conn)
+	if !ok {
+		t.Fatal("first")
+	}
+	second, ok := l.admit("alice", b, nil)
+	if !ok || l.ActiveIPs()["alice"] != 1 || l.ActiveConnections()["alice"] != 2 {
+		t.Fatal("privacy address consumed another slot")
+	}
+	idle := ledgerSeconds() - 600
+	pace.group.last.Store(idle)
+	stream := &limitConn{conn, first, pace}
+	go peer.Write([]byte{1})
+	if _, err := stream.Read(make([]byte, 1)); err != nil {
+		t.Fatal(err)
+	}
+	if _, ok = l.admit("alice", other, nil); ok {
+		t.Fatal("active group reclaimed")
+	}
+	pace.group.last.Store(idle)
+	next, ok := l.admit("alice", other, nil)
+	if !ok || l.ActiveConnections()["alice"] != 1 {
+		t.Fatal("stale group retained")
+	}
+	peer.SetReadDeadline(time.Now().Add(time.Second))
+	if _, err := peer.Read(make([]byte, 1)); !errors.Is(err, io.EOF) {
+		t.Fatalf("stale connection open: %v", err)
+	}
+	if _, err := stream.Write([]byte{2}); !errors.Is(err, errClientLimit) {
+		t.Fatal("retired flow resumed")
+	}
+	next(nil)
+	fresh, ok := l.admit("alice", a, nil)
+	first(nil)
+	second(nil)
+	if !ok || l.ActiveConnections()["alice"] != 1 {
+		t.Fatal("late callback released replacement")
+	}
+	l.Replace(map[string]ClientLimit{"alice": {IPs: 2}})
+	if len(l.RecentIPRejections()) != 0 {
+		t.Fatal("stale refusal after limit edit")
+	}
+	fresh(nil)
 }

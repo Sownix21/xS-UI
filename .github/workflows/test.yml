@@ -65,11 +65,9 @@ jobs:
           key: go-build-${{ runner.os }}-lint-${{ hashFiles('go.sum', 'build-tags.sh') }}
           restore-keys: go-build-${{ runner.os }}-lint-
 
-      # Every module, not only the host's: the release builds restore this
-      # same key and need the other platforms' cronet libraries in it.
       - name: Download Go modules
         if: steps.go-mod-cache.outputs.cache-hit != 'true'
-        run: go mod download
+        run: sh download-modules.sh test
 
       - name: Save Go module cache
         if: github.ref == 'refs/heads/main' && steps.go-mod-cache.outputs.cache-hit != 'true'

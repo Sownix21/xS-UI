@@ -1,15 +1,19 @@
 package core
 
 import (
-	panelAnytls "github.com/Sownix21/xS-UI/core/protocol/anytls"
-	panelHysteria "github.com/Sownix21/xS-UI/core/protocol/hysteria"
-	panelHysteria2 "github.com/Sownix21/xS-UI/core/protocol/hysteria2"
-	panelShadowsocks "github.com/Sownix21/xS-UI/core/protocol/shadowsocks"
-	panelSnell "github.com/Sownix21/xS-UI/core/protocol/snell"
-	panelTrojan "github.com/Sownix21/xS-UI/core/protocol/trojan"
-	panelTuic "github.com/Sownix21/xS-UI/core/protocol/tuic"
-	panelVless "github.com/Sownix21/xS-UI/core/protocol/vless"
-	panelVmess "github.com/Sownix21/xS-UI/core/protocol/vmess"
+	suiAnytls "github.com/Sownix21/xS-UI/core/protocol/anytls"
+	suiHttp "github.com/Sownix21/xS-UI/core/protocol/http"
+	suiHysteria "github.com/Sownix21/xS-UI/core/protocol/hysteria"
+	suiHysteria2 "github.com/Sownix21/xS-UI/core/protocol/hysteria2"
+	suiMixed "github.com/Sownix21/xS-UI/core/protocol/mixed"
+	suiNaive "github.com/Sownix21/xS-UI/core/protocol/naive"
+	suiShadowsocks "github.com/Sownix21/xS-UI/core/protocol/shadowsocks"
+	suiSnell "github.com/Sownix21/xS-UI/core/protocol/snell"
+	suiSocks "github.com/Sownix21/xS-UI/core/protocol/socks"
+	suiTrojan "github.com/Sownix21/xS-UI/core/protocol/trojan"
+	suiTuic "github.com/Sownix21/xS-UI/core/protocol/tuic"
+	suiVless "github.com/Sownix21/xS-UI/core/protocol/vless"
+	suiVmess "github.com/Sownix21/xS-UI/core/protocol/vmess"
 
 	sbCertificate "github.com/sagernet/sing-box/adapter/certificate"
 	"github.com/sagernet/sing-box/adapter/endpoint"
@@ -32,8 +36,6 @@ import (
 	"github.com/sagernet/sing-box/protocol/http"
 	"github.com/sagernet/sing-box/protocol/hysteria"
 	"github.com/sagernet/sing-box/protocol/hysteria2"
-	"github.com/sagernet/sing-box/protocol/mixed"
-	"github.com/sagernet/sing-box/protocol/naive"
 	_ "github.com/sagernet/sing-box/protocol/naive/quic"
 	"github.com/sagernet/sing-box/protocol/redirect"
 	"github.com/sagernet/sing-box/protocol/shadowsocks"
@@ -49,11 +51,8 @@ import (
 	"github.com/sagernet/sing-box/protocol/vmess"
 	"github.com/sagernet/sing-box/protocol/wireguard"
 	"github.com/sagernet/sing-box/service/api"
-	"github.com/sagernet/sing-box/service/ccm"
-	"github.com/sagernet/sing-box/service/ocm"
 	originca "github.com/sagernet/sing-box/service/origin_ca"
 	"github.com/sagernet/sing-box/service/resolved"
-	"github.com/sagernet/sing-box/service/ssmapi"
 	_ "github.com/sagernet/sing-box/transport/v2rayquic"
 )
 
@@ -65,22 +64,22 @@ func InboundRegistry() *inbound.Registry {
 	redirect.RegisterTProxy(registry)
 	direct.RegisterInbound(registry)
 
-	socks.RegisterInbound(registry)
-	http.RegisterInbound(registry)
-	mixed.RegisterInbound(registry)
+	suiSocks.RegisterInbound(registry)
+	suiHttp.RegisterInbound(registry)
+	suiMixed.RegisterInbound(registry)
 
-	panelShadowsocks.RegisterInbound(registry)
-	panelSnell.RegisterInbound(registry)
-	panelVmess.RegisterInbound(registry)
-	panelTrojan.RegisterInbound(registry)
-	naive.RegisterInbound(registry)
+	suiShadowsocks.RegisterInbound(registry)
+	suiSnell.RegisterInbound(registry)
+	suiVmess.RegisterInbound(registry)
+	suiTrojan.RegisterInbound(registry)
+	suiNaive.RegisterInbound(registry)
 	shadowtls.RegisterInbound(registry)
-	panelVless.RegisterInbound(registry)
-	panelAnytls.RegisterInbound(registry)
+	suiVless.RegisterInbound(registry)
+	suiAnytls.RegisterInbound(registry)
 
-	panelHysteria.RegisterInbound(registry)
-	panelTuic.RegisterInbound(registry)
-	panelHysteria2.RegisterInbound(registry)
+	suiHysteria.RegisterInbound(registry)
+	suiTuic.RegisterInbound(registry)
+	suiHysteria2.RegisterInbound(registry)
 
 	registerCloudflaredInbound(registry)
 
@@ -157,12 +156,10 @@ func ServiceRegistry() *service.Registry {
 
 	api.RegisterService(registry)
 	resolved.RegisterService(registry)
-	ssmapi.RegisterService(registry)
+	registerSSMAPIService(registry)
 	hysteria2.RegisterRealmService(registry)
 
 	registerDERPService(registry)
-	ccm.RegisterService(registry)
-	ocm.RegisterService(registry)
 	registerOOMKillerService(registry)
 	registerUSBIPServices(registry)
 

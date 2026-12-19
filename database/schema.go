@@ -2,6 +2,7 @@ package database
 
 import (
 	"github.com/Sownix21/xS-UI/database/model"
+	"reflect"
 
 	"gorm.io/gorm"
 )
@@ -13,7 +14,8 @@ type table struct {
 	// name is what the backup endpoint's exclude parameter matches on.
 	name  string
 	model any
-	// copyRows moves every row of this table from src to dst.
+	// copyRows moves every row of this table from src to dst. A table that is
+	// migrated but kept out of backups has none: it is nil.
 	copyRows func(src, dst *gorm.DB) error
 }
 
@@ -24,7 +26,7 @@ func schema() []table {
 		{"devices", &model.Device{}, copyRows[model.Device]},
 		{"events", &model.Event{}, copyRows[model.Event]},
 		{"factors", &model.Factor{}, copyRows[model.Factor]},
-		{"login_records", &model.LoginRecord{}, copyRows[model.LoginRecord]},
+		{"login_records", &model.LoginRecord{}, nil},
 		{"bans", &model.Ban{}, copyRows[model.Ban]},
 		{"deposits", &model.Deposit{}, copyRows[model.Deposit]},
 		{"renewals", &model.Renewal{}, copyRows[model.Renewal]},
@@ -44,6 +46,9 @@ func schema() []table {
 		{"stats", &model.Stats{}, copyRows[model.Stats]},
 		{"clients", &model.Client{}, copyRows[model.Client]},
 		{"changes", &model.Changes{}, copyRows[model.Changes]},
+		// Who is signed in to this panel right now is not configuration. A
+		// backup leaves it out, and a restore carries the live rows over
+		// instead (see importDB).
 	}
 }
 
@@ -65,5 +70,21 @@ func copyRows[T any](src, dst *gorm.DB) error {
 	if len(rows) == 0 {
 		return nil
 	}
-	return dst.Save(rows).Error
+	// The rows go in as column values rather than as structs. Handed a struct,
+	// Create cannot tell a zero value from a field nobody set and writes the
+	// column default instead, so a disabled inbound (enable false, default
+	// true) was enabled in every backup and a restore brought it back up.
+	stmt := &gorm.Statement{DB: dst}
+	if err := stmt.Parse(new(T)); err != nil {
+		return err
+	}
+	values := make([]map[string]any, len(rows))
+	for i := range rows {
+		row := reflect.ValueOf(&rows[i]).Elem()
+		values[i] = make(map[string]any, len(stmt.Schema.DBNames))
+		for _, column := range stmt.Schema.DBNames {
+			values[i][column], _ = stmt.Schema.FieldsByDBName[column].ValueOf(dst.Statement.Context, row)
+		}
+	}
+	return dst.Table(stmt.Schema.Table).Create(values).Error
 }

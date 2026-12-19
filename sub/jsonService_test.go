@@ -258,7 +258,7 @@ func TestNestedTemplatePreservesResolverAndValidatesDNSRules(t *testing.T) {
 			t.Fatal(err)
 		}
 		config := map[string]any{}
-		err = (&JsonService{}).addOthers(&config)
+		err = (&JsonService{}).addOthers(&config, map[string]bool{"nested": true})
 		return config, err
 	}
 	config, err := apply()
