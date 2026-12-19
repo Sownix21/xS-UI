@@ -249,12 +249,63 @@
   nav{flex-wrap:wrap}header{flex-wrap:wrap}</style>
   {{template "skin" .}}
 <style>
-.center article{padding:1rem 0;display:grid;gap:.55rem;border-top:1px solid currentColor;color:inherit;overflow-wrap:anywhere}
-.center .actions{display:flex;align-items:center;flex-wrap:wrap;gap:.6rem}
-.center a{color:inherit;text-underline-offset:.2em}
-.center p{font-size:.94rem;line-height:1.55;white-space:pre-line}
-.center select{font:inherit;color:inherit;background:transparent;padding:.55rem 1rem;border:1px solid;border-radius:1rem}
-.center option{color:CanvasText;background:Canvas}
+    #groups {grid-template-columns:minmax(0,1fr);overflow-wrap:anywhere}
+    .center {container-type:inline-size}
+    .center .app-heading, .center article, .center .app-name {
+      display:flex;
+      flex-wrap:wrap;
+      align-items:center;
+      gap:.625rem;
+    }
+    .center .app-heading, .center article {justify-content:space-between}
+    .center h2 {margin:0}
+    .center select {
+      max-width:100%;
+      min-height:44px;
+      padding:.5rem .9rem;
+      font:inherit;
+      color:inherit;
+      background:transparent;
+      border:1px solid var(--edge);
+      border-radius:.85rem;
+      cursor:pointer;
+    }
+    .center select:focus-visible {outline:2px solid var(--mint);outline-offset:2px}
+    .center option {color:CanvasText;background:Canvas}
+    .center p {font-size:.94rem;line-height:1.55;white-space:pre-line;margin:.5rem 0 0}
+    .center .app-guide {color:var(--muted);margin:.8rem 0 1.2rem}
+    .center article {padding:1rem 0;border-top:1px solid var(--edge)}
+    .center article:last-child {padding-bottom:0}
+    .center .app-info {flex:1 1 12rem;min-width:0}
+    .center .scan-only {
+      color:var(--mint);
+      border:1px solid var(--edge);
+      border-radius:1rem;
+      padding:.1rem .55rem;
+      font-size:.78rem;
+    }
+    .center .actions {gap:.5rem;max-width:100%}
+    .center .actions > * {
+      display:inline-flex;
+      align-items:center;
+      justify-content:center;
+      min-height:44px;
+      min-width:44px;
+      max-width:100%;
+      padding:.5rem .85rem;
+      font-weight:550;
+    }
+    .center .actions a {text-decoration:none;border-radius:5rem;border:1px solid var(--edge)}
+    .center .actions a:hover {background:var(--tint)}
+    .terminal .center :is(select,a), .ledger .center :is(select,a), .console .center :is(select,a) {border-radius:4px}
+    @container (max-width:32rem) {
+      .center .app-info {flex-basis:100%}
+      .center .actions {width:100%}
+      .center .actions > * {flex:auto;padding-inline:.6rem}
+    }
+    @container (max-width:22rem) {
+      .center select {width:100%}
+    }
 </style></head>
 
 <body>
@@ -347,35 +398,58 @@
     function center(t){
       const box=el('section','');
       box.className='panel center';
-      box.append(el('h2',t.appCenter));
+      const heading=el('div','');
+      heading.className='app-heading';
       const select=el('select','');
       select.setAttribute('aria-label',t.platform);
       for(const os of ['Android','iOS','Windows','macOS','Linux'])select.add(new Option(os,os,false,os===platform));
-      select.onchange=()=>{platform=select.value;render()};
-      box.append(select,el('p',t.install));
-      let shown=0;
-      for(const app of [...(data.imports||[])].sort((a,b)=>Number(b.Recommended)-Number(a.Recommended)||a.Rank-b.Rank)){
-        const download=app.Downloads?.[platform];
-        if(!download&&Object.keys(app.Downloads||{}).length)continue;
-        const card=el('article','');
-        card.append(el('b',(app.Recommended?'★ ':'')+(app.ID==='json'?'JSON · URL':app.Name)+(app.QR&&!app.URL&&!app.Launch?' · '+t.scanOnly:'')+(app.Minimum?' ≥ '+app.Minimum:'')));
-        if(app.Protocols?.length)card.append(el('small',app.Protocols.join(' · ')));
-        if(app.Guide)card.append(el('p',app.Guide));
-        if(data.stats.strict&&data.stats.deviceLimit&&!app.HWID)card.append(el('p','⚠ '+t.hwidHint));
-        const actions=el('div','');
-        actions.className='actions';
-        if(download){
-          const link=el('a',t.downloadApp);
-          link.href=download;link.rel="noopener noreferrer";link.target="_blank";actions.append(link)
+      heading.append(el('h2',t.appCenter),select);
+      const guide=el('p',t.install);
+      guide.className='app-guide';
+      const list=el('div','');
+      list.setAttribute('aria-live','polite');
+      box.append(heading,guide,list);
+      const apps=[...(data.imports||[])].sort((a,b)=>Number(b.Recommended)-Number(a.Recommended)||a.Rank-b.Rank);
+      function showApps(){
+        list.replaceChildren();
+        for(const app of apps){
+          const download=app.Downloads?.[platform];
+          if(!download&&Object.keys(app.Downloads||{}).length)continue;
+          const card=el('article','');
+          const info=el('div','');
+          info.className='app-info';
+          const name=el('div','');
+          name.className='app-name';
+          const title=el('b',(app.Recommended?'★ ':'')+(app.ID==='json'?'JSON · URL':app.Name)+(app.Minimum?' ≥ '+app.Minimum:''));
+          title.dir='auto';
+          name.append(title);
+          if(app.QR&&!app.URL&&!app.Launch){
+            const badge=el('span',t.scanOnly);
+            badge.className='scan-only';
+            name.append(badge)
+          }
+          info.append(name);
+          if(app.Protocols?.length)info.append(el('small',app.Protocols.join(' · ')));
+          if(app.Guide)info.append(el('p',app.Guide));
+          if(data.stats.strict&&data.stats.deviceLimit&&!app.HWID)info.append(el('p','⚠ '+t.hwidHint));
+          const actions=el('div','');
+          actions.className='actions';
+          if(download){
+            const link=el('a',t.downloadApp);
+            link.href=download;link.rel="noopener noreferrer";link.target="_blank";actions.append(link)
+          }
+          for(const [label,handler] of [
+            [t.copy,app.URL&&(()=>copy(app.URL))],
+            ['QR',app.QR&&(()=>qr(app.Index))],
+            [t.launch,app.Launch&&(()=>location.assign(app.Launch))]
+          ])if(handler){const button=el('button',label);button.onclick=handler;actions.append(button)}
+          card.append(info,actions);
+          list.append(card)
         }
-        for(const [label,handler] of [
-          [t.copy,app.URL&&(()=>copy(app.URL))],
-          ['QR',app.QR&&(()=>qr(app.Index))],
-          [t.launch,app.Launch&&(()=>location.assign(app.Launch))]
-        ])if(handler){const button=el('button',label);button.onclick=handler;actions.append(button)}
-        card.append(actions);box.append(card);shown++
+        if(!list.childElementCount)list.append(el('p',t.noneEligible))
       }
-      if(!shown)box.append(el('p',t.noneEligible));
+      select.onchange=()=>{platform=select.value;showApps()};
+      showApps();
       byId('groups').append(box)
     }
     function render() {
