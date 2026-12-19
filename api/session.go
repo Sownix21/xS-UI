@@ -14,7 +14,8 @@ import (
 )
 
 const (
-	loginUser = "LOGIN_USER"
+	SessionCookieName = "xs-ui"
+	loginUser         = "LOGIN_USER"
 )
 
 func init() {

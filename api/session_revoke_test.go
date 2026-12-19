@@ -35,7 +35,7 @@ func panelRequest(t *testing.T, srv *httptest.Server, method, path string, form 
 	body, _ := io.ReadAll(resp.Body)
 	setCookie := ""
 	for _, c := range resp.Cookies() {
-		if c.Name == "xs-ui" && c.MaxAge >= 0 {
+		if c.Name == SessionCookieName && c.MaxAge >= 0 {
 			setCookie = c.Name + "=" + c.Value
 		}
 	}

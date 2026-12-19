@@ -85,7 +85,7 @@ func TestImportRefusesSchemaThatRebuildsIntoStatements(t *testing.T) {
 				t.Fatal(err)
 			}
 
-			if _, err := importDB(uploadFile{bytes.NewReader(contents)}); err == nil {
+			if _, err := ImportDB(uploadFile{bytes.NewReader(contents)}); err == nil {
 				t.Error("the import was accepted")
 			}
 			if _, err := os.Stat(planted); !os.IsNotExist(err) {

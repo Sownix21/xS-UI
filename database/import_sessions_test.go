@@ -62,7 +62,7 @@ func TestImportKeepsTheLiveSessions(t *testing.T) {
 				t.Fatal(err)
 			}
 
-			if _, err := importDB(uploadFile{bytes.NewReader(upload)}); err != nil {
+			if _, err := ImportDB(uploadFile{bytes.NewReader(upload)}); err != nil {
 				t.Fatalf("import: %v", err)
 			}
 			var records []model.LoginRecord

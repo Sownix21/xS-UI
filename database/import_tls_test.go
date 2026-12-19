@@ -146,7 +146,7 @@ func TestImportClearsCertificatesThisServerCannotLoad(t *testing.T) {
 				t.Fatal(err)
 			}
 
-			cleared, err := importDB(uploadFile{bytes.NewReader(backup)})
+			cleared, err := ImportDB(uploadFile{bytes.NewReader(backup)})
 			if err != nil {
 				t.Fatalf("import: %v", err)
 			}
@@ -218,7 +218,7 @@ func TestRestoreKeepsHeadersAndRules(t *testing.T) {
 	if err := db.Exec("DELETE FROM settings WHERE key <> 'version'").Error; err != nil {
 		t.Fatal(err)
 	}
-	if _, err := importDB(uploadFile{bytes.NewReader(backup)}); err != nil {
+	if _, err := ImportDB(uploadFile{bytes.NewReader(backup)}); err != nil {
 		t.Fatalf("import: %v", err)
 	}
 
@@ -292,7 +292,7 @@ func TestImportsInOneSecondKeepThePreImportDatabase(t *testing.T) {
 
 	const imports = 3
 	for i := 0; i < imports; i++ {
-		if _, err := importDB(uploadFile{bytes.NewReader(backup)}); err != nil {
+		if _, err := ImportDB(uploadFile{bytes.NewReader(backup)}); err != nil {
 			t.Fatalf("import %d: %v", i+1, err)
 		}
 	}
@@ -320,7 +320,7 @@ func TestImportsAtOnceKeepThePreImportDatabase(t *testing.T) {
 		wg.Add(1)
 		go func(i int) {
 			defer wg.Done()
-			_, errs[i] = importDB(uploadFile{bytes.NewReader(backup)})
+			_, errs[i] = ImportDB(uploadFile{bytes.NewReader(backup)})
 		}(i)
 	}
 	wg.Wait()

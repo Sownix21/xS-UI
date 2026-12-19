@@ -98,7 +98,7 @@ func (s *Server) initRouter() (http.Handler, error) {
 	// response rewrote the cookie as a session cookie, so "remember me" lasted
 	// until the browser was closed whatever the operator configured.
 	store := api.NewSessionStore(secret, sessionMaxAge)
-	engine.Use(sessions.Sessions("xs-ui", store))
+	engine.Use(sessions.Sessions(api.SessionCookieName, store))
 
 	// The panel is an admin surface: nothing may frame it, guess its
 	// content types, or learn panel URLs from a Referer. A page the

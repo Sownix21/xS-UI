@@ -75,7 +75,7 @@ func TestImportPutsTheDatabaseBackWhenTheMigrationPanics(t *testing.T) {
 				t.Error("the panic must still reach the caller")
 			}
 		}()
-		_, _ = importDB(uploadFile{bytes.NewReader(backup)})
+		_, _ = ImportDB(uploadFile{bytes.NewReader(backup)})
 	}()
 
 	var clients int64
@@ -106,7 +106,7 @@ func TestImportOfBackupWithNullClientConfig(t *testing.T) {
 	closeCurrentDBOnCleanup(t)
 	backup := backupWithClient(t, "someone", `null`)
 
-	if _, err := importDB(uploadFile{bytes.NewReader(backup)}); err != nil {
+	if _, err := ImportDB(uploadFile{bytes.NewReader(backup)}); err != nil {
 		t.Fatalf("import: %v", err)
 	}
 

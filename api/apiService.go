@@ -507,6 +507,12 @@ func (a *ApiService) ImportDb(c *gin.Context) {
 		return
 	}
 	a.ConfigService.InvalidateLoadedConfig()
+	// Use the panel event loop on all platforms. A self-signal killed the
+	// Windows process and bypassed listener recovery and import rollback.
+	if err := a.PanelService.RestartPanel(3 * time.Second); err != nil {
+		jsonMsg(c, "", err)
+		return
+	}
 	if cleared == nil {
 		cleared = []string{}
 	}

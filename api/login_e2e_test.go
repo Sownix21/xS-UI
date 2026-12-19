@@ -50,7 +50,7 @@ func loginEngineWithSessionAge(t *testing.T, maxAgeMinutes int) *gin.Engine {
 	})
 
 	engine := gin.New()
-	engine.Use(sessions.Sessions("xs-ui", NewSessionStore([]byte(testSecret), maxAgeMinutes)))
+	engine.Use(sessions.Sessions(SessionCookieName, NewSessionStore([]byte(testSecret), maxAgeMinutes)))
 
 	apiv2 := NewAPIv2Handler(engine.Group("/apiv2"))
 	NewAPIHandler(engine.Group("/api", middleware.SameOrigin()), apiv2)
@@ -60,11 +60,11 @@ func loginEngineWithSessionAge(t *testing.T, maxAgeMinutes int) *gin.Engine {
 func findSessionCookie(t *testing.T, resp *http.Response) *http.Cookie {
 	t.Helper()
 	for _, c := range resp.Cookies() {
-		if c.Name == "xs-ui" {
+		if c.Name == SessionCookieName {
 			return c
 		}
 	}
-	t.Fatalf("no xs-ui cookie in the login response (status %d, cookies %v)", resp.StatusCode, resp.Cookies())
+	t.Fatalf("no %s cookie in the login response (status %d)", SessionCookieName, resp.StatusCode)
 	return nil
 }
 

@@ -33,7 +33,7 @@ func TestRevertImportBringsThePreviousDatabaseBack(t *testing.T) {
 	if RevertImport() {
 		t.Fatal("reverted with no import to revert")
 	}
-	if _, err := importDB(uploadFile{bytes.NewReader(backup)}); err != nil {
+	if _, err := ImportDB(uploadFile{bytes.NewReader(backup)}); err != nil {
 		t.Fatalf("import: %v", err)
 	}
 	var clients int64

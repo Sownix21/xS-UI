@@ -7,10 +7,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
-	"os/signal"
-	"runtime"
 	"strings"
-	"syscall"
 	"testing"
 
 	"github.com/Sownix21/xS-UI/config"
@@ -19,7 +16,6 @@ import (
 	"github.com/Sownix21/xS-UI/middleware"
 
 	"github.com/gin-contrib/sessions"
-	"github.com/gin-contrib/sessions/cookie"
 	"github.com/gin-gonic/gin"
 )
 
@@ -28,12 +24,6 @@ import (
 // previousToken; the backup that is returned knows only importedToken.
 func importTestServer(t *testing.T, previousToken, importedToken string) (*httptest.Server, []byte) {
 	t.Helper()
-	if runtime.GOOS == "windows" {
-		t.Skip("on Windows importdb restarts the panel by killing its own process")
-	}
-	// Three seconds after an import the process, here the test binary, gets SIGHUP.
-	signal.Ignore(syscall.SIGHUP)
-
 	t.Setenv("SUI_DB_FOLDER", t.TempDir())
 	if err := database.InitDB(config.GetDBPath()); err != nil {
 		t.Fatal(err)
@@ -71,9 +61,7 @@ func importTestServer(t *testing.T, previousToken, importedToken string) (*httpt
 	}
 
 	engine := gin.New()
-	store := cookie.NewStore([]byte("test-secret-not-used-anywhere-else"))
-	store.Options(BaseSessionOptions(0))
-	engine.Use(sessions.Sessions("s-ui", store))
+	engine.Use(sessions.Sessions(SessionCookieName, NewSessionStore([]byte(testSecret), 0)))
 
 	apiv2 := NewAPIv2Handler(engine.Group("/apiv2"))
 	NewAPIHandler(engine.Group("/api", middleware.SameOrigin()), apiv2)

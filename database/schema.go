@@ -26,6 +26,7 @@ func schema() []table {
 		{"devices", &model.Device{}, copyRows[model.Device]},
 		{"events", &model.Event{}, copyRows[model.Event]},
 		{"factors", &model.Factor{}, copyRows[model.Factor]},
+		// ImportDB keeps active logins from this host and discards uploaded sessions.
 		{"login_records", &model.LoginRecord{}, nil},
 		{"bans", &model.Ban{}, copyRows[model.Ban]},
 		{"deposits", &model.Deposit{}, copyRows[model.Deposit]},
@@ -46,9 +47,6 @@ func schema() []table {
 		{"stats", &model.Stats{}, copyRows[model.Stats]},
 		{"clients", &model.Client{}, copyRows[model.Client]},
 		{"changes", &model.Changes{}, copyRows[model.Changes]},
-		// Who is signed in to this panel right now is not configuration. A
-		// backup leaves it out, and a restore carries the live rows over
-		// instead (see importDB).
 	}
 }
 

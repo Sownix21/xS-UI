@@ -58,7 +58,7 @@ func TestRestoreUpstreamAndPanelBackups(t *testing.T) {
 			t.Fatal(err)
 		}
 		defer f.Close()
-		if _, err := importDB(f); err != nil {
+		if _, err := ImportDB(f); err != nil {
 			t.Fatal(err)
 		}
 	}

@@ -7,10 +7,8 @@ import (
 	"mime/multipart"
 	"os"
 	"path/filepath"
-	"runtime"
 	"strings"
 	"sync"
-	"syscall"
 	"time"
 
 	"github.com/Sownix21/xS-UI/cmd/migration"
@@ -124,23 +122,6 @@ func GetDb(exclude string) ([]byte, error) {
 	return os.ReadFile(dbPath)
 }
 
-// ImportDB replaces the live database with the upload and restarts the app.
-// It returns the TLS settings it had to clear because this server cannot load
-// the certificate they point at (see clearUnusableTLS).
-func ImportDB(file multipart.File) ([]string, error) {
-	cleared, err := importDB(file)
-	if err != nil {
-		return nil, err
-	}
-
-	// Restart app
-	if err = SendSighup(); err != nil {
-		return cleared, common.NewErrorf("Error restarting app: %v", err)
-	}
-
-	return cleared, nil
-}
-
 // importMu serializes imports. They all share the live database file, the
 // .temp copy of the upload and, inside one second, the name the replaced
 // database is saved under, so two running together move and remove files the
@@ -150,7 +131,9 @@ var importMu sync.Mutex
 // migrateDb is a variable so that a test can swap the migration for its own.
 var migrateDb = migration.MigrateDb
 
-func importDB(file multipart.File) ([]string, error) {
+// ImportDB replaces the live database and reports TLS settings cleared on this host.
+// The caller schedules a panel restart after a successful import.
+func ImportDB(file multipart.File) ([]string, error) {
 	importMu.Lock()
 	defer importMu.Unlock()
 
@@ -530,26 +513,4 @@ func IsSQLiteDB(file io.Reader) (bool, error) {
 		return false, err
 	}
 	return bytes.Equal(buf, signature), nil
-}
-
-func SendSighup() error {
-	// Get the current process
-	process, err := os.FindProcess(os.Getpid())
-	if err != nil {
-		return err
-	}
-
-	// Send SIGHUP to the current process
-	go func() {
-		time.Sleep(3 * time.Second)
-		if runtime.GOOS == "windows" {
-			err = process.Kill()
-		} else {
-			err = process.Signal(syscall.SIGHUP)
-		}
-		if err != nil {
-			logger.Error("send signal SIGHUP failed:", err)
-		}
-	}()
-	return nil
 }
