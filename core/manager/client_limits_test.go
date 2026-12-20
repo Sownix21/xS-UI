@@ -202,3 +202,55 @@ func TestPrivacyAddressesAndStaleTransport(t *testing.T) {
 	}
 	fresh(nil)
 }
+
+type strikeTestPolicy struct{ count int }
+
+func (p *strikeTestPolicy) Blocked(_ netip.Addr) bool { return p.count > 0 }
+func (p *strikeTestPolicy) Admitted(_ netip.Addr)     {}
+func (p *strikeTestPolicy) Refused(_ netip.Addr) bool { p.count++; return true }
+
+func TestSuspensionRetiresActiveFlows(t *testing.T) {
+	p := new(strikeTestPolicy)
+	l := new(ClientLimits)
+	l.Replace(map[string]ClientLimit{"alice": {IPs: 1, Connections: 1, Policy: p}})
+	a := netip.MustParseAddr("192.0.2.1")
+	b := netip.MustParseAddr("192.0.2.2")
+	conn, peer := net.Pipe()
+	defer conn.Close()
+	defer peer.Close()
+	done, _, ok := l.reserve(t.Context(), "alice", a, conn)
+	if !ok {
+		t.Fatal("first admission")
+	}
+	if _, ok = l.admit("alice", a, nil); ok || p.count != 0 {
+		t.Fatal("connection denial counted as IP refusal")
+	}
+	if _, ok = l.admit("alice", b, nil); ok || p.count != 1 {
+		t.Fatal("missing strike")
+	}
+	peer.SetReadDeadline(time.Now().Add(time.Second))
+	if _, err := peer.Read(make([]byte, 1)); err != io.EOF {
+		t.Fatal(err)
+	}
+	if l.ActiveConnections()["alice"] != 0 || l.ActiveIPs()["alice"] != 0 {
+		t.Fatal("suspended client retained reservations")
+	}
+	if _, ok = l.admit("alice", a, nil); ok || p.count != 1 {
+		t.Fatal("suspended client re-entered or accrued strikes")
+	}
+	bob, ok := l.admit("bob", b, nil)
+	if !ok {
+		t.Fatal("unrelated client blocked")
+	}
+	bob(nil)
+	p.count = 0
+	next, ok := l.admit("alice", a, nil)
+	if !ok {
+		t.Fatal("restore failed")
+	}
+	done(nil)
+	if l.ActiveConnections()["alice"] != 1 {
+		t.Fatal("late close released replacement")
+	}
+	next(nil)
+}

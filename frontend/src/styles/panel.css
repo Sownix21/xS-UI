@@ -132,6 +132,15 @@
   background: rgba(var(--v-theme-surface), .54); border: 1px dashed var(--edge); border-radius: 20px; color: var(--quiet); }
 .clients-table.v-table { border: 1px solid var(--edge); box-shadow: var(--glass-shadow); }
 .client-name { font: inherit; font-weight: 650; text-align: start; color: rgb(var(--v-theme-primary)); }
+.client-penalty {
+  display: grid;
+  justify-items: start;
+  gap: .35rem;
+  margin-block: .4rem;
+  max-inline-size: 15em;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
 .client-limits { display: grid; color: var(--quiet); white-space: nowrap; }
 
 .metric-details.v-row {

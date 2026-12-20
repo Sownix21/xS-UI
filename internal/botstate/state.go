@@ -10,6 +10,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 )
 
@@ -142,6 +143,14 @@ func Restore(dir string, data []byte) error {
 
 // Read only this user's current bot assignments, never trust Mini App client IDs.
 func Assigned(dir string, uid int64) ([]uint, error) {
+	users, err := assignments(dir)
+	if err != nil {
+		return nil, err
+	}
+	return clientIDs(users[strconv.FormatInt(uid, 10)]), nil
+}
+
+func assignments(dir string) (map[string]json.RawMessage, error) {
 	path, e := localPath(dir, "assignments.json")
 	if e != nil {
 		return nil, e
@@ -173,9 +182,12 @@ func Assigned(dir string, uid int64) ([]uint, error) {
 			return nil, errors.New("invalid assignments")
 		}
 	}
-	raw, ok := users[strconv.FormatInt(uid, 10)]
-	if !ok {
-		return nil, nil
+	return users, nil
+}
+
+func clientIDs(raw json.RawMessage) []uint {
+	if len(raw) == 0 {
+		return nil
 	}
 	var ids []json.RawMessage
 	if json.Unmarshal(raw, &ids) != nil {
@@ -191,5 +203,42 @@ func Assigned(dir string, uid int64) ([]uint, error) {
 			out = append(out, uint(id))
 		}
 	}
-	return out, nil
+	return out
+}
+
+// LinkedUsers accepts the same legacy and current assignment files as Assigned.
+func LinkedUsers(dir string, client uint) ([]int64, error) {
+	users, err := assignments(dir)
+	if err != nil {
+		return nil, err
+	}
+	var recipients []int64
+	for key, raw := range users {
+		uid, err := strconv.ParseInt(key, 10, 64)
+		if err == nil && uid > 0 && key == strconv.FormatInt(uid, 10) && slices.Contains(clientIDs(raw), client) {
+			recipients = append(recipients, uid)
+		}
+	}
+	return recipients, nil
+}
+
+func Language(dir string, uid int64) (string, error) {
+	root, err := os.OpenRoot(dir)
+	if err != nil {
+		return "", err
+	}
+	defer root.Close()
+	f, err := root.Open("user_languages.json")
+	if errors.Is(err, os.ErrNotExist) {
+		return "en", nil
+	}
+	if err != nil {
+		return "", err
+	}
+	defer f.Close()
+	var langs map[string]string
+	if err = json.NewDecoder(io.LimitReader(f, maxBytes)).Decode(&langs); err != nil {
+		return "", err
+	}
+	return langs[strconv.FormatInt(uid, 10)], nil
 }

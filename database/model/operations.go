@@ -27,6 +27,19 @@ type LoginRecord struct {
 	User, IP, Agent      string
 	Start, Seen, Expires int64
 }
+
+// IPPenalty survives core restarts. Source is a per-client network digest.
+type IPPenalty struct {
+	ID       uint
+	ClientID uint `gorm:"index"`
+	Born     int64
+	Cap      uint32
+	Source   string `json:"-"`
+	At       int64  `gorm:"index"`
+	Until    int64
+	Strike   int
+}
+
 type Ban struct {
 	Address string `gorm:"primaryKey"`
 	Until   int64

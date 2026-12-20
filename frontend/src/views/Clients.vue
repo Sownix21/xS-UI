@@ -256,6 +256,22 @@
             v-if="item.ipLimit || item.connectionLimit || item.deviceLimit || item.uploadMbps || item.downloadMbps"
             class="client-limits"
           >
+            <span
+              v-if="penalties[item.id]"
+              class="client-penalty"
+              :class="penalties[item.id]?.suspendedUntil ? 'text-error' : 'text-warning'"
+            >
+              {{ penaltyLabel(item.id) }}
+              <v-btn
+                size="small"
+                variant="tonal"
+                :loading="restoring[item.id]"
+                prepend-icon="mdi-lock-reset"
+                @click.stop="restoreAccess(item)"
+              >
+                {{ $t('client.clearStrikes') }}
+              </v-btn>
+            </span>
             <ClientDevices
               v-if="item.deviceLimit"
               :id="item.id"
@@ -460,6 +476,7 @@
 </template>
 <script lang="ts" setup>
 import Data from '@/store/modules/data'
+import { operation } from '@/plugins/operations'
 import ClientDevices from '@/components/ClientDevices.vue'
 import ClientModal from '@/layouts/modals/Client.vue'
 import ClientAddBulk from '@/layouts/modals/ClientAddBulk.vue'
@@ -531,6 +548,28 @@ const usageHint = (item: Client) => {
   const limit = item.ipLimit ? ` / ${item.ipLimit}` : ''
   const status = at ? i18n.global.t('stats.ipRejected') + ' · ' + new Date(at * 1000).toLocaleTimeString(locale) : i18n.global.t('stats.noRejection')
   return `${i18n.global.t('main.stats.activeIPs')} · ${count}${limit} · ${status}`
+}
+
+const penalties = computed(() => Data().onlines.ipPenalties ?? {})
+const restoring = ref<Record<number, boolean>>({})
+function penaltyLabel(id: number) {
+  const state = penalties.value[id]
+  if (!state) return ''
+  const until = state.suspendedUntil || state.bannedUntil
+  const label = i18n.global.t('client.strikes', { count: state.strikes })
+  if (!until) return label
+  const time = new Date(until * 1000).toLocaleString(locale, { dateStyle: 'short', timeStyle: 'short' })
+  return label + ' · ' + i18n.global.t(state.suspendedUntil ? 'client.suspendedUntil' : 'client.bannedUntil', { time })
+}
+
+async function restoreAccess(item: ClientRow) {
+  if (restoring.value[item.id] || !window.confirm(item.name + '\n' + i18n.global.t('client.confirmRestoreIP'))) return
+  restoring.value[item.id] = true
+  try {
+    if (await operation<boolean>('restoreIPAccess', { Client: item.id })) delete penalties.value[item.id]
+  } finally {
+    restoring.value[item.id] = false
+  }
 }
 
 const rejections = computed(() => new Map(Object.entries(Data().onlines.ipRejections ?? {})))

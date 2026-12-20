@@ -14,7 +14,15 @@ import (
 	N "github.com/sagernet/sing/common/network"
 )
 
+// IPPolicy runs under the admission lock. Implementations must not block on I/O.
+type IPPolicy interface {
+	Blocked(netip.Addr) bool
+	Admitted(netip.Addr)
+	Refused(netip.Addr) bool // true suspends all flows of this client
+}
+
 type ClientLimit struct {
+	Policy           IPPolicy
 	IPs              uint32
 	Connections      uint32
 	Upload, Download uint32
@@ -127,11 +135,13 @@ func (g *ipGroup) touch() bool {
 
 // Reclaim only under pressure. Fence off the old flows before admitting
 // a replacement, then close transports outside the lock (Close can reenter).
-func (u *clientUsage) reclaim() {
+func (u *clientUsage) reclaim(all bool) {
 	cutoff := ledgerSeconds() - int64(idleWindow/time.Second)
 	for addr, g := range u.ips {
 		last := g.last.Load()
-		if last > cutoff || !g.last.CompareAndSwap(last, retiredGroup) {
+		if all {
+			g.last.Store(retiredGroup)
+		} else if last > cutoff || !g.last.CompareAndSwap(last, retiredGroup) {
 			continue
 		}
 		delete(u.ips, addr)
@@ -158,7 +168,7 @@ func (l *ClientLimits) reserve(ctx context.Context, user string, ip netip.Addr, 
 	defer l.mu.Unlock()
 	limit := l.limits[user]
 	u := l.active[user]
-	if limit.IPs > 0 && !ip.IsValid() {
+	if limit.IPs > 0 && (!ip.IsValid() || (limit.Policy != nil && limit.Policy.Blocked(ip))) {
 		return nil, nil, false
 	}
 	if u == nil {
@@ -170,17 +180,26 @@ func (l *ClientLimits) reserve(ctx context.Context, user string, ip netip.Addr, 
 		l.active[user] = u
 	}
 	if limit.IPs > 0 && u.ips[ip] == nil && uint32(len(u.ips)) >= limit.IPs {
-		u.reclaim()
+		u.reclaim(false)
 		if uint32(len(u.ips)) >= limit.IPs {
 			if l.rejected == nil {
 				l.rejected = make(map[string]time.Time)
 			}
 			l.rejected[user] = time.Now()
+			if limit.Policy != nil && limit.Policy.Refused(ip) {
+				u.reclaim(true)
+				if u.total == 0 {
+					delete(l.active, user)
+				}
+			}
 			return nil, nil, false
 		}
 	}
 	if limit.Connections > 0 && u.total >= limit.Connections {
 		return nil, nil, false
+	}
+	if limit.Policy != nil && u.ips[ip] == nil {
+		limit.Policy.Admitted(ip)
 	}
 	u.total++
 	pace := newPacer(ctx, &u.speed)

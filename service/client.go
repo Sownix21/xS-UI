@@ -996,13 +996,17 @@ func (s *ClientService) findInboundsChanges(tx *gorm.DB, client *model.Client, f
 
 func readClientLimits(tx *gorm.DB) (map[string]manager.ClientLimit, error) {
 	var clients []model.Client
-	if err := tx.Select("name", "ip_limit", "connection_limit", "upload_mbps", "download_mbps").
+	if err := tx.Select("id", "created_at", "name", "ip_limit", "connection_limit", "upload_mbps", "download_mbps").
 		Where("ip_limit > 0 OR connection_limit > 0 OR upload_mbps > 0 OR download_mbps > 0").Find(&clients).Error; err != nil {
+		return nil, err
+	}
+	policies, err := loadIPPolicies(tx, clients)
+	if err != nil {
 		return nil, err
 	}
 	limits := make(map[string]manager.ClientLimit, len(clients))
 	for _, client := range clients {
-		limits[client.Name] = manager.ClientLimit{IPs: client.IPLimit, Connections: client.ConnectionLimit, Upload: client.UploadMbps, Download: client.DownloadMbps}
+		limits[client.Name] = manager.ClientLimit{Policy: policies[client.Id], IPs: client.IPLimit, Connections: client.ConnectionLimit, Upload: client.UploadMbps, Download: client.DownloadMbps}
 	}
 	return limits, nil
 }

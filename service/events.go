@@ -25,6 +25,7 @@ func Operate() {
 	defer jobsBusy.Store(false)
 	go GeoSets("tick", "", 0, false)
 	checkCommerce()
+	database.GetDB().Where("at <= ?", time.Now().Unix()-strikeWindow).Delete(&model.IPPenalty{})
 	deliverEvents()
 }
 func BotCredentials() (string, string) {
@@ -65,7 +66,18 @@ func sendEvent(e model.Event) bool {
 		if token == "" {
 			return false
 		}
-		b, _ := json.Marshal(map[string]string{"chat_id": admin, "text": e.Detail})
+		recipient, text := admin, e.Detail
+		if e.Kind == ipNoticeKind {
+			var err error
+			recipient, text, err = ipNoticeRecipient(database.GetDB(), e.Detail, time.Now().Unix())
+			if err != nil {
+				return false
+			}
+			if recipient == "" {
+				return true
+			}
+		}
+		b, _ := json.Marshal(map[string]string{"chat_id": recipient, "text": text})
 		req, _ = http.NewRequest("POST", "https://api.telegram.org/bot"+token+"/sendMessage", bytes.NewReader(b))
 	} else {
 		endpoint := os.Getenv("XS_WEBHOOK_URL")

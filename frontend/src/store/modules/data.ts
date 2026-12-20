@@ -15,6 +15,7 @@ import { tls } from '@/types/tls'
 // reader guards accordingly.
 export interface Onlines {
   activeIPs?: Record<string, number>
+  ipPenalties?: Record<number, { strikes: number, bannedUntil?: number, suspendedUntil?: number }>
   ipRejections?: Record<string, number>
   inbound?: string[]
   outbound?: string[]

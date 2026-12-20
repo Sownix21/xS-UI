@@ -28,6 +28,7 @@ func schema() []table {
 		{"factors", &model.Factor{}, copyRows[model.Factor]},
 		// ImportDB keeps active logins from this host and discards uploaded sessions.
 		{"login_records", &model.LoginRecord{}, nil},
+		{"ip_penalties", &model.IPPenalty{}, copyRows[model.IPPenalty]},
 		{"bans", &model.Ban{}, copyRows[model.Ban]},
 		{"deposits", &model.Deposit{}, copyRows[model.Deposit]},
 		{"renewals", &model.Renewal{}, copyRows[model.Renewal]},

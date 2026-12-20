@@ -130,6 +130,13 @@ func operations(c *gin.Context, user string) {
 			db.Where("user=? AND id<>?", user, currentID(c)).Delete(&model.LoginRecord{})
 			service.RecordEvent(db, "security."+r.Action, user)
 		}
+	case "restoreIPAccess":
+		if r.Client == 0 {
+			err = errors.New("select a client")
+			break
+		}
+		err = service.RestoreIPAccess(&client, user)
+		out = err == nil
 	case "deviceInfo", "devices", "forget", "reset":
 		if r.Client == 0 {
 			err = errors.New("select a client")

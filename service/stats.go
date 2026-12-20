@@ -15,11 +15,12 @@ import (
 )
 
 type onlines struct {
-	ActiveIPs    map[string]int   `json:"activeIPs,omitempty"`
-	IPRejections map[string]int64 `json:"ipRejections,omitempty"`
-	Inbound      []string         `json:"inbound,omitempty"`
-	User         []string         `json:"user,omitempty"`
-	Outbound     []string         `json:"outbound,omitempty"`
+	IPPenalties  map[uint]IPStatus `json:"ipPenalties,omitempty"`
+	ActiveIPs    map[string]int    `json:"activeIPs,omitempty"`
+	IPRejections map[string]int64  `json:"ipRejections,omitempty"`
+	Inbound      []string          `json:"inbound,omitempty"`
+	User         []string          `json:"user,omitempty"`
+	Outbound     []string          `json:"outbound,omitempty"`
 }
 
 var (
@@ -259,14 +260,16 @@ func (s *StatsService) downsampleStats(stats []model.Stats, startTime, endTime i
 }
 
 func (s *StatsService) GetOnlines() (onlines, error) {
+	result := onlines{IPPenalties: currentIPStatus()}
 	if corePtr == nil {
-		return onlines{}, nil
+		return result, nil
 	}
 	box := corePtr.GetInstance()
 	if box == nil {
-		return onlines{}, nil
+		return result, nil
 	}
-	result := onlines{IPRejections: box.RecentIPRejections(), ActiveIPs: box.ActiveIPs()}
+	result.IPRejections = box.RecentIPRejections()
+	result.ActiveIPs = box.ActiveIPs()
 	if tracker := box.SessionTracker(); tracker != nil {
 		result.Inbound, result.User, result.Outbound = tracker.OnlineTags()
 	}
