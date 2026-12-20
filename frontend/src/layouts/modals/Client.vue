@@ -148,7 +148,7 @@
                     step="1"
                   >
                     <template #append>
-                      <HelpTip :text="$t('client.limitHint')" />
+                      <HelpTip :text="$t('release.ipLimitHelp')" />
                     </template>
                   </v-text-field>
                 </div>
@@ -162,7 +162,7 @@
                     step="1"
                   >
                     <template #append>
-                      <HelpTip :text="$t('client.limitHint')" />
+                      <HelpTip :text="$t('release.connectionLimitHelp')" />
                     </template>
                   </v-text-field>
                 </div>
@@ -182,7 +182,7 @@
                     placeholder="0"
                   >
                     <template #append>
-                      <HelpTip :text="$t('client.limitHint')" />
+                      <HelpTip :text="$t('release.'+field+'Help')" />
                     </template>
                   </v-text-field>
                 </div>

@@ -218,13 +218,16 @@
             >
               <v-text-field
                 v-model.number="statsBucketSeconds"
-                v-tooltip:top="$t('setting.statsBucketSecondsHint')"
                 type="number"
                 min="1"
                 :label="$t('setting.statsBucketSeconds')"
                 :suffix="$t('date.s')"
                 hide-details
-              />
+              >
+                <template #append>
+                  <HelpTip :text="$t('setting.statsBucketSecondsHint')" />
+                </template>
+              </v-text-field>
             </v-col>
             <v-col
               cols="12"
@@ -244,11 +247,14 @@
             >
               <v-text-field
                 v-model="settings.globalReset"
-                v-tooltip:top="$t('setting.globalResetHint')"
                 :label="$t('setting.globalReset')"
                 hide-details
                 placeholder="0 0 1 * *"
-              />
+              >
+                <template #append>
+                  <HelpTip :text="$t('setting.globalResetHint')" />
+                </template>
+              </v-text-field>
             </v-col>
           </v-row>
           <v-row>
@@ -259,11 +265,14 @@
             >
               <v-switch
                 v-model="changesLog"
-                v-tooltip:top="$t('setting.changesLogHint')"
                 color="primary"
                 :label="$t('setting.changesLog')"
                 hide-details
-              />
+              >
+                <template #append>
+                  <HelpTip :text="$t('setting.changesLogHint')" />
+                </template>
+              </v-switch>
             </v-col>
             <v-col
               cols="12"
@@ -272,14 +281,17 @@
             >
               <v-text-field
                 v-model.number="changesAge"
-                v-tooltip:top="$t('setting.changesAgeHint')"
                 type="number"
                 min="0"
                 :disabled="!changesLog"
                 :label="$t('setting.changesAge')"
                 :suffix="$t('date.d')"
                 hide-details
-              />
+              >
+                <template #append>
+                  <HelpTip :text="$t('setting.changesAgeHint')" />
+                </template>
+              </v-text-field>
             </v-col>
           </v-row>
         </v-window-item>
@@ -432,13 +444,16 @@
             >
               <v-textarea
                 v-model="settings.subCustomHeaders"
-                v-tooltip:top="$t('setting.subCustomHeadersHint')"
                 :label="$t('setting.subCustomHeaders')"
                 :placeholder="'announce: Hello!\nannounce-url: https://example.com/'"
                 auto-grow
                 rows="3"
                 hide-details
-              />
+              >
+                <template #append>
+                  <HelpTip :text="$t('setting.subCustomHeadersHint')" />
+                </template>
+              </v-textarea>
             </v-col>
           </v-row>
         </v-window-item>

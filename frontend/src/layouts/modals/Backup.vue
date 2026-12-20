@@ -84,7 +84,7 @@
           </div>
         </div>
         <details @toggle="scheduleLoad">
-          <summary>{{ $t('ops.schedule') }} <HelpTip :text="$t('ops.local')" /></summary>
+          <summary>{{ $t('ops.schedule') }} <HelpTip :text="$t('release.scheduleHelp')" /></summary>
           <div
             v-if="schedule"
             class="option-form d-flex flex-column align-start ga-3 mt-4"

@@ -24,7 +24,7 @@
             hide-details
           >
             <template #append>
-              <HelpTip :text="$t('release.gatewayHelp')+' '+t('safety')" />
+              <HelpTip :text="$t('release.cardHelp')" />
             </template>
           </v-switch>
           <v-switch
@@ -112,7 +112,7 @@
             hide-details
           >
             <template #append>
-              <HelpTip :text="t('pair')+' '+t('smsNote')" />
+              <HelpTip :text="$t('release.smsHelp')" />
             </template>
           </v-switch>
           <template v-if="config.SMSEnabled">
@@ -122,7 +122,7 @@
               hide-details
             >
               <template #append>
-                <HelpTip :text="t('discount')+' '+t('smsNote')" />
+                <HelpTip :text="$t('release.discountHelp')" />
               </template>
             </v-switch>
             <v-text-field
@@ -132,7 +132,7 @@
               :label="t('token')"
             >
               <template #append>
-                <HelpTip :text="t('pair')" />
+                <HelpTip :text="$t('release.tokenHelp')" />
               </template>
             </v-text-field>
             <div class="line">
@@ -171,7 +171,7 @@
             :label="t('aiKey')"
           >
             <template #append>
-              <HelpTip :text="$t('release.aiHelp')" />
+              <HelpTip :text="$t('release.aiKeyHelp')" />
             </template>
           </v-text-field>
         </div>
@@ -189,7 +189,7 @@
           placeholder="https://example.com/sub/"
         >
           <template #append>
-            <HelpTip :text="t('baseHint')" />
+            <HelpTip :text="$t('release.baseHelp')" />
           </template>
         </v-text-field>
         <div class="providers">
@@ -206,7 +206,7 @@
               color="primary"
             >
               <template #append>
-                <HelpTip :text="$t('release.gatewayHelp')+' '+(id==='stars'?t('stars'):id==='kartik'?t('kartikHint'):t('step1'))" />
+                <HelpTip :text="gatewayHelp(id)" />
               </template>
             </v-switch>
             <template v-if="config.Gateways[id].Enabled">
@@ -320,7 +320,7 @@
         <div class="line">
           <h3 id="offers">
             {{ t('offers') }}
-            <HelpTip :text="$t('release.payHint')+' '+t('how')" />
+            <HelpTip :text="$t('release.payHint')" />
           </h3>
           <v-btn
             variant="tonal"
@@ -352,7 +352,7 @@
             @update:model-value="v => { if (v) { o.Days = o.GiB = 0; o.Renew = false; o.Policy = null; o.InboundIDs = '' } }"
           >
             <template #append>
-              <HelpTip :text="t('step2')" />
+              <HelpTip :text="$t('release.depositHelp')" />
             </template>
           </v-switch>
           <template v-if="!o.TopUp">
@@ -366,7 +366,7 @@
               @update:model-value="v => { o.Renew = v === 'Renew'; o.InboundIDs = v === 'New' ? ' ' : ''; if(v === 'Add-on') o.Policy = null; if(o.Renew && o.Policy) o.Policy.FirstUse = false }"
             >
               <template #append>
-                <HelpTip :text="t('how')" />
+                <HelpTip :text="$t('release.fulfilHelp')" />
               </template>
             </v-select>
             <v-select
@@ -422,7 +422,7 @@
                 min="0"
               >
                 <template #append>
-                  <HelpTip :text="$t('release.policyHelp')" />
+                  <HelpTip :text="$t('release.'+limitHelp[k])" />
                 </template>
               </v-text-field>
               <v-switch
@@ -659,6 +659,15 @@ const methods: Record<string,string> = {
   trx:'TRON · TRX', ton:'TON', nowpayments:'NOWPayments', plisio:'Plisio', stars:'Telegram Stars',
 }
 const rateUnits: Record<string,string> = { trx:'TRX', ton:'TON', nowpayments:'USD', plisio:'USD', stars:'XTR' }
+function gatewayHelp(id:string) {
+  const hint = (key:string) => i18n.global.t('release.' + key)
+  if (id === 'stars') return hint('starsHelp')
+  const setup: Record<string,string> = {
+    kartik: 'kartikHelp', paystar: 'paystarHelp', trx: 'chainHelp', ton: 'chainHelp',
+    nowpayments: 'cryptoHelp', plisio: 'cryptoHelp',
+  }
+  return hint(setup[id] ?? 'merchantHelp') + ' ' + hint('gatewayHelp')
+}
 function keyLabel(id:string) {
   if (id === 'zarinpal' || id === 'zibal') return t('merchant')
   if (id === 'aqaye') return 'PIN'
@@ -686,6 +695,10 @@ async function viewReceipt(id:string,prior?:string) {
   }
 }
 import {operation} from '@/plugins/operations'
+const limitHelp = {
+  IPLimit: 'ipLimitHelp', ConnectionLimit: 'connectionLimitHelp', DeviceLimit: 'deviceLimitHelp',
+  UploadMbps: 'uploadMbpsHelp', DownloadMbps: 'downloadMbpsHelp', ResetDays: 'resetDaysHelp',
+} as const
 const planFields=['IPLimit','ConnectionLimit','DeviceLimit','UploadMbps','DownloadMbps','ResetDays'] as const
 const defaults=()=>({IPLimit:0,ConnectionLimit:0,DeviceLimit:0,UploadMbps:0,DownloadMbps:0,DeviceStrict:false,ResetDays:0,FirstUse:false})
 interface Config {

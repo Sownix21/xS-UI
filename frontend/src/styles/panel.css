@@ -414,6 +414,7 @@ button.option-help:is(:hover,:focus-visible) {
   font-size: .865rem; line-height: 1.5; padding: 10px 14px; border-radius: 14px;
   background: rgb(var(--v-theme-surface)); color: rgb(var(--v-theme-on-surface));
   border: 1px solid var(--edge); box-shadow: 0 6px 26px #0003; overflow-wrap: anywhere;
+  overflow-y: auto; overscroll-behavior: contain; text-align: start;
 }
 .option-form .v-input { min-width: 0; align-self: center; }
 .option-form .v-input__append { margin-inline-start: 4px; align-self: center; padding: 0; }

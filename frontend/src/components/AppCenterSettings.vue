@@ -16,7 +16,7 @@
             :label="$t('release.browser')"
           >
             <template #append>
-              <HelpTip :text="$t('release.browserHelp')+' '+$t('release.privacy')" />
+              <HelpTip :text="$t('release.browserHelp')" />
             </template>
           </v-switch>
           <v-switch
@@ -90,7 +90,7 @@
             :label="$t('release.rank')"
           >
             <template #append>
-              <HelpTip :text="$t('release.controlHint')" />
+              <HelpTip :text="$t('release.rankHelp')" />
             </template>
           </v-text-field>
           <v-text-field

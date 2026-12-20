@@ -13,7 +13,7 @@
         @update:model-value="on => change(i,!!on)"
       >
         <template #append>
-          <HelpTip :text="name+' · '+$t('release.maskHint')" />
+          <HelpTip :text="name+' · '+$t(global ? 'release.globalFormatHelp' : 'release.maskHint')" />
         </template>
       </v-switch>
     </div>

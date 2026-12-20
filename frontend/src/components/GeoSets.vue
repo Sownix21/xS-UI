@@ -54,7 +54,7 @@
           :label="$t('release.hours')"
         >
           <template #append>
-            <HelpTip :text="$t('release.autoHelp')" />
+            <HelpTip :text="$t('release.hoursHelp')" />
           </template>
         </v-text-field>
         <v-btn

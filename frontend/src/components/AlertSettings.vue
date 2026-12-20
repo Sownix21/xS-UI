@@ -26,7 +26,7 @@
           :label="$t('release.alert_'+key)"
         >
           <template #append>
-            <HelpTip :text="$t('release.alert_'+key)+' · '+$t('release.alertHelp')" />
+            <HelpTip :text="$t('release.alert_'+key+'Help')+' '+$t('release.alertHelp')" />
           </template>
         </v-switch>
       </div>

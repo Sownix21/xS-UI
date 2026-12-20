@@ -1,7 +1,10 @@
 <template>
   <v-tooltip
     location="top"
-    :max-width="320"
+    max-width="min(25rem, calc(100vw - 32px))"
+    max-height="min(22rem, 55dvh)"
+    interactive
+    :close-delay="180"
     :open-delay="180"
     open-on-click
     open-on-focus
@@ -13,8 +16,8 @@
         v-bind="props"
         type="button"
         class="option-help"
-        :aria-label="text"
-        @click.stop
+        :aria-label="$t('release.helpLabel')"
+        @click.stop.prevent
       >
         <v-icon
           icon="mdi-help-circle-outline"

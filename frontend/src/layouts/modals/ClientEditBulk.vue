@@ -77,7 +77,7 @@
                   hide-details
                 >
                   <template #append>
-                    <HelpTip :text="$t('release.maskHint')" />
+                    <HelpTip :text="$t('release.replaceHelp')" />
                   </template>
                 </v-checkbox>
                 <FormatMask
@@ -101,7 +101,7 @@
                     :label="$t('client.' + key)"
                   >
                     <template #append>
-                      <HelpTip :text="$t('bulk.limitHint')" />
+                      <HelpTip :text="$t('bulk.limitHint')+' '+$t('release.'+key+'Help')" />
                     </template>
                   </v-text-field>
                 </v-col>
