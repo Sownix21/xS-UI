@@ -62,8 +62,8 @@ func (p PaymentConfig) validate() error {
 		if o.Policy != nil && (o.Policy.ResetDays < 0 || o.Policy.ResetDays > 3650 || o.Policy.FirstUse && (o.Renew || o.Policy.ResetDays > 0)) {
 			return errors.New("first-use duration needs a new, non-periodic plan")
 		}
-		if (o.Renew || o.InboundIDs != "") && (o.TopUp || o.Days == 0 || o.GiB == 0 || o.Renew && o.InboundIDs != "") {
-			return errors.New("renewals and new plans require days and GiB")
+		if (o.Renew || o.InboundIDs != "") && (o.TopUp || o.Days <= 0 || o.Renew && o.InboundIDs != "") {
+			return errors.New("renewals and new plans require a positive duration in days")
 		}
 		if o.InboundIDs != "" {
 			if _, err := offerIDs(o.InboundIDs); err != nil {

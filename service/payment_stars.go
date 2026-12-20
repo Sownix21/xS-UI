@@ -18,6 +18,7 @@ type BotPayment struct {
 }
 type StarOffer struct {
 	Renew, TopUp bool
+	New          bool
 	Policy       *Policy
 	Days, GiB    int64
 	Title        string
@@ -174,7 +175,7 @@ func BotPayments(r BotPayment) (any, error) {
 			if e != nil || stars > 10000 {
 				continue
 			}
-			menu.Offers = append(menu.Offers, StarOffer{Renew: o.Renew, TopUp: o.TopUp, Policy: o.Policy, Days: o.Days, GiB: o.GiB, Title: o.Title, Index: o.Index, Stars: stars})
+			menu.Offers = append(menu.Offers, StarOffer{New: o.InboundIDs != "", Renew: o.Renew, TopUp: o.TopUp, Policy: o.Policy, Days: o.Days, GiB: o.GiB, Title: o.Title, Index: o.Index, Stars: stars})
 			if r.Action != "invoice" || r.Stars != 0 && r.Stars != stars || r.Index != o.Index || menu.Revision != r.Revision {
 				continue
 			}

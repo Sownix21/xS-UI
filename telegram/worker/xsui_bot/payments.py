@@ -166,6 +166,8 @@ class Payments:
                 detail += f" · {i['Days']} {self.text(uid, 'days')}"
             if i["GiB"]:
                 detail += f" · {i['GiB']} GiB"
+            elif i["Renew"] or i["InboundIDs"]:
+                detail += " · ∞ GiB"
             await context.bot.send_invoice(
                 chat_id=uid, title=title[:32], description=f"{detail} · {i['Name']}"[:255],
                 payload=f"xsp:{cid}:{i['ID']}", provider_token="", currency="XTR",

@@ -617,6 +617,7 @@
         if(o.TopUp)details.push(w.topup);
         if(o.Days)details.push('+'+o.Days+' '+t[11]);
         if(o.GiB)details.push('+'+o.GiB+' GiB');
+        else if(o.Renew||o.InboundIDs)details.push(w.unlimited);
         box.append(el('b',details.join(' · ')));
         if(o.Policy){
           const p=o.Policy;

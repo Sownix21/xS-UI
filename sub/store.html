@@ -74,7 +74,9 @@ async function show(){
  const card=add(get('plans'),'article','');
  add(card,'h2',o.Title);
  add(card,'strong',mini?o.Stars+' ★':o.Amount.toLocaleString(lang)+' '+w.toman);
- add(card,'p',[o.Renew?w.renew:o.TopUp?w.topup:o.InboundIDs||!client.Id?w.new:w.extra,o.Days?o.Days+' '+w.days:'',o.GiB?o.GiB+' GiB':''].filter(Boolean).join(' · '));
+ const newPlan=o.New||o.InboundIDs;
+ const quota=o.GiB?o.GiB+' GiB':o.Renew||newPlan?w.unlimited:'';
+ add(card,'p',[o.Renew?w.renew:o.TopUp?w.topup:newPlan?w.new:w.extra,o.Days?o.Days+' '+w.days:'',quota].filter(Boolean).join(' · '));
  const p=o.Policy;
  if(p)add(card,'p',[[p.DeviceLimit,w.DeviceLimit],[p.IPLimit,'IPs'],[p.ConnectionLimit,w.ConnectionLimit],[p.UploadMbps,'Mbps ↑'],[p.DownloadMbps,'Mbps ↓']].filter(v=>v[0]).map(v=>v.join(' ')).join(' · '));
  if(p?.DeviceStrict)add(card,'small',w.strict);

@@ -360,7 +360,9 @@
               :model-value="o.Renew ? 'Renew' : o.InboundIDs ? 'New' : 'Add-on'"
               :label="t('fulfil')"
               :items="[{title:t('addon'),value:'Add-on'},{title:t('renew'),value:'Renew'},{title:t('new'),value:'New'}]"
-              hide-details
+              :hint="config.Storefront ? (o.InboundIDs ? t('publicShop') : t('existingOnly')) : ''"
+              persistent-hint
+              hide-details="auto"
               @update:model-value="v => { o.Renew = v === 'Renew'; o.InboundIDs = v === 'New' ? ' ' : ''; if(v === 'Add-on') o.Policy = null; if(o.Renew && o.Policy) o.Policy.FirstUse = false }"
             >
               <template #append>
@@ -386,6 +388,8 @@
             <v-text-field
               v-model.number="o.GiB"
               type="number"
+              min="0"
+              max="100000"
               :label="o.Renew || o.InboundIDs ? t('quota') : t('gib')"
               hide-details
             />
@@ -789,7 +793,15 @@ function save() {
   const c = config.value
   if (!c || (c.Storefront && !c.Base) || c.Minutes < 5 || c.Minutes > 1440 ||
     (c.CardEnabled && (!c.Cards.length || c.Cards.some(card => !/^\d{16}$/.test(card.Number) || !card.Holder))) ||
-    c.Offers.some(o => !o.Title || !o.Amount || (o.TopUp ? !c.WalletEnabled : (o.Renew || o.InboundIDs) ? (!o.Days || !o.GiB || o.InboundIDs === ' ') : !o.Days && !o.GiB))) {
+    c.Offers.some(o => {
+      if (!o.Title || !o.Amount) return true
+      if (o.TopUp) return !c.WalletEnabled
+      if (o.Renew || o.InboundIDs) {
+        return o.InboundIDs === ' ' || !Number.isInteger(o.Days) || o.Days <= 0 ||
+          !Number.isInteger(o.GiB) || o.GiB < 0 || o.GiB > 100000
+      }
+      return !o.Days && !o.GiB
+    })) {
     push.error({message:t('check')})
     return
   }

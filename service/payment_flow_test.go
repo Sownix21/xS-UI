@@ -11,7 +11,39 @@ import (
 	"github.com/Sownix21/xS-UI/internal/testutil"
 )
 
+func TestStorefrontUnlimitedPlan(t *testing.T) {
+	p := PaymentConfig{
+		Minutes: 30, Storefront: true, Base: "https://shop.example/sub/",
+		CardEnabled: true, Cards: []PayCard{{Number: "1234567812345678", Holder: "test"}},
+		Offers: []Offer{
+			{Title: "extension", Amount: 100, Days: 5},
+			{Title: "renewal", Amount: 200, Days: 30, Renew: true},
+			{Title: "new", Amount: 200, Days: 30, InboundIDs: "5"},
+		},
+	}
+	if err := p.validate(); err != nil {
+		t.Fatal(err)
+	}
+	guest := choices(p, &model.Client{Enable: true}, 0)
+	if len(guest) != 1 || guest[0].Index != 2 || guest[0].GiB != 0 {
+		t.Fatalf("unexpected public offers: %+v", guest)
+	}
+	client := &model.Client{Id: 1, Enable: true, Expiry: time.Now().Unix() + 86400}
+	if offers := choices(p, client, 0); len(offers) != 3 {
+		t.Fatalf("unexpected subscriber offers: %+v", offers)
+	}
+	p.Offers[2].GiB = -1
+	if p.validate() == nil {
+		t.Fatal("negative quota accepted")
+	}
+}
+
 func TestPaymentStars(t *testing.T) {
+	t.Run("limited", func(t *testing.T) { testPaymentStarsQuota(t, 10) })
+	t.Run("unlimited", func(t *testing.T) { testPaymentStarsQuota(t, 0) })
+}
+
+func testPaymentStarsQuota(t *testing.T, quota int64) {
 	must := func(e error) {
 		t.Helper()
 		if e != nil {
@@ -25,13 +57,13 @@ func TestPaymentStars(t *testing.T) {
 	must(db.Create(&c).Error)
 	must(db.Create(&model.Inbound{Id: 5, Type: "hysteria2", Tag: "test", Enable: true, Options: []byte("{}"), OutJson: []byte("{}"), Addrs: []byte("[]")}).Error)
 	p := PaymentConfig{Minutes: 20, Base: "https://shop.example/sub/", Gateways: map[string]Gateway{"stars": {Enabled: true, Rate: 100}},
-		Offers: []Offer{{Title: "renew", Amount: 201, Days: 10, GiB: 10, Renew: true}, {Title: "new", Amount: 201, Days: 10, GiB: 10, InboundIDs: "5"}}}
+		Offers: []Offer{{Title: "renew", Amount: 201, Days: 10, GiB: quota, Renew: true}, {Title: "new", Amount: 201, Days: 10, GiB: quota, InboundIDs: "5"}}}
 	must(SavePaymentConfig(p, "initial"))
 	r := BotPayment{Action: "menu", UID: 10, ClientID: c.Id}
 	menu, e := BotPayments(r)
 	must(e)
 	m := menu.(StarMenu)
-	if len(m.Offers) != 2 || m.Offers[0].Stars != 3 {
+	if len(m.Offers) != 2 || m.Offers[0].Stars != 3 || !m.Offers[1].New || m.Offers[1].GiB != quota {
 		t.Fatal(m)
 	}
 	r.Action = "invoice"
@@ -65,7 +97,7 @@ func TestPaymentStars(t *testing.T) {
 	_, e = BotPayments(r)
 	must(e)
 	must(db.First(&updated, c.Id).Error)
-	if updated.Up != 0 || updated.TotalUp != 60 || updated.TotalDown != 80 || updated.Volume != 10<<30 || updated.Expiry != c.Expiry+10*86400 {
+	if updated.Up != 0 || updated.TotalUp != 60 || updated.TotalDown != 80 || updated.Volume != quota<<30 || updated.Expiry != c.Expiry+10*86400 {
 		t.Fatal("renewal not delivered once")
 	}
 	r.ClientID = 0
@@ -85,6 +117,11 @@ func TestPaymentStars(t *testing.T) {
 	must(db.Where("id=?", r.ID).First(&row).Error)
 	if row.IssuedID == 0 || row.State != "delivered" {
 		t.Fatal("missing issued account")
+	}
+	var issued model.Client
+	must(db.First(&issued, row.IssuedID).Error)
+	if issued.Volume != quota<<30 || issued.Expiry <= time.Now().Unix() {
+		t.Fatalf("unexpected issued plan volume %d, expiry %d", issued.Volume, issued.Expiry)
 	}
 }
 
