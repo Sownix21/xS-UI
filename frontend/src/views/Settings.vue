@@ -629,8 +629,14 @@ const dashboardPresets = [
   { id: 'neon', name: 'Neon', swatch: 'linear-gradient(140deg,#84faeb,#592e79,#db90ff)' },
   { id: 'stealth', name: 'Stealth', swatch: 'linear-gradient(140deg,#141717,#56615b)' },
   { id: 'vintage', name: 'Vintage', swatch: 'linear-gradient(145deg,#fff1ce,#ae805b)' },
-  { id: 'technological', name: 'Technological', swatch: 'repeating-linear-gradient(90deg,#153446 0 8px,#70d5ff 9px 10px)' },
+  { id: 'technological', name: 'Tech', swatch: 'repeating-linear-gradient(90deg,#153446 0 8px,#70d5ff 9px 10px)' },
   { id: 'coastal', name: 'Coastal', swatch: 'linear-gradient(135deg,#f9f1da,#7bbab6)' },
+  { id: 'orbit', name: 'Orbit', swatch: 'linear-gradient(135deg,#080a20 45%,#95f5ff 46%,#484f83)' },
+  { id: 'metro', name: 'Metro', swatch: 'linear-gradient(135deg,#faf9f1 45%,#bc2415 46%,#96968d)' },
+  { id: 'sakura', name: 'Sakura', swatch: 'linear-gradient(135deg,#fff7f9 45%,#a4275a 46%,#e2b7c8)' },
+  { id: 'dune', name: 'Dune', swatch: 'linear-gradient(135deg,#fff3df 45%,#983d13 46%,#e1bb87)' },
+  { id: 'arcade', name: 'Arcade', swatch: 'linear-gradient(135deg,#190b31 45%,#85ff80 46%,#ab72ef)' },
+  { id: 'blueprint', name: 'Blueprint', swatch: 'linear-gradient(135deg,#123d88 45%,#95ffff 46%,#86bcfd)' },
 ]
 
 async function savePreset() {

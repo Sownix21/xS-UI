@@ -1,0 +1,36 @@
+{{define "skin"}}
+<style>
+  :root { color-scheme: dark; background: #123d88; color: #ffffff; --muted: #d1eaff; --pane: #103a80; --edge: #86bcfd; --mint: #95ffff; --tint: #2259a4; }
+  .stats { overflow-wrap: anywhere; }
+  body { background:linear-gradient(#ffffff0e 1px,transparent 1px),linear-gradient(90deg,#ffffff0e 1px,transparent 1px),#123d88; background-size:20px 20px; }
+  .sheet { display:grid; gap:1rem; align-items:start; }
+  aside { padding:1rem; border:1px solid; border-top:3px solid; }
+  h1 { font-size:2rem; }
+  .stats { gap:0; }
+  .stats div { border-top:1px dashed var(--edge); padding-block:.7rem; }
+  .stats b,header { font-family:monospace; }
+  .sheet .panel,button { border-radius:3px; }
+  .sheet h2 { border-bottom:3px double; padding-bottom:.65rem; }
+  @media(min-width:760px){ .sheet { grid-template-columns:14rem minmax(0,1fr); } .stats { grid-template-columns:1fr; } }
+  [data-theme] .center :is(select,.actions a,.scan-only), #shop>div { border-radius:2px; }
+  .sheet h2 { position:relative; padding-inline-start:1.65rem; }
+  .sheet h2::before { content:""; position:absolute; inset-inline-start:0; top:.2rem; width:.9rem; height:.9rem; border:1px solid var(--mint); border-radius:50%; background:linear-gradient(var(--mint),var(--mint)) center/1px 100% no-repeat, linear-gradient(var(--mint),var(--mint)) center/100% 1px no-repeat; }
+  .app-list { border:1px solid var(--edge); }
+  .center .app-list article { padding:1rem; }
+  .center .app-list article:first-child { border-top:0; }
+  .center .app-list article:last-child { padding-bottom:1rem; }
+  .sheet .app-list article .actions { width:100%; }
+  .sheet .actions > * { flex:auto; }
+  .sheet .app-name { font-family:monospace; }
+  aside { background:linear-gradient(90deg, var(--edge) 1px, transparent 1px) top/10px 6px repeat-x,#103a80; }
+</style>
+{{end}}
+
+{{define "layout"}}
+<div data-theme="blueprint">
+  <div class="sheet">
+    <aside>{{template "identity"}}{{template "quota"}}{{template "readouts"}}</aside>
+    {{template "links"}}
+  </div>
+</div>
+{{end}}

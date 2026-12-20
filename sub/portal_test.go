@@ -47,7 +47,7 @@ func TestSubscriberPageAccess(t *testing.T) {
 	if err := settings.Save(db, json.RawMessage(`{"subDashboardTheme":"missing"}`)); err == nil {
 		t.Fatal("accepted an unknown subscriber dashboard")
 	}
-	for _, theme := range []string{"glass", "liquid", "cyberpunk", "neon", "stealth", "vintage", "technological", "coastal"} {
+	for _, theme := range []string{"glass", "liquid", "cyberpunk", "neon", "stealth", "vintage", "technological", "coastal", "orbit", "metro", "sakura", "dune", "arcade", "blueprint"} {
 		data, _ := json.Marshal(map[string]string{"subDashboardTheme": theme})
 		err := settings.Save(db, data)
 		if err != nil {
@@ -57,6 +57,12 @@ func TestSubscriberPageAccess(t *testing.T) {
 		html := resp.Body.String()
 		if resp.Code != 200 || !strings.Contains(html, "data-theme=\""+theme+"\"") || strings.Contains(html, "ghostlane://add/") || strings.Contains(html, "happ://add/") || strings.Contains(html, "sing-box://import-remote-profile") {
 			t.Fatalf("invalid %s theme response: %d", theme, resp.Code)
+		}
+		// The shared renderer expects one target per field in every layout.
+		for _, id := range []string{"name", "status", "meter", "stats", "groups", "shop"} {
+			if count := strings.Count(html, `id="`+id+`"`); count != 1 {
+				t.Errorf("theme %s has %d targets for %s, want 1", theme, count, id)
+			}
 		}
 	}
 	for _, key := range []string{"singbox", "happ", "ghostlane"} {

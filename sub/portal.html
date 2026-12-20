@@ -253,6 +253,15 @@
   nav{flex-wrap:wrap}header{flex-wrap:wrap}</style>
   {{template "skin" .}}
 <style>
+    @media (max-width: 600px) {
+      main > header nav {
+        display: grid;
+        width: 100%;
+        grid-template-columns: repeat(auto-fit,minmax(2.75rem,1fr));
+        gap: .35rem;
+      }
+      main > header nav button {padding: .35rem .1rem; min-height: 44px; font-size: .9rem}
+    }
     #groups {grid-template-columns:minmax(0,1fr);overflow-wrap:anywhere}
     .center {container-type:inline-size}
     .center .app-heading, .center article, .center .app-name {
@@ -411,6 +420,7 @@
       const guide=el('p',t.install);
       guide.className='app-guide';
       const list=el('div','');
+      list.className='app-list';
       list.setAttribute('aria-live','polite');
       box.append(heading,guide,list);
       const apps=[...(data.imports||[])].sort((a,b)=>Number(b.Recommended)-Number(a.Recommended)||a.Rank-b.Rank);

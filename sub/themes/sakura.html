@@ -1,0 +1,51 @@
+{{define "skin"}}
+<style>
+  :root { color-scheme: light; background: #fff7f9; color: #492234; --muted: #764459; --pane: #fffdfb; --edge: #e2b7c8; --mint: #a4275a; --tint: #f7dce6; }
+  .stats { overflow-wrap: anywhere; }
+  body { background:linear-gradient(130deg,#ffe1e7,transparent 48%),#fff7f9; }
+  .garden { position:relative; padding:1.3rem; margin-bottom:2rem; border-inline-start:2px solid var(--mint); }
+  .garden-heading { display:grid; grid-template-columns:minmax(0,1fr) clamp(4.5rem,24%,10rem); align-items:center; }
+  .garden-heading svg { display:block; width:100%; }
+  [dir=rtl] .garden-heading svg { transform:scaleX(-1); }
+  h1,h2,.stats b { font-family:Georgia,serif; font-weight:500; }
+  h1 { font-style:italic; }
+  .stats div { background:#fffcfa; padding:1rem; border-radius:2rem 0; border-bottom:2px solid #df89a9; }
+  .panel { border-radius:0 3rem; }
+  .panel h2 { color:var(--mint); font-size:1.45rem; }
+  .row { border-top-style:dotted; }
+  .panel.center { border-radius:2rem .25rem; }
+  .center .app-list article { border-top:1px dashed #d396a8; }
+  .center .app-list .app-name::before { content:""; width:.7rem; height:.7rem; border-radius:100% 0; background:#db557b; }
+  .actions button { color:var(--mint); background:#ffe9ed; border:none; font-weight:600; }
+  .actions button:hover { background:#ffd5dc; }
+  .panel .app-heading select { border-radius:2rem; }
+</style>
+{{end}}
+
+{{define "layout"}}
+<div data-theme="sakura">
+  <div class="garden">
+    <div class="garden-heading">
+      <div>{{template "identity"}}</div>
+      <svg viewBox="0 0 170 110" aria-hidden="true">
+        <defs>
+          <path id="petal" d="M0 0Q-16 -19 -4 -24L0 -20L4 -24Q16 -19 0 0" fill="currentColor"/>
+          <g id="flower">
+            <use href="#petal"/><use href="#petal" transform="rotate(72)"/>
+            <use href="#petal" transform="rotate(144)"/><use href="#petal" transform="rotate(216)"/>
+            <use href="#petal" transform="rotate(288)"/><circle r="4" fill="#792644"/>
+          </g>
+        </defs>
+        <path d="M168 2Q127 52 13 79M116 41Q91 47 60 17M98 49Q86 68 93 89" fill="none" stroke="#743e4d" stroke-width="2"/>
+        <path d="M78 62Q48 33 36 52Q49 60 78 62M123 36Q135 70 150 56Z" fill="#809074"/>
+        <use href="#flower" transform="translate(58 25) scale(.8)" color="#f4a7b3"/>
+        <use href="#flower" transform="translate(122 32) rotate(25) scale(1.25)" color="#e56085"/>
+        <use href="#flower" transform="translate(90 83)" color="#fbadbf"/>
+        <use href="#flower" transform="translate(21 76) scale(.72)" color="#de618d"/>
+      </svg>
+    </div>
+    {{template "quota"}}{{template "readouts"}}
+  </div>
+  {{template "links"}}
+</div>
+{{end}}

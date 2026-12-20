@@ -1,0 +1,39 @@
+{{define "skin"}}
+<style>
+  :root { color-scheme: dark; background: #080a20; color: #f4f6ff; --muted: #bfc6ed; --pane: #141735; --edge: #484f83; --mint: #95f5ff; --tint: #343972; }
+  .stats { overflow-wrap: anywhere; }
+  body { background: radial-gradient(ellipse at 50% 12rem,#29205d,transparent 30rem),#080a20; }
+  .space { text-align:center; padding:2rem 0 1rem; }
+  .space progress { width: min(100%,22rem); box-shadow:0 0 18px #65e9ff60; }
+  .planet { margin:auto auto 2rem; width:6rem; height:6rem; border-radius:50%; position:relative; background:radial-gradient(circle at 75% 85%,#090921 25%,#6350c7 62%,#aafcff 85%); box-shadow:0 0 48px #8187ff88; }
+  .planet::after { content:""; position:absolute; inset:32% -55%; border:2px solid #abefff; border-top-color:transparent; border-radius:50%; transform:rotate(-21deg); box-shadow:0 6px 0 #91caff44; }
+  .stats { text-align:center; margin-bottom:2rem; }
+  .stats b { color:var(--mint); }
+  .panel { border-radius:2rem; box-shadow:inset 0 1px #ffffff20; }
+  .space { background:radial-gradient(ellipse at center,#abb5ff70 0 1px,transparent 1.6px) 25px 19px/137px 97px; }
+  .center .app-list { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,20rem),1fr)); gap:.8rem; }
+  .center .app-list article {
+    flex-direction:column; align-items:start; border-radius:1.25rem;
+    padding:1rem; border:1px solid var(--edge);
+    background:linear-gradient(130deg,#232955,#141735);
+  }
+  .center .app-list article:last-child { padding-bottom:1rem; }
+  .center .app-list article .app-info { flex:auto; width:100%; }
+  .center .app-list .app-name::before { content:""; width:.65rem; height:.65rem; border-radius:50%; background:var(--mint); box-shadow:0 0 .75rem #79faff; }
+  .center .app-list article:nth-child(even) .app-name::before { background:#c7a6ff; box-shadow:0 0 .75rem #ab7fff; }
+  .center .app-list .actions { width:100%; }
+  .app-list .actions > * { flex:auto; }
+  .actions button { background:#262957; }
+  .actions button:hover { background:#414780; }
+</style>
+{{end}}
+
+{{define "layout"}}
+<div data-theme="orbit">
+  <div class="space">
+    <div class="planet" aria-hidden="true"></div>
+    <div>{{template "identity"}}{{template "quota"}}</div>
+  </div>
+  {{template "readouts"}}{{template "links"}}
+</div>
+{{end}}

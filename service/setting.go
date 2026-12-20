@@ -695,7 +695,7 @@ func (s *SettingService) Save(tx *gorm.DB, data json.RawMessage) error {
 			}
 		case "subDashboardTheme":
 			switch obj {
-			case "glass", "liquid", "cyberpunk", "neon", "stealth", "vintage", "technological", "coastal":
+			case "glass", "liquid", "cyberpunk", "neon", "stealth", "vintage", "technological", "coastal", "orbit", "metro", "sakura", "dune", "arcade", "blueprint":
 			default:
 				return common.NewError("unknown subscriber dashboard theme")
 			}

@@ -1,0 +1,44 @@
+{{define "skin"}}
+<style>
+  :root { color-scheme: light; background: #fff3df; color: #492309; --muted: #774524; --pane: #fffbf4; --edge: #e1bb87; --mint: #983d13; --tint: #f4d4a9; }
+  .stats { overflow-wrap: anywhere; }
+  body { background:#fff3df; }
+  .mesa { background:linear-gradient(#ffbd7b,#ffe4aa); border-radius:1.5rem 1.5rem 0 0; padding-top:1rem; }
+  .mesa svg { display:block; width:100%; }
+  .mesa h1,.mesa small { margin-inline:6%; color:#542114; }
+  .sand { padding:1rem 6%; background:#642718; color:white; --muted:#ffddbd; --mint:#ffd370; --tint:#965340; border-radius:0 0 1.5rem 1.5rem; margin-bottom:1.5rem; }
+  .sand progress { display:block; margin-bottom:.3rem; }
+  .panel { border:0; box-shadow:0 5px 0 #e9c593; }
+  button { font-weight:600; }
+  .center .app-heading { padding-bottom:1rem; border-bottom:2px solid var(--edge); }
+  .center .app-list article { border:none; padding:1rem; border-radius:1rem; }
+  .center .app-list article:nth-child(odd) { background:#f9ecd4; }
+  .center .app-list article:last-child { padding-bottom:1rem; }
+  .actions button, #shop button { background:#783512; color:white; border:0; }
+  .actions button:hover, #shop button:hover { background:#532207; }
+  @media(min-width:740px) {
+    .panel.center { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,2fr); gap:1.5rem; grid-template-rows:auto 1fr; }
+    .center .app-heading { align-content:start; }
+    .center .app-guide { margin:0; }
+    .center .app-list { grid-area:1/2/3/3; }
+    .app-list .actions { width:100%; }
+    .app-list .actions > * { flex:auto; }
+  }
+</style>
+{{end}}
+
+{{define "layout"}}
+<div data-theme="dune">
+  <div class="mesa">
+    {{template "identity"}}
+    <svg viewBox="0 0 800 136" aria-hidden="true">
+      <circle cx="640" cy="55" r="53" fill="#ffefad"/>
+      <path fill="#e88a42" d="M0 94Q135 4 315 70T800 34V136H0Z"/>
+      <path fill="#b84822" d="M0 108Q260 150 451 72T800 102V136H0Z"/>
+      <path fill="#642718" d="M0 60Q130 40 310 94T800 78V136H0Z"/>
+    </svg>
+  </div>
+  <div class="sand">{{template "readouts"}}{{template "quota"}}</div>
+  {{template "links"}}
+</div>
+{{end}}
