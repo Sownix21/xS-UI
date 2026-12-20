@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 
@@ -226,18 +227,60 @@ func eligibleOffers(p PaymentConfig, c *model.Client, credit int64, stars bool) 
 	return out
 }
 
+// These shortcuts advertise additional gateways only. Manual card renewals,
+// wallet credit and Telegram Stars have their own entry points.
+func extraGateways(offers []Choice, renewal bool) []string {
+	var methods []string
+	for _, gateway := range webMethods {
+		for _, offer := range offers {
+			if offer.Renew == renewal && slices.Contains(offer.Methods, gateway) {
+				methods = append(methods, gateway)
+				break
+			}
+		}
+	}
+	return methods
+}
+
+func (p PaymentConfig) storefrontURL() string {
+	if !p.Storefront || p.Base == "" || !p.hasExternal() {
+		return ""
+	}
+	// The public store issues new subscriptions and never receives a portal key.
+	if len(extraGateways(choices(p, &model.Client{Enable: true}, 0), false)) == 0 {
+		return ""
+	}
+	return strings.TrimRight(p.Base, "/") + "/store/"
+}
+
+// SetSubscriptionPayments adds display metadata to an authenticated subscription
+// lookup. Payment configuration errors must not block subscription access.
+func SetSubscriptionPayments(clients []model.Client) {
+	p, _, err := paymentConfig(database.GetDB())
+	if err != nil || !p.hasExternal() {
+		return
+	}
+	store := p.storefrontURL()
+	for i := range clients {
+		c := &clients[i]
+		c.StorefrontURL = store
+		c.RenewalMethods = extraGateways(choices(p, c, 0), true)
+	}
+}
+
 type Shop struct {
-	AutoRenew   bool
-	Renewal     string
-	WalletQuote string
-	Revision    string
-	Balance     int64
-	Wallet      bool
-	Offers      []Choice
-	History     []model.Invoice
-	Issued      map[string]string
-	AI          bool
-	Exact       bool
+	StorefrontURL string `json:",omitempty"`
+	AutoRenew     bool
+	Renewal       string
+	WalletQuote   string
+	Revision      string
+	Balance       int64
+	Wallet        bool
+	Offers        []Choice
+	History       []model.Invoice
+	Issued        map[string]string
+	AI            bool
+	Exact         bool
 }
 
 // A wallet quote becomes stale on every posted entry, even if a later
@@ -260,6 +303,9 @@ func SubscriberShop(db *gorm.DB, c *model.Client) (*Shop, error) {
 		return nil, e
 	}
 	s := &Shop{Issued: map[string]string{}, AI: p.AIEnabled, Exact: p.SMSEnabled && p.MatchDiscount, Revision: v, Wallet: p.WalletEnabled, Offers: choices(p, c, credit)}
+	if c.Id != 0 {
+		s.StorefrontURL = p.storefrontURL()
+	}
 	s.AutoRenew = c.Id != 0 && p.WalletEnabled && p.AutoRenew
 	var subscription model.Renewal
 	if db.Where("client_id=? AND born=?", c.Id, c.CreatedAt).Take(&subscription).Error == nil {
@@ -298,7 +344,7 @@ func SubscriberShop(db *gorm.DB, c *model.Client) (*Shop, error) {
 			inv.Holder = ""
 		}
 	}
-	if len(s.History) == 0 && len(s.Offers) == 0 && credit == 0 {
+	if len(s.History) == 0 && len(s.Offers) == 0 && credit == 0 && s.StorefrontURL == "" {
 		return nil, nil
 	}
 	return s, nil

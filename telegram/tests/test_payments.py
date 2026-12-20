@@ -5,7 +5,16 @@ from unittest.mock import AsyncMock
 import pytest
 from telegram.error import Forbidden
 from telegram.ext import ApplicationHandlerStop
-from xsui_bot.payments import Payments
+from xsui_bot.payments import Payments, web_renewal
+
+
+def test_web_renewal_requires_eligible_gateway_and_private_dashboard():
+    portal = "https://shop.example/sub/p/test"
+    assert web_renewal("en", {"portalURL": portal}) == ("", None)
+    assert web_renewal("en", {"renewalMethods": ["kartik"]}) == ("", None)
+    text, url = web_renewal("fa", {"portalURL": portal, "renewalMethods": ["kartik", "trx"]})
+    assert "Kartik" in text and "TRX" in text and "Zibal" not in text
+    assert url == portal + "#shop"
 
 
 async def test_stars_ownership_and_amount():

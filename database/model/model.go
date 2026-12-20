@@ -42,6 +42,8 @@ type Client struct {
 	PortalKey          string          `json:"-" gorm:"default:'';not null;uniqueIndex:idx_client_portal_key,where:portal_key <> ''"`
 	LegacyPortalKey    string          `json:"-" gorm:"default:'';not null;uniqueIndex:idx_client_legacy_portal,where:legacy_portal_key <> ''"`
 	PortalURL          string          `json:"portalURL,omitempty" gorm:"-"`
+	StorefrontURL      string          `json:"storefrontURL,omitempty" gorm:"-"`
+	RenewalMethods     []string        `json:"renewalMethods,omitempty" gorm:"-"`
 	SubscriptionToken  string          `json:"-" gorm:"default:'';not null;uniqueIndex:idx_client_sub_token,where:subscription_token <> ''"`
 	LegacyLinkDisabled bool            `json:"-" gorm:"default:false;not null"`
 	SubscriptionURL    string          `json:"subscriptionURL,omitempty" gorm:"-"`

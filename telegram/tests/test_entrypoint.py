@@ -57,6 +57,9 @@ assert "\ue100" not in localized.inline_keyboard[0][0].text
 assert reminder_remaining_text("en", 1) == "⏳ 24 hours remaining"
 without_web_panel = subscription_keyboard(10, 7, None)
 assert not any(button.url for row in without_web_panel.inline_keyboard for button in row)
+store = "https://shop.example/sub/store/"
+with_store = subscription_keyboard(10, 7, None, {"storefrontURL": store})
+assert [b.url for row in with_store.inline_keyboard for b in row if b.url] == [store]
 bot.WEB_PANEL_BASE_URL = "https://panel.example.com:2083/private-route"
 bot.WEB_PANEL_ENABLED = False
 assert bot.web_panel_url_for("alice") is None

@@ -2165,10 +2165,13 @@ def get_main_menu_keyboard(is_admin=False, user_id: int | None = None):
     return InlineKeyboardMarkup([*keyboard, footer])
 
 
-def subscription_keyboard(user_id: int, client_id: int, web_panel_url: str | None):
+def subscription_keyboard(user_id: int, client_id: int, web_panel_url: str | None, client: dict | None = None):
     keyboard = []
     if web_panel_url:
         keyboard.append([InlineKeyboardButton(tr(user_id, "web_panel"), url=web_panel_url)])
+    store = (client or {}).get("storefrontURL", "")
+    if store.startswith("https://"):
+        keyboard.append([InlineKeyboardButton(controls.label(user_language(user_id), "storefront"), url=store)])
     keyboard.append([InlineKeyboardButton(tr(user_id, "my_links"), callback_data=f"get_sub_links_{client_id}"),
                      InlineKeyboardButton(tr(user_id, "refresh"), callback_data=f"my_usage_{client_id}")])
     keyboard.append([InlineKeyboardButton(tr(user_id, "renew"), callback_data=f"renew_start_{client_id}")])
@@ -2291,7 +2294,7 @@ async def usage(update: Update, context: ContextTypes.DEFAULT_TYPE):
         username = client.get("name", "Unknown") if client else "Unknown"
         web_panel_url = client.get("portalURL") if client and client.get("portalURL") else web_panel_url_for(username)
 
-        await update.message.reply_text(usage_msg, reply_markup=subscription_keyboard(tg_id, client_id, web_panel_url))
+        await update.message.reply_text(usage_msg, reply_markup=subscription_keyboard(tg_id, client_id, web_panel_url, client))
     else:
         # Multiple subscriptions - show selection menu
         keyboard = []
@@ -4232,7 +4235,7 @@ async def button_callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
                 username = client.get("name", "Unknown") if client else "Unknown"
                 web_panel_url = client.get("portalURL") if client and client.get("portalURL") else web_panel_url_for(username)
 
-                new_reply_markup = subscription_keyboard(user_id, client_id, web_panel_url)
+                new_reply_markup = subscription_keyboard(user_id, client_id, web_panel_url, client)
 
                 try:
                    await query.edit_message_text(new_usage_msg, reply_markup=new_reply_markup)
@@ -4258,7 +4261,7 @@ async def button_callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
                         await query.edit_message_text(
                             usage_msg,
-                            reply_markup=subscription_keyboard(user_id, client_id, web_panel_url),
+                            reply_markup=subscription_keyboard(user_id, client_id, web_panel_url, client),
                         )
                     else:
                         # Multiple subscriptions - show selection menu
@@ -4349,7 +4352,7 @@ async def button_callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
             await query.edit_message_text(
                 usage_msg,
-                reply_markup=subscription_keyboard(user_id, client_id, web_panel_url),
+                reply_markup=subscription_keyboard(user_id, client_id, web_panel_url, client),
             )
         elif data.startswith('renew_start_'):
             client_id = int(data.split('_')[-1])
@@ -4360,16 +4363,29 @@ async def button_callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
             cleanup_pending_renew_requests()
             month_options = get_renewal_month_options()
             keyboard = []
-            # In the renew_start_ callback
+            message = f"{tr(user_id, 'renew_title')}\n\n{tr(user_id, 'renew_choose_duration')}"
             for months in month_options:
                 amount = renewal_amount(months)
                 keyboard.append([InlineKeyboardButton(
                     tr(user_id, "renew_plan_button", months=months, amount_text=format_money(amount)),
                     callback_data=f'renew_choose_{client_id}_{months}',
                 )])
+            # Keep the manual flow usable even when the panel cannot respond.
+            if update.effective_chat.type == "private":
+                from .payments import web_renewal
+                try:
+                    _, client = await asyncio.wait_for(
+                        get_client_usage_record(client_id, user_id == ADMIN_TELEGRAM_ID, user_id), timeout=3
+                    )
+                    methods, dashboard = web_renewal(user_language(user_id), client or {})
+                    if dashboard:
+                        message += "\n\n" + methods
+                        keyboard.append([InlineKeyboardButton(tr(user_id, "web_panel"), url=dashboard)])
+                except asyncio.TimeoutError:
+                    logger.debug("Subscription payment options timed out")
             keyboard.append([InlineKeyboardButton(tr(user_id, "back"), callback_data=f'select_sub_{client_id}')])
             await query.edit_message_text(
-                f"{tr(user_id, 'renew_title')}\n\n{tr(user_id, 'renew_choose_duration')}",
+                message,
                 reply_markup=InlineKeyboardMarkup(keyboard)
             )
         elif data.startswith('renew_choose_'):

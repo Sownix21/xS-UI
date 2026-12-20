@@ -2,6 +2,7 @@ package service
 
 import (
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -10,6 +11,40 @@ import (
 	"github.com/Sownix21/xS-UI/database/model"
 	"github.com/Sownix21/xS-UI/internal/testutil"
 )
+
+func TestSubscriptionWebMethods(t *testing.T) {
+	p := PaymentConfig{
+		Base: "https://shop.example/sub/", Storefront: true, CardEnabled: true,
+		Cards:    []PayCard{{Number: "1234567812345678", Holder: "test"}},
+		Gateways: map[string]Gateway{"stars": {Enabled: true, Rate: 100}},
+		Offers: []Offer{
+			{Title: "renewal", Amount: 2000, Days: 30, Renew: true},
+			{Title: "new", Amount: 2000, Days: 30, InboundIDs: "5"},
+		},
+	}
+	client := &model.Client{Id: 1, Enable: true}
+	renewals := func() []string { return extraGateways(choices(p, client, 0), true) }
+	if p.storefrontURL() != "" || len(renewals()) != 0 {
+		t.Fatal("card and Stars alone should not add web shortcuts")
+	}
+	p.Gateways["kartik"] = Gateway{Enabled: true}
+	if p.storefrontURL() != "https://shop.example/sub/store/" || !slices.Equal(renewals(), []string{"kartik"}) {
+		t.Fatal("eligible Kartik offers missing")
+	}
+	p.Offers[0].Amount = 100
+	if len(renewals()) != 0 {
+		t.Fatal("out-of-range renewal offered")
+	}
+	p.Offers = p.Offers[:1]
+	p.Gateways["zibal"] = Gateway{Enabled: true}
+	if p.storefrontURL() != "" || !slices.Equal(renewals(), []string{"zibal"}) {
+		t.Fatal("renewal should be available without a public new plan")
+	}
+	client.Enable = false
+	if len(renewals()) != 0 {
+		t.Fatal("suspended client offered a renewal")
+	}
+}
 
 func TestStorefrontUnlimitedPlan(t *testing.T) {
 	p := PaymentConfig{

@@ -12,6 +12,8 @@ _LABELS = {
     "guides": ("📖 Guides", "📖 راهنما", "📖 Инструкции", "📖 指南"),
     "left": ("Remaining", "باقی‌مانده", "Осталось", "剩余"),
     "quick": ("Quick actions", "دسترسی سریع", "Быстрые действия", "快捷操作"),
+    "storefront": ("🛍 Storefront · New subscriptions", "🛍 فروشگاه · اشتراک جدید", "🛍 Магазин · Новая подписка", "🛍 商店 · 新订阅"),
+    "web_methods": ("Available in your dashboard", "روش‌های موجود در داشبورد شما", "Доступно в личном кабинете", "个人面板可用方式"),
     "shop": ("🛍 Shop", "🛍 فروشگاه", "🛍 Магазин", "🛍 商店"),
     "support": ("Request sent. Keep your Telegram transaction ID.", "درخواست ثبت شد. شناسه تراکنش تلگرام را نگه دارید.", "Запрос отправлен. Сохраните номер операции Telegram.", "已发送请求，请保留 Telegram 交易编号。"),
     "offline": ("Payments unavailable. Try /pay again later.", "پرداخت در دسترس نیست. بعداً ‎/pay را امتحان کنید.", "Оплата недоступна. Повторите /pay позже.", "暂时无法支付，请稍后重试 /pay。"),

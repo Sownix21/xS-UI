@@ -184,6 +184,7 @@ func (a *ApiService) LoadPartialData(c *gin.Context, objs []string) error {
 				if e != nil {
 					return e
 				}
+				service.SetSubscriptionPayments(*clients)
 				for i := range *clients {
 					client := &(*clients)[i]
 					client.PortalURL = strings.TrimRight(base, "/") + "/p/" + client.PortalKey

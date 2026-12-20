@@ -12,6 +12,22 @@ from telegram.ext import (
 
 log = logging.getLogger(__name__)
 
+WEB_METHODS = {
+    "kartik": "Kartik", "zarinpal": "Zarinpal", "zibal": "Zibal", "nextpay": "NextPay",
+    "aqaye": "Aqaye Pardakht", "vandar": "Vandar", "paystar": "PayStar", "bitpay": "BitPay.ir",
+    "nowpayments": "NOWPayments", "plisio": "Plisio", "trx": "TRX", "ton": "TON",
+}
+
+
+def web_renewal(language, client):
+    """Describe eligible dashboard methods without creating a Telegram checkout."""
+    portal = client.get("portalURL", "")
+    methods = [WEB_METHODS[key] for key in client.get("renewalMethods", []) if key in WEB_METHODS]
+    if not methods or not portal.startswith("https://"):
+        return "", None
+    text = label(language, "web_methods") + " · " + ", ".join(methods)
+    return text, portal + "#shop"
+
 
 class Payments:
     def __init__(self, bot):

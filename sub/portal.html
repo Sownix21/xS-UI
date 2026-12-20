@@ -234,6 +234,10 @@
       }
     }
 
+    .shop-heading {padding:0;display:flex;align-items:center;justify-content:space-between;gap:.7rem;flex-wrap:wrap;margin-bottom:1rem}
+    .shop-heading h2 {margin:0}
+    #shop .shop-heading a {display:inline-flex;align-items:center;min-height:44px;padding:.5rem 1rem;border-radius:2rem;color:var(--mint);border:1px solid var(--edge);text-decoration:none}
+    #shop .shop-heading a:hover {background:var(--tint)}
     #shop {margin-block:1.4rem; overflow-wrap:anywhere; grid-column:1/-1}
     #shop>div {display:flex;flex-wrap:wrap;align-items:center;gap:.8rem;margin-block:.6rem;padding:1rem;background:var(--pane);border:1px solid var(--edge);border-radius:1.1rem}
     #shop>div>b {flex:1 1 190px}
@@ -529,7 +533,17 @@
       const money=n=>n.toLocaleString(language)+' '+t[2];
       const history=shop.History||[];
       root.hidden=false;
-      root.replaceChildren(el('h2','xS-Pay'));
+      const heading=el('header','');
+      heading.className='shop-heading';
+      heading.append(el('h2','xS-Pay'));
+      if(shop.StorefrontURL){
+        const link=el('a',w.storefront);
+        link.href=shop.StorefrontURL;
+        link.rel='noopener noreferrer';
+        link.target='_blank';
+        heading.append(link)
+      }
+      root.replaceChildren(heading);
       if(shop.Wallet)root.append(el('b',t[0]+' · '+money(shop.Balance)));
       const notice=el('p','');
       notice.setAttribute('role','alert');

@@ -1,5 +1,6 @@
 {
   "en": {
+    "storefront": "Storefront · New subscriptions",
     "scanOnly": "Scan only",
     "choose": "Choose your subscription",
     "new": "New subscription",
@@ -80,6 +81,7 @@
     "noneEligible": "No import options available"
   },
   "fa": {
+    "storefront": "فروشگاه · اشتراک جدید",
     "scanOnly": "فقط اسکن",
     "choose": "انتخاب اشتراک",
     "new": "اشتراک جدید",
@@ -160,6 +162,7 @@
     "noneEligible": "گزینه‌ای برای ورود موجود نیست"
   },
   "vi": {
+    "storefront": "Cửa hàng · Đăng ký mới",
     "scanOnly": "Chỉ quét",
     "choose": "Chọn gói",
     "new": "Gói mới",
@@ -240,6 +243,7 @@
     "noneEligible": "Không có cách nhập phù hợp"
   },
   "zh": {
+    "storefront": "商店 · 新订阅",
     "scanOnly": "仅扫描",
     "choose": "选择订阅",
     "new": "新订阅",
@@ -320,6 +324,7 @@
     "noneEligible": "没有可用的导入方式"
   },
   "zh-Hant": {
+    "storefront": "商店 · 新訂閱",
     "scanOnly": "僅掃描",
     "choose": "選擇訂閱",
     "new": "新訂閱",
@@ -400,6 +405,7 @@
     "noneEligible": "沒有可用的匯入方式"
   },
   "ru": {
+    "storefront": "Магазин · Новая подписка",
     "scanOnly": "Только сканирование",
     "choose": "Выберите подписку",
     "new": "Новая подписка",
