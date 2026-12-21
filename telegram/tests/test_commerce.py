@@ -19,7 +19,10 @@ def worker():
     return Commerce(p)
 
 
-async def test_pending_manual_review_survives_context_loss():
+@pytest.mark.parametrize("uptime", [5, 3600])
+async def test_pending_manual_review_survives_context_loss(monkeypatch, uptime):
+    # A fresh runner can be younger than the contact cache TTL.
+    monkeypatch.setattr("xsui_bot.commerce.time", SimpleNamespace(monotonic=lambda: uptime))
     c = worker()
     message = SimpleNamespace(text="AB123", photo=None, document=None, reply_text=AsyncMock())
     u = SimpleNamespace(effective_user=SimpleNamespace(id=7, username="buyer"),

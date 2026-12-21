@@ -201,7 +201,8 @@ class Commerce:
                     log.debug("Retired callback already expired")
                 raise ApplicationHandlerStop
         try:
-            if time.monotonic() - self.contacts.get(uid, (0, {}))[0] > 60:
+            cached = self.contacts.get(uid)
+            if cached is None or time.monotonic() - cached[0] >= 60:
                 await self.contact(update)
             if msg and msg.text and msg.text in getattr(getattr(self.b, "controls", None), "SHORTCUTS", {}):
                 return
