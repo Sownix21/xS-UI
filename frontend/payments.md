@@ -28,7 +28,23 @@ Customers open their invoice and choose **Continue to payment**. Transfer exactl
 
 Create a **New** offer for each set of inbounds you want to sell. Expand **Plan limits and activation** to set device, IP, connection and speed limits. Choose either a first-use start or a periodic quota reset. Under **Clients → Add**, apply a saved new-subscription plan to fill in the form. Review the limits before saving. A renewal offer with a policy replaces the previous limits. Each invoice keeps the policy it was sold with.
 
-Enable **Public storefront and Telegram Mini App** with an HTTPS subscription base. For a base of `https://example.org/sub/`, the public shop is at `https://example.org/sub/store/`. It sells new subscriptions. Orders are tied to the same browser with a 30-day secure cookie. Save the private dashboard link after delivery. For the Telegram shop, configure the integrated bot and Stars, then open the shop from `/pay`. The Mini App verifies Telegram launch data and uses Stars. Reopen it if the launch is over ten minutes old. Its URL is the subscription base followed by `store/mini`. Select an account linked to the Telegram user to see usage, expiry, wallet balance (when enabled), and eligible renewals, add-ons or wallet top-ups. Choose a new subscription to see new plans. Checkout in Telegram uses [Telegram Stars](https://core.telegram.org/bots/payments-stars). Use the independent subscriber dashboard for web gateways and eligible wallet purchases.
+### Public sales
+
+In **Settings → xS-Pay → Public sales**, turn on new sales, choose the channels and select **Save payments**. Closing sales blocks new subscriptions. It preserves existing orders and renewals. Turning off a payment provider globally can expire its unpaid invoices.
+
+- **Web storefront** uses **New** offers. Accept every enabled web method or select a subset. An empty selection accepts none.
+- **Telegram Mini App** has its own switch and uses Stars. Set the Stars rate and connect the bot.
+- **Telegram bot** can sell **New** offers with Stars and separate receipt-based plans by card transfer. Choose the existing bot card or an enabled xS-Pay destination card. Changing the sales card leaves the bot’s renewal card alone.
+
+Existing bot plans and custom rates appear automatically. The first save makes xS-Pay the source of these settings. Existing orders retain their terms. The bot refreshes its menu settings every 30 seconds and checks again at checkout.
+
+For bot transfers, add a fixed plan with a price, currency, duration and quota, or enable **Custom package** to replace the fixed menu. Enter a rate and upper limit for each variable quantity. A zero rate fixes that quantity at the configured days or quota. Keep at least one rate positive. Expand **Plan limits and activation** to set client limits. In automatic mode, select active inbounds. The bot creates the account after you verify and approve the receipt. In manual mode, enter the account details after approval.
+
+Open **Telegram orders** to see pending receipts and delivery status. Review the actual receipt, approve or reject it and retry delivery in the bot. Web and Stars transactions remain in **Invoices**.
+
+### Store links
+
+Set an HTTPS subscription base for web and Mini App sales. For a base of `https://example.org/sub/`, the public shop is at `https://example.org/sub/store/`. It sells new subscriptions. Orders are tied to the same browser with a 30-day secure cookie. Save the private dashboard link after delivery. For the Telegram shop, configure the integrated bot and Stars, then open the shop from `/pay`. The Mini App verifies Telegram launch data and uses Stars. Reopen it if the launch is over ten minutes old. Its URL is the subscription base followed by `store/mini`. Select an account linked to the Telegram user to see usage, expiry, wallet balance (when enabled), and eligible renewals, add-ons or wallet top-ups. Choose a new subscription to see new plans. Checkout in Telegram uses [Telegram Stars](https://core.telegram.org/bots/payments-stars). Use the independent subscriber dashboard for web gateways and eligible wallet purchases.
 
 Enable wallet and automatic renewals to let subscribers opt into a renewal offer on their dashboard. At expiry the panel spends the wallet balance and resets the quota. It checks funds during the final day. Linked bot accounts can receive reminders. An edited offer pauses the old agreement. Subscribers can stop renewal from their dashboard.
 

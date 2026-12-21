@@ -29,6 +29,7 @@ type Offer struct {
 	InboundIDs        string
 }
 type PaymentConfig struct {
+	PublicSales                          *PublicSales `json:",omitempty"`
 	Storefront, AutoRenew                bool
 	CardEnabled, WalletEnabled           bool
 	Cashback, Minimum, Minutes           int64
@@ -104,6 +105,13 @@ func SavePaymentConfig(p PaymentConfig, revision string) error {
 			return errCheckout
 		}
 		p.restoreSecrets(old)
+		// An older cached client must not silently erase the channel policy.
+		if old.PublicSales != nil && p.PublicSales == nil {
+			return errCheckout
+		}
+		if err := p.validateSales(tx); err != nil {
+			return err
+		}
 		if err := p.validate(); err != nil {
 			return err
 		}
@@ -140,19 +148,29 @@ func SavePaymentConfig(p PaymentConfig, revision string) error {
 }
 
 type PaymentAdmin struct {
-	Config   PaymentConfig
-	Revision string
-	Invoices []model.Invoice
-	Deposits []model.Deposit
-	Refunds  []model.Refund
-	Health   map[string]health
-	Paused   bool
+	BotOrders   map[string]BotOrder
+	LedgerError bool
+	Config      PaymentConfig
+	Revision    string
+	Invoices    []model.Invoice
+	Deposits    []model.Deposit
+	Refunds     []model.Refund
+	Health      map[string]health
+	Paused      bool
 }
 
 func PaymentOverview() (a PaymentAdmin, err error) {
 	db := database.GetDB()
 	a.Config, a.Revision, err = paymentConfig(db)
 	if err == nil {
+		ledger, e := readLedger(assignmentDir())
+		a.LedgerError = e != nil
+		if e == nil {
+			a.BotOrders = ledger.Orders
+			if a.Config.PublicSales == nil {
+				a.Config.PublicSales = a.Config.fromLegacy(ledger.BotCatalog)
+			}
+		}
 		a.Config.mask()
 		a.Health = healthView()
 		a.Paused = salesPaused()
@@ -193,10 +211,10 @@ func eligibleOffers(p PaymentConfig, c *model.Client, credit int64, stars bool) 
 	}
 	var out []Choice
 	for i, o := range p.Offers {
-		if c.Id == 0 && !stars && (o.InboundIDs == "" || !p.Storefront) {
+		if c.Id == 0 && !stars && (o.InboundIDs == "" || !p.webEnabled()) {
 			continue
 		}
-		if o.InboundIDs != "" && salesPaused() {
+		if o.InboundIDs != "" && (salesPaused() || !p.publicEnabled()) {
 			continue
 		}
 		if o.Renew && c.DelayStart || !c.Enable && !o.Renew {
@@ -219,6 +237,9 @@ func eligibleOffers(p PaymentConfig, c *model.Client, credit int64, stars bool) 
 		}
 		if c.Id != 0 && p.WalletEnabled && !o.TopUp && credit >= o.Amount {
 			choice.Methods = append(choice.Methods, "wallet")
+		}
+		if c.Id == 0 && !stars {
+			choice.Methods = slices.DeleteFunc(choice.Methods, func(m string) bool { return !p.webAllows(m) })
 		}
 		if stars || len(choice.Methods) > 0 {
 			out = append(out, choice)
@@ -243,7 +264,7 @@ func extraGateways(offers []Choice, renewal bool) []string {
 }
 
 func (p PaymentConfig) storefrontURL() string {
-	if !p.Storefront || p.Base == "" || !p.hasExternal() {
+	if !p.webEnabled() || p.Base == "" || !p.hasExternal() {
 		return ""
 	}
 	// The public store issues new subscriptions and never receives a portal key.
@@ -295,7 +316,7 @@ func walletQuote(db *gorm.DB, c *model.Client, revision string, credit int64) (s
 
 func SubscriberShop(db *gorm.DB, c *model.Client) (*Shop, error) {
 	p, v, e := paymentConfig(db)
-	if e != nil || !p.CardEnabled && !p.WalletEnabled && !p.hasExternal() {
+	if e != nil || c.Id != 0 && !p.CardEnabled && !p.WalletEnabled && !p.hasExternal() {
 		return nil, e
 	}
 	credit, e := balance(db, c)

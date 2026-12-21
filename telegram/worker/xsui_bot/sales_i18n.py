@@ -2,6 +2,10 @@
 
 LANGUAGES = ("en", "fa", "ru", "zh")
 MESSAGES = {
+    "managed": ("Manage public sales in Settings → xS-Pay. Review orders here.",
+                "فروش عمومی را در تنظیمات ← xS-Pay مدیریت کنید. سفارش‌ها را اینجا بررسی کنید.",
+                "Настройте продажи в разделе Настройки → xS-Pay. Проверяйте заказы здесь.",
+                "前往设置 → xS-Pay 管理公开销售。在此查看订单。"),
     "shop": ("🛒 Buy subscription", "🛒 خرید اشتراک", "🛒 Купить подписку", "🛒 购买订阅"),
     "admin": ("🛒 Public sales", "🛒 فروش عمومی", "🛒 Публичные продажи", "🛒 公开销售"),
     "enabled": ("✅ Sales enabled", "✅ فروش فعال", "✅ Продажи включены", "✅ 销售已启用"),

@@ -4,12 +4,14 @@ import (
 	"github.com/Sownix21/xS-UI/database"
 	"github.com/Sownix21/xS-UI/database/model"
 	"gorm.io/gorm"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
 )
 
 type BotPayment struct {
+	Mini                                   bool `json:"-"`
 	Action, ID, Charge, Currency, Revision string
 	ClientID                               uint
 	UID, Stars, Born                       int64
@@ -39,9 +41,12 @@ type StarMenu struct {
 func BotPayments(r BotPayment) (any, error) {
 	db := database.GetDB()
 	switch r.Action {
+	case "sales":
+		p, _, e := paymentConfig(db)
+		return p.workerCatalog(), e
 	case "status":
 		p, _, e := paymentConfig(db)
-		return p.Gateways["stars"].Enabled && len(p.Offers) > 0, e
+		return p.Gateways["stars"].Enabled && slices.ContainsFunc(p.Offers, func(o Offer) bool { return o.InboundIDs == "" || p.botStars() }), e
 	case "reminders":
 		var items []struct {
 			ClientID     uint
@@ -143,7 +148,7 @@ func BotPayments(r BotPayment) (any, error) {
 			return err
 		}
 		g := cfg.Gateways["stars"]
-		if !g.Enabled {
+		if !g.Enabled || r.Mini && !cfg.miniEnabled() {
 			return errCheckout
 		}
 		c := model.Client{Enable: true, Name: "Telegram " + strconv.FormatInt(r.UID, 10)}
@@ -163,12 +168,12 @@ func BotPayments(r BotPayment) (any, error) {
 				return err
 			}
 		}
-		if cfg.Storefront && cfg.Base != "" {
+		if cfg.miniEnabled() && cfg.Base != "" {
 			menu.Store = strings.TrimRight(cfg.Base, "/") + "/store/mini"
 		}
 		// Use the same eligibility rules as the web store, without exposing other methods.
 		for _, o := range eligibleOffers(cfg, &c, 0, true) {
-			if c.Id == 0 && o.InboundIDs == "" {
+			if (c.Id == 0 && o.InboundIDs == "") || (o.InboundIDs != "" && !r.Mini && !cfg.botStars()) {
 				continue
 			}
 			stars, e := scaled(o.Amount, 1, quoteRate("stars", g))
@@ -193,9 +198,9 @@ func BotPayments(r BotPayment) (any, error) {
 	return result, e
 }
 
-func StoreEnabled() bool {
+func StoreEnabled(mini bool) bool {
 	p, _, e := paymentConfig(database.GetDB())
-	return e == nil && p.Storefront && p.Base != ""
+	return e == nil && p.Base != "" && (mini && p.miniEnabled() || !mini && p.webEnabled())
 }
 func StarLink(i model.Invoice, token string) string {
 	title := []rune(i.Title)

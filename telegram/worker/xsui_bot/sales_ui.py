@@ -15,7 +15,7 @@ from telegram import InlineKeyboardButton, InlineKeyboardMarkup
 from telegram.error import BadRequest, TelegramError
 from telegram.ext import ConversationHandler
 
-from .sales import OPEN_STATUSES, SalesStore, custom_plan, validate_custom, validate_plan
+from .sales import OPEN_STATUSES, SalesStore, custom_plan, validate_custom, validate_plan, validate_sales
 from .sales_i18n import sale_text
 from .sui_metadata import inbound_enabled, inbound_metadata
 
@@ -34,6 +34,42 @@ class SalesUI:
     def __init__(self, bot_module, store: SalesStore):
         self.b = bot_module
         self.store = store
+        self.panel_request = None
+        self.card = None
+        self.paused = False
+
+    async def refresh(self):
+        # The panel never writes the worker's file. Keep its live order map,
+        # including any approvals received while the request was in flight.
+        if self.panel_request is None:
+            return True
+        try:
+            settings = await self.panel_request("sales")
+            catalog = settings["Catalog"]
+            if catalog is not None:
+                candidate = {**self.store.data, **{k: catalog[k] for k in
+                             ("enabled", "mode", "plans", "custom_enabled", "custom")}}
+                validate_sales({**candidate, "orders": {}})
+                self.store.data = candidate
+            self.card = settings.get("Card")
+            self.paused = settings["Paused"]
+            return True
+        except Exception:
+            self.paused = True
+            self.b.logger.warning("Cannot refresh xS-Pay sales settings")
+            return False
+
+    def available(self):
+        return self.store.data["enabled"] and not self.paused and self.payment_ready()
+
+    def destination(self):
+        if self.card:
+            return self.card["Number"], self.card["Holder"]
+        return self.b.PAYMENT_CARD_NUMBER, self.b.PAYMENT_CARD_HOLDER
+
+    def offer_token(self, plan):
+        return self.fingerprint([plan, self.store.data["mode"], self.destination()])[:16]
+
 
     def t(self, uid: int, key: str, **values) -> str:
         return sale_text(self.b.language_store.get(uid) or "en", key, **values)
@@ -56,7 +92,7 @@ class SalesUI:
         return self.t(
             uid,
             "summary",
-            title=self.t(uid, "custom_title") if "price_gb" in plan else plan["title"],
+            title=self.t(uid, "custom_title") if plan["title"] == "Custom" and (plan.get("price_gb") or plan.get("price_day")) else plan["title"],
             days=plan["days"],
             volume=f"{plan['volume'] / 1024**3:g}",
             price=f"{plan['price']:,}",
@@ -66,6 +102,12 @@ class SalesUI:
 
     async def admin_menu(self, update):
         uid = update.effective_user.id
+        if self.panel_request is not None:
+            await self.say(update, self.t(uid, "managed"), [
+                [self.button(uid, "orders", "sales_a_orders_0")],
+                [self.button(uid, "back", "admin_settings")],
+            ])
+            return
         data = self.store.data
         rows = [
             [self.button(uid, "custom_config", "sales_a_custom_config")],
@@ -161,6 +203,16 @@ class SalesUI:
             return SALES_INPUT if context.user_data.get("sales_draft") else ConversationHandler.END
 
     async def _callback(self, update, context, uid, action):
+        if self.panel_request is not None:
+            if action.startswith(("sales_a_custom", "sales_a_toggle", "sales_a_mode", "sales_a_add",
+                                  "sales_a_edit", "sales_a_active", "sales_a_plan")):
+                context.user_data.pop("sales_draft", None)
+                await self.admin_menu(update)
+                return ConversationHandler.END
+            if action.startswith(("sales_shop", "sales_buy_", "sales_custom_")) and not self.store.open_order(uid):
+                if not await self.refresh() or not self.available():
+                    await self.say(update, self.t(uid, "unavailable"))
+                    return ConversationHandler.END
         if action.startswith("sales_custom_"):
             return await self.custom_callback(update, context, action)
         if action.startswith("sales_w_"):
@@ -310,7 +362,7 @@ class SalesUI:
                     [
                         InlineKeyboardButton(
                             self.b.preserve_dynamic_text(f"{p['title']} — {p['price']:,} {p['currency']}"),
-                            callback_data=f"sales_buy_{k}",
+                            callback_data=f"sales_buy_{k}_{self.offer_token(p)}",
                         )
                     ]
                     for k, p in self.store.data["plans"].items()
@@ -320,8 +372,12 @@ class SalesUI:
         elif action.startswith("sales_buy_"):
             if not self.payment_ready():
                 raise ValueError("payment details missing")
-            key, order = self.store.checkout(uid, action.removeprefix("sales_buy_"),
-                                             card=self.b.PAYMENT_CARD_NUMBER, holder=self.b.PAYMENT_CARD_HOLDER)
+            plan_id, _, token = action.removeprefix("sales_buy_").partition("_")
+            if self.panel_request is not None and token != self.offer_token(self.store.data["plans"][plan_id]):
+                await self.say(update, self.t(uid, "invalid"), [[self.button(uid, "shop", "sales_shop")]])
+                return ConversationHandler.END
+            card, holder = self.destination()
+            key, order = self.store.checkout(uid, plan_id, card=card, holder=holder)
             context.user_data.pop("pending_renew_submission", None)
             await self.show_order(update, key, order)
         elif action.startswith("sales_cancel_"):
@@ -356,7 +412,7 @@ class SalesUI:
         return ConversationHandler.END
 
     def payment_ready(self):
-        digits = re.sub(r"\D", "", self.b.PAYMENT_CARD_NUMBER)
+        digits = re.sub(r"\D", "", self.destination()[0])
         return len(digits) >= 8 and bool(set(digits) - {"0"})
 
     async def custom_callback(self, update, context, action):
@@ -371,6 +427,7 @@ class SalesUI:
             config = copy.deepcopy(self.store.data["custom"])
             context.user_data["custom_purchase"] = {
                 "config": config,
+                "quote": self.offer_token(config),
                 "gb": config["volume"] // 1024**3,
                 "days": config["days"],
                 "fields": [f for f, rate in (("gb", "price_gb"), ("days", "price_day")) if config[rate]],
@@ -380,8 +437,11 @@ class SalesUI:
         draft = context.user_data.get("custom_purchase")
         if not draft or draft["fields"] or action != "sales_custom_confirm_" + draft["token"]:
             raise ValueError("stale quote")
+        if self.panel_request is not None and draft.get("quote") != self.offer_token(self.store.data["custom"]):
+            raise ValueError("custom quote changed")
+        card, holder = self.destination()
         key, order = self.store.checkout_custom(uid, draft["gb"], draft["days"], draft["config"],
-                                                card=self.b.PAYMENT_CARD_NUMBER, holder=self.b.PAYMENT_CARD_HOLDER)
+                                                card=card, holder=holder)
         context.user_data.pop("custom_purchase", None)
         context.user_data.pop("pending_renew_submission", None)
         await self.show_order(update, key, order)
@@ -404,7 +464,6 @@ class SalesUI:
             )
         else:
             quote = custom_plan(config, draft["gb"], draft["days"])
-            quote["title"] = self.t(uid, "custom_title")
             await self.say(
                 update,
                 self.summary(uid, quote),
@@ -512,6 +571,9 @@ class SalesUI:
         if update.effective_user.id != self.b.ADMIN_TELEGRAM_ID or update.effective_chat.type != "private":
             return ConversationHandler.END
         draft = context.user_data.get("sales_draft")
+        if self.panel_request is not None and draft and draft["kind"] != "account":
+            context.user_data.pop("sales_draft", None)
+            return ConversationHandler.END
         if not draft:
             return ConversationHandler.END
         fields = wizard_fields(draft)
@@ -561,6 +623,9 @@ class SalesUI:
 
     async def wizard_callback(self, update, context, action):
         draft = context.user_data.get("sales_draft")
+        if self.panel_request is not None and draft and draft["kind"] != "account":
+            context.user_data.pop("sales_draft", None)
+            return ConversationHandler.END
         if not draft or not action.startswith(f"sales_w_{draft['token']}_"):
             raise ValueError("stale wizard")
         choice = action.removeprefix(f"sales_w_{draft['token']}_")
@@ -715,6 +780,9 @@ class SalesUI:
                 reset_days=plan["days"] if plan["delayed"] else plan["reset_days"],
                 next_reset=now + plan["reset_days"] * 86400 if plan["reset_days"] else 0,
             )
+            for field in ("ipLimit", "connectionLimit", "deviceLimit", "deviceStrict", "uploadMbps", "downloadMbps"):
+                if field in plan:
+                    payload[field] = plan[field]
             # Commit before POST. Never replay an ambiguous mutation after a timeout/restart.
             order = self.store.update_order(
                 key, {"approved"}, status="creating", fingerprint=self.fingerprint(payload["config"])

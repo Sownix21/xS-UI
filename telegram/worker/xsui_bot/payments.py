@@ -251,6 +251,8 @@ class Payments:
     async def notifications(self, app):
         while True:
             try:
+                if hasattr(self.b, "sales_ui"):
+                    await self.b.sales_ui.refresh()
                 self.b.xs_pay_enabled = bool(await self.request("status"))
                 for i in await self.request("events") or []:
                     try:

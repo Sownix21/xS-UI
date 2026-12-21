@@ -2105,7 +2105,7 @@ def restore_keyboard(update):
 def shortcut_keyboard(uid):
     return controls.keyboard(
         user_language(uid), admin=uid == ADMIN_TELEGRAM_ID, assigned=bool(telegram_clients.get(uid)),
-        stars=xs_pay_enabled, sales=bool(sales_store.data["enabled"] or sales_store.open_order(uid)),
+        stars=xs_pay_enabled, sales=bool(sales_ui.available() or sales_store.open_order(uid)),
         guides=bool(connection_guide_store.enabled and connection_guide_store.list_guides()
                     and (uid == ADMIN_TELEGRAM_ID or telegram_clients.get(uid))),
     )
@@ -2151,7 +2151,7 @@ def get_main_menu_keyboard(is_admin=False, user_id: int | None = None):
         key = "my_subscriptions" if has_multiple_subscriptions(telegram_clients, uid) else "my_subscription"
         keyboard.append([InlineKeyboardButton(tr(uid, key), callback_data="my_usage")])
     sales = []
-    if sales_store.data["enabled"] or sales_store.open_order(uid):
+    if sales_ui.available() or sales_store.open_order(uid):
         sales.append(sales_ui.button(uid, "shop", "sales_shop"))
     if xs_pay_enabled:
         sales.append(InlineKeyboardButton("⭐ xS-Pay", callback_data="xsp:page:0"))
@@ -2268,7 +2268,7 @@ async def shortcut(update, context):
         from .payments import Payments
         await Payments(sys.modules[__name__]).menu(update, context)
         return ConversationHandler.END
-    elif action == "shop" and (sales_store.data["enabled"] or sales_store.open_order(uid)):
+    elif action == "shop" and (sales_ui.available() or sales_store.open_order(uid)):
         return await sales_ui.open_shop(update, context)
     else:
         return await start(update, context)
@@ -6582,6 +6582,7 @@ async def main():
     app.add_handler(TypeHandler(Update, membership_ui.guard), group=-1)
     from .payments import Payments
     payments = Payments(sys.modules[__name__])
+    sales_ui.panel_request = payments.request
     payments.install(app)
     app.add_handler(workflow_conv)
     app.add_handler(CommandHandler("start", start))

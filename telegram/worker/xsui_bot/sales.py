@@ -67,6 +67,11 @@ def validate_plan(plan: dict) -> None:
         raise ValueError("invalid currency")
     if type(plan.get("delayed")) is not bool or type(plan.get("active")) is not bool:
         raise ValueError("invalid plan flag")
+    for key in ("ipLimit", "connectionLimit", "deviceLimit", "uploadMbps", "downloadMbps"):
+        if type(plan.get(key, 0)) is not int or not 0 <= plan.get(key, 0) <= 4294967295:
+            raise ValueError("invalid client limit")
+    if type(plan.get("deviceStrict", False)) is not bool:
+        raise ValueError("invalid device policy")
     # In xS-UI, delayStart + autoReset delays the first RESET, not expiry.
     if plan["delayed"] and plan["reset_days"]:
         raise ValueError("delayed expiry and periodic reset cannot be combined")

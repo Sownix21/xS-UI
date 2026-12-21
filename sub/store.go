@@ -79,11 +79,12 @@ func registerStore(g, short *gin.RouterGroup) {
 	const cookie = "__Host-xs-shop"
 	page := func(mini bool) gin.HandlerFunc {
 		return func(c *gin.Context) {
-			if !service.StoreEnabled() {
+			open := service.StoreEnabled(mini)
+			key, _ := c.Cookie(cookie)
+			if !open && (mini || len(key) != 32) {
 				c.Status(404)
 				return
 			}
-			key, _ := c.Cookie(cookie)
 			if !mini && len(key) != 32 {
 				key = model.NewAccessToken()
 				c.SetSameSite(http.SameSiteLaxMode)
@@ -92,6 +93,11 @@ func registerStore(g, short *gin.RouterGroup) {
 			var shop *service.Shop
 			if !mini {
 				shop, _ = service.SubscriberShop(database.GetDB(), &model.Client{Enable: true, PortalKey: key})
+			}
+			// Buyers with an existing cookie can still collect their paid order.
+			if !open && (shop == nil || len(shop.History) == 0) {
+				c.Status(404)
+				return
 			}
 			nonce := rand.Text()
 			policy := "default-src 'none'; script-src 'nonce-" + nonce + "'; style-src 'unsafe-inline'; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'"
@@ -113,14 +119,18 @@ func registerStore(g, short *gin.RouterGroup) {
 		c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, 1300000)
 		var r service.CheckoutRequest
 		key, err := c.Cookie(cookie)
-		if !service.StoreEnabled() || err != nil || c.ContentType() != "application/json" || c.ShouldBindJSON(&r) != nil || service.StoreCheckout(key, r) != nil {
+		if err != nil || c.ContentType() != "application/json" || c.ShouldBindJSON(&r) != nil || (r.ID == "" && !service.StoreEnabled(false)) || service.StoreCheckout(key, r) != nil {
 			c.Status(409)
 			return
 		}
 		c.Status(204)
 	})
 	stars := func(c *gin.Context) {
-		if !limit.Allow() || !service.StoreEnabled() {
+		if !service.StoreEnabled(true) {
+			c.Status(404)
+			return
+		}
+		if !limit.Allow() {
 			c.Status(429)
 			return
 		}
@@ -184,7 +194,7 @@ func registerStore(g, short *gin.RouterGroup) {
 			}
 			action = "invoice"
 		}
-		result, err := service.BotPayments(service.BotPayment{Action: action, UID: uid, ClientID: r.ClientID, Born: r.Born, Stars: r.Stars, Revision: r.Revision, Index: r.Index})
+		result, err := service.BotPayments(service.BotPayment{Mini: true, Action: action, UID: uid, ClientID: r.ClientID, Born: r.Born, Stars: r.Stars, Revision: r.Revision, Index: r.Index})
 		if err != nil {
 			c.Status(409)
 			return

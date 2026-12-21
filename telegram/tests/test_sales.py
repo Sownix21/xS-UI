@@ -125,8 +125,8 @@ def context():
     )
 
 
-def approved(store, mode="automatic"):
-    key = store.save_plan(plan())
+def approved(store, mode="automatic", **limits):
+    key = store.save_plan(plan(**limits))
     store.configure(enabled=True, mode=mode)
     key, _ = store.checkout(42, key)
     store.update_order(key, {"receipt"}, status="pending")
@@ -136,11 +136,14 @@ def approved(store, mode="automatic"):
 
 @pytest.mark.asyncio
 async def test_automatic_fulfilment_assignment_and_duplicate_approval(bot, store, monkeypatch):
-    key = approved(store)
+    key = approved(store, ipLimit=2, connectionLimit=7, deviceLimit=3, deviceStrict=True, uploadMbps=4, downloadMbps=12)
     created = []
 
     async def save(action, payload):
         assert action == "new"
+        assert payload["ipLimit"] == 2 and payload["connectionLimit"] == 7
+        assert payload["deviceLimit"] == 3 and payload["deviceStrict"]
+        assert payload["uploadMbps"] == 4 and payload["downloadMbps"] == 12
         assert payload["delayStart"] is True and payload["expiry"] == 0
         assert payload["resetDays"] == 30 and payload["inbounds"] == [9]
         created.append({**copy.deepcopy(payload), "id": 88})
@@ -722,3 +725,45 @@ async def test_error_handler_never_posts_to_channel(bot):
     event.effective_user = None
     await bot.error_handler(event, SimpleNamespace(error=ValueError("test error")))
     event.effective_message.reply_text.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+async def test_panel_sales_checkout_and_close(bot, store):
+    ui = bot.sales_ui
+    key = "1234567890abcdef"
+    offer = plan(ipLimit=2, connectionLimit=7, deviceLimit=3, deviceStrict=True, uploadMbps=4, downloadMbps=12)
+    settings = {
+        "Paused": False,
+        "Card": {"Number": "1234567891234567", "Holder": "Shop"},
+        "Catalog": {"enabled": True, "mode": "automatic", "plans": {key: offer},
+                    "custom_enabled": False, "custom": None},
+    }
+    ui.panel_request = AsyncMock(side_effect=lambda _: copy.deepcopy(settings))
+    ctx = context()
+    assert await ui.refresh()
+    assert ui.available()
+    assert "30 days" in ui.summary(42, dict(offer, price_gb=0, price_day=0))
+    old = ui.offer_token(offer)
+    settings["Catalog"]["plans"][key]["price"] += 10
+    await ui.callback(update(42, "sales_buy_" + key + "_" + old), ctx)
+    assert not store.open_order(42)
+    action = "sales_buy_" + key + "_" + ui.offer_token(offer)
+    await ui.callback(update(42, action), ctx)
+    order_id, order = store.open_order(42)
+    assert order["card"] == "1234567891234567" and order["plan"]["price"] == 110
+    settings["Catalog"]["enabled"] = False
+    await ui.callback(update(44, action), ctx)
+    assert not store.open_order(44) and not ui.available()
+    assert store.open_order(42) == (order_id, order)
+    await ui.callback(update(1, "sales_a_toggle"), ctx)
+    assert not store.data["enabled"]
+    assert store.data["orders"][order_id]["plan"]["ipLimit"] == 2
+
+
+@pytest.mark.asyncio
+async def test_panel_sales_unreachable_does_not_replace_open_order(bot, store):
+    key = approved(store)
+    bot.sales_ui.panel_request = AsyncMock(side_effect=TimeoutError())
+    assert not await bot.sales_ui.refresh()
+    assert not bot.sales_ui.available()
+    assert store.open_order(42)[0] == key

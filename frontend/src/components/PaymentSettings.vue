@@ -274,16 +274,27 @@
           </div>
         </div>
       </section>
+      <v-alert
+        v-if="overview?.LedgerError"
+        type="warning"
+      >
+        {{ (salesMessages[locale] ?? salesMessages.en).ledger }}
+      </v-alert>
+      <PublicSales
+        v-if="config.PublicSales"
+        v-model="config.PublicSales"
+        v-model:web="config.Storefront"
+        :inbounds="inboundItems"
+        :cards="config.CardEnabled ? config.Cards : []"
+        :web-methods="webMethods"
+        :stars-enabled="!!config.Gateways.stars?.Enabled"
+        :ledger="overview?.BotOrders"
+        :busy="busy"
+        @save="save"
+        @refresh="load(false)"
+      />
       <section class="option-box checkout">
         <div class="line">
-          <v-switch
-            v-model="config.Storefront"
-            :label="op('store')"
-          >
-            <template #append>
-              <HelpTip :text="$t('release.storeHelp')" />
-            </template>
-          </v-switch>
           <v-switch
             v-model="config.AutoRenew"
             :disabled="!config.WalletEnabled"
@@ -294,7 +305,7 @@
             </template>
           </v-switch>
         </div>
-        <template v-if="config.Storefront && launchLinks.length">
+        <template v-if="launchLinks.length">
           <div
             v-for="link in launchLinks"
             :key="link.label"
@@ -312,7 +323,7 @@
               {{ t('copy') }}
             </v-btn>
           </div>
-          <small>{{ t('miniRoute') }}</small>
+          <small v-if="config.PublicSales?.MiniApp">{{ t('miniRoute') }}</small>
         </template>
         <v-alert v-if="overview?.Paused">
           {{ op('paused') }}
@@ -620,6 +631,9 @@ import { computed, onMounted, onBeforeUnmount, ref } from 'vue'
 import Data from '@/store/modules/data'
 import { push } from 'notivue'
 import { useI18n } from 'vue-i18n'
+import PublicSales from './PublicSales.vue'
+import { salesMessages } from '@/locales/publicSales'
+import { validSales, type Sales, type SalesOrder } from '@/types/publicSales'
 import { payMessages } from '@/locales/pay'
 
 const { t, locale } = useI18n({ useScope:'local', messages: payMessages })
@@ -636,11 +650,15 @@ const launchLinks = computed(() => {
     const base = new URL(config.value?.Base || '')
     if (base.protocol !== 'https:' || base.username || base.password || base.search || base.hash) return []
     const shop = base.href.replace(/\/$/, '') + '/store/'
-    return [
-      { label: t('publicShop'), url: shop },
+    const c=config.value
+    if(!c?.PublicSales?.Enabled)return []
+    const links=[]
+    if(c.Storefront)links.push({label:t('publicShop'),url:shop})
+    if(c.PublicSales.MiniApp)links.push(
       { label: 'Telegram Mini App · BotFather', url: base.origin + '/m/' },
       { label: t('fullMini'), url: shop + 'mini' },
-    ]
+    )
+    return links
   } catch { return [] }
 })
 async function copyValue(value: string) {
@@ -658,6 +676,11 @@ const methods: Record<string,string> = {
   zarinpal:'Zarinpal', zibal:'Zibal', nextpay:'NextPay', aqaye:'Aqaye Pardakht', vandar:'Vandar', paystar:'PayStar', bitpay:'BitPay.ir',
   trx:'TRON · TRX', ton:'TON', nowpayments:'NOWPayments', plisio:'Plisio', stars:'Telegram Stars',
 }
+const webMethods=computed(()=>[
+  ...(config.value?.CardEnabled?[{title:t('card'),value:'card'}]:[]),
+  ...Object.entries(methods).filter(([id])=>id!=='stars' && config.value?.Gateways[id]?.Enabled)
+    .map(([value,title])=>({title,value})),
+])
 const rateUnits: Record<string,string> = { trx:'TRX', ton:'TON', nowpayments:'USD', plisio:'USD', stars:'XTR' }
 function gatewayHelp(id:string) {
   const hint = (key:string) => i18n.global.t('release.' + key)
@@ -702,6 +725,7 @@ const limitHelp = {
 const planFields=['IPLimit','ConnectionLimit','DeviceLimit','UploadMbps','DownloadMbps','ResetDays'] as const
 const defaults=()=>({IPLimit:0,ConnectionLimit:0,DeviceLimit:0,UploadMbps:0,DownloadMbps:0,DeviceStrict:false,ResetDays:0,FirstUse:false})
 interface Config {
+  PublicSales?:Sales|null
   Storefront:boolean
   AutoRenew:boolean
   Gateways: Record<string,{ Enabled:boolean, Margin?:number,RateSource?:string, Key:string, Merchant:string, Rate:number, Address:string }>
@@ -750,7 +774,7 @@ const invoices = ref<Invoice[]>([])
 const refs = ref<Record<string,string>>({})
 const busy = ref(false)
 let revision = ''
-interface Overview {Config:Config,Revision:string,Invoices:Invoice[],Paused:boolean,Health:Record<string,{Failures:number,LastSuccess:number,Down:boolean,Rate:number,Last:number,Quoted:number}>,Deposits:{ID:number,Amount:number,Result:string,Invoice:string,Created:number}[],Refunds:{ID:string,Invoice:string,Mode:string,Amount:number,Reason:string,Actor:string}[]}
+interface Overview {BotOrders?:Record<string,SalesOrder>,LedgerError?:boolean,Config:Config,Revision:string,Invoices:Invoice[],Paused:boolean,Health:Record<string,{Failures:number,LastSuccess:number,Down:boolean,Rate:number,Last:number,Quoted:number}>,Deposits:{ID:number,Amount:number,Result:string,Invoice:string,Created:number}[],Refunds:{ID:string,Invoice:string,Mode:string,Amount:number,Reason:string,Actor:string}[]}
 const overview=ref<Overview>(),search=ref('')
 async function attachDeposit(Device:number){
  const ID=prompt(op('match'))
@@ -804,7 +828,8 @@ async function submit(body: object, settings: boolean) {
 }
 function save() {
   const c = config.value
-  if (!c || (c.Storefront && !c.Base) || c.Minutes < 5 || c.Minutes > 1440 ||
+  if (!c || (c.PublicSales && !validSales(c.PublicSales)) ||
+    (c.PublicSales?.Enabled && (c.Storefront || c.PublicSales.MiniApp) && !c.Base) || c.Minutes < 5 || c.Minutes > 1440 ||
     (c.CardEnabled && (!c.Cards.length || c.Cards.some(card => !/^\d{16}$/.test(card.Number) || !card.Holder))) ||
     c.Offers.some(o => {
       if (!o.Title || !o.Amount) return true
@@ -817,6 +842,11 @@ function save() {
     })) {
     push.error({message:t('check')})
     return
+  }
+  if(c.PublicSales){
+    for(const plan of [...Object.values(c.PublicSales.Bot.plans), c.PublicSales.Bot.custom]){
+      if(plan && !plan.deviceLimit)plan.deviceStrict=false
+    }
   }
   if (!c.WalletEnabled) c.AutoRenew = false
   for (const offer of c.Offers) {
