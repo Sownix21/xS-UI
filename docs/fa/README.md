@@ -1,4 +1,4 @@
-# راهنمای مدیر و مشترک xS-UI 1.3.2
+# راهنمای مدیر و مشترک xS-UI 1.3.3
 
 [English](../en/README.md) · [فارسی](../fa/README.md) · [Русский](../ru/README.md) · [Tiếng Việt](../vi/README.md) · [简体中文](../zh-Hans/README.md) · [繁體中文](../zh-Hant/README.md)
 

@@ -1,4 +1,4 @@
-# xS-UI 1.3.2 · Hướng dẫn quản trị và sử dụng
+# xS-UI 1.3.3 · Hướng dẫn quản trị và sử dụng
 
 [English](../en/README.md) · [فارسی](../fa/README.md) · [Русский](../ru/README.md) · [Tiếng Việt](../vi/README.md) · [简体中文](../zh-Hans/README.md) · [繁體中文](../zh-Hant/README.md)
 
