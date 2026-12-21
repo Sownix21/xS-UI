@@ -90,6 +90,11 @@ func (s *ConfigService) buildConfig(db *gorm.DB, data string) (*[]byte, error) {
 		return nil, err
 	}
 
+	for _, section := range []*json.RawMessage{&singboxConfig.Route, &singboxConfig.Dns} {
+		if err := removeRuleNames(section); err != nil {
+			return nil, err
+		}
+	}
 	singboxConfig.Inbounds, err = s.InboundService.GetAllConfig(db)
 	if err != nil {
 		return nil, err
@@ -576,11 +581,14 @@ func (s *ConfigService) Save(obj string, act string, data json.RawMessage, initU
 		if err = options.UnmarshalJSONContext(corePtr.GetCtx(), *candidate); err != nil {
 			return nil, err
 		}
+		namesOnly := ruleNamesOnly(tx, data)
 		err = s.SettingService.SaveConfig(tx, data)
 		if err != nil {
 			return nil, err
 		}
-		restartWith = json.RawMessage{}
+		if !namesOnly {
+			restartWith = json.RawMessage{}
+		}
 	case "settings":
 		remarkPrefix := s.SettingService.SubRemarkPrefix(tx)
 		err = s.SettingService.Save(tx, data)

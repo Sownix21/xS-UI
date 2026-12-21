@@ -638,7 +638,10 @@ func (s *SettingService) SaveConfig(tx *gorm.DB, config json.RawMessage) error {
 	if err != nil {
 		return err
 	}
-	return tx.Model(model.Setting{}).Where("key = ?", "config").Update("value", string(configs)).Error
+	// A freshly initialized or restored database may still be using the
+	// implicit default. An UPDATE alone would report success and save nothing.
+	return tx.Where(&model.Setting{Key: "config"}).
+		Assign(model.Setting{Value: string(configs)}).FirstOrCreate(&model.Setting{}).Error
 }
 
 func normalizeSettingValue(value string) string {

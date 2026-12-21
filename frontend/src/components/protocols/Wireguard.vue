@@ -221,6 +221,7 @@
         <Peer
           :data="p"
           :ext="data.ext"
+          :local-addresses="data.address"
           @refresh-peer-key="refreshPeerKey(index)"
         />
       </v-card>

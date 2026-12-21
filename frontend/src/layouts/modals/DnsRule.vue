@@ -11,12 +11,20 @@
       </v-card-title>
       <v-divider />
       <v-card-text style="padding: 0 16px;">
-        <v-row>
+        <v-row align="center">
           <v-col
             cols="12"
-            sm="6"
-            md="4"
+            sm="5"
           >
+            <v-text-field
+              v-model="ruleName"
+              :label="$t('rule.name')"
+              maxlength="80"
+              hide-details
+              clearable
+            />
+          </v-col>
+          <v-col cols="auto">
             <v-switch
               v-model="logical"
               color="primary"
@@ -340,6 +348,8 @@ export default {
   data() {
     return {
       title: 'add',
+      ruleName: '',
+      initialRule: '',
       loading: false,
       ruleData: <DnsRuleDraft>{
         type: 'logical',
@@ -400,9 +410,12 @@ export default {
   },
   methods: {
     updateData() {
+      this.ruleName = ''
       if (this.$props.index != -1) {
         const newData = JSON.parse(this.$props.data)
-        if (newData.type) {
+        this.ruleName = typeof newData._xsName === 'string' ? newData._xsName : ''
+        delete newData._xsName
+        if (newData.type === 'logical') {
           this.ruleData = newData
         } else {
           this.ruleData = {
@@ -410,6 +423,7 @@ export default {
             mode: 'and',
             rules: <dnsRule[]>[{}],
           }
+          delete newData.type
           Object.keys(newData).forEach(key => {
             if (actionDnsRuleKeys.includes(key)) {
               this.ruleData[key] = newData[key]
@@ -431,6 +445,7 @@ export default {
           }
         this.title = 'add'
       }
+      this.initialRule = JSON.stringify(this.ruleData)
     },
     closeModal() {
       this.$emit('close')
@@ -478,6 +493,13 @@ export default {
         newRule.mode = this.ruleData.mode
         newRule.rules = this.ruleData.rules
       }
+      // A rename must also preserve imported options the editor doesn't expose.
+      if (this.index !== -1 && JSON.stringify(this.ruleData) === this.initialRule) {
+        newRule = JSON.parse(this.data)
+      }
+      const name = this.ruleName?.trim()
+      if (name) newRule._xsName = name
+      else delete newRule._xsName
       this.$emit('save', newRule)
       this.loading = false
     },

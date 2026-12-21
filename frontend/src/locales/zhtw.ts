@@ -524,6 +524,9 @@ export default {
       authLen: "加密長度",
     },
     wg: {
+      incompleteEndpoint: "請同時填寫對端位址和連接埠。若由對端發起連線，可將兩項都留空。",
+      unknownEndpoint: "對端首次連線前無法傳送保活封包。請在此設為 0 或填寫對端位址和連接埠。",
+      sameSubnet: "允許的 IP 與本機位址使用相同網段。單一裝置請使用其本身的位址，IPv4 用 /32，IPv6 用 /128。",
       privKey: "私密金鑰",
       pubKey: "對端公開金鑰",
       psk: "預共用金鑰",
@@ -657,6 +660,7 @@ export default {
     delay: "延遲",
   },
   rule: {
+    name: "規則名稱（選填）",
     add: "新增規則",
     simple: "簡易",
     logical: "邏輯",

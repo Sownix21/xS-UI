@@ -524,6 +524,9 @@ export default {
       authLen: "加密长度",
     },
     wg: {
+      incompleteEndpoint: "请同时填写对端地址和端口。如果由对端发起连接，可将两项都留空。",
+      unknownEndpoint: "对端首次连接前无法向其发送保活包。请在此设为 0 或填写对端地址和端口。",
+      sameSubnet: "允许的 IP 与本地地址使用相同网段。单台设备请使用其自身地址，IPv4 用 /32，IPv6 用 /128。",
       privKey: "私钥",
       pubKey: "对等方公钥",
       psk: "预共享密钥",
@@ -657,6 +660,7 @@ export default {
     delay: "延迟",
   },
   rule: {
+    name: "规则名称（可选）",
     add: "添加规则",
     simple: "简单",
     logical: "逻辑",

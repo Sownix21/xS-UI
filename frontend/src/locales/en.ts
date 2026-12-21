@@ -524,6 +524,9 @@ export default {
       authLen: "Encryptrd Length",
     },
     wg: {
+      incompleteEndpoint: "Enter both the remote address and port, or clear both for a peer that connects to this server.",
+      unknownEndpoint: "Keepalive cannot reach this peer until it connects first. Set it to 0 here or enter the remote address and port.",
+      sameSubnet: "Allowed IPs includes the same network as a local address. For one device, use its own /32 (IPv4) or /128 (IPv6).",
       privKey: "Private Key",
       pubKey: "Peer Public Key",
       psk: "Pre-Shared Key",
@@ -657,6 +660,7 @@ export default {
     delay: "Delay",
   },
   rule: {
+    name: "Rule name (optional)",
     add: "Add Rule",
     simple: "Simple",
     logical: "Logical",

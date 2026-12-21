@@ -234,5 +234,11 @@ export function createEndpoint<T extends Endpoint>(type: string,json?: Partial<T
   // objects and arrays inside it. Editing one form then leaked into the table
   // and into every object created afterwards.
   const defaultObject: Endpoint = { ...structuredClone(defaultValues[type]), ...(json || {}) }
+  if (type === EpTypes.Wireguard) {
+    // API-created endpoints may lack the panel's optional key store or peers.
+    defaultObject.ext = { ...defaultObject.ext, keys: defaultObject.ext?.keys ?? [] }
+    defaultObject.address ??= []
+    defaultObject.peers ??= []
+  }
   return defaultObject
 }

@@ -374,6 +374,15 @@
 .page-content :is(.resource-grid,.record-grid) .v-card-text { padding:8px 12px; }
 .page-content :is(.resource-grid,.record-grid) .v-card-actions { min-height:38px; gap:2px; }
 .page-content :is(.resource-grid,.record-grid) .v-card-actions .v-btn--icon { width:34px; height:34px; }
+.record-grid .v-card-title.rule-heading {
+  display: flex;
+  gap: .55rem;
+  align-items: baseline;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.rule-heading bdi { font-size: 1rem; line-height: 1.35; }
+.rule-heading span { flex: none; font-variant-numeric: tabular-nums; }
 .resource-card .resource-type { margin-bottom:3px; }
 .metric-grid + .metric-grid { margin-block-start: 14px; }
 .dashboard .metric-info { align-self: start; min-height: 218px; padding-bottom: 12px; }

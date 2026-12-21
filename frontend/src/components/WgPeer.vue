@@ -95,10 +95,21 @@
       />
     </v-col>
   </v-row>
+  <v-alert
+    v-for="warning in warnings"
+    :key="warning"
+    type="warning"
+    density="compact"
+    variant="tonal"
+    class="mt-2"
+  >
+    {{ $t('types.wg.' + warning) }}
+  </v-alert>
 </template>
 
 <script setup lang="ts">
 import { computed } from 'vue'
+import { peerWarnings } from '@/plugins/wireguard'
 import { WgPeer } from '@/types/endpoints'
 
 // One entry of the panel's own key store, which keeps the private key beside
@@ -136,11 +147,14 @@ const data = computed(() => model.value as unknown as PeerData)
 
 const props = defineProps<{
   ext?: WgExt
+  localAddresses?: string[]
 }>()
 
 const emit = defineEmits<{
   refreshPeerKey: []
 }>()
+
+const warnings = computed(() => peerWarnings(props.localAddresses, data.value))
 
 const allowed_ips = computed({
   get: () => data.value.allowed_ips?.join(','),

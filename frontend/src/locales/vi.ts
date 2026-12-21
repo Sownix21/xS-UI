@@ -524,6 +524,9 @@ export default {
       authLen: "Chiều dài Mã hóa",
     },
     wg: {
+      incompleteEndpoint: "Nhập cả địa chỉ và cổng từ xa, hoặc để trống cả hai nếu máy ngang hàng chủ động kết nối.",
+      unknownEndpoint: "Keepalive không thể đến đích trước khi máy ngang hàng kết nối. Đặt 0 hoặc nhập địa chỉ và cổng từ xa.",
+      sameSubnet: "IP được phép trùng mạng với một địa chỉ cục bộ. Với một thiết bị, dùng địa chỉ riêng của nó với /32 (IPv4) hoặc /128 (IPv6).",
       privKey: "Khóa Riêng tư",
       pubKey: "Khóa Công khai của Đối tác",
       psk: "Khóa được Chia sẻ trước",
@@ -657,6 +660,7 @@ export default {
     delay: "Độ trễ",
   },
   rule: {
+    name: "Tên quy tắc (tùy chọn)",
     add: "Thêm Quy tắc",
     simple: "Đơn giản",
     logical: "Logic",

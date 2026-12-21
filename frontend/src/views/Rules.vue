@@ -344,15 +344,18 @@
       <v-card
         rounded="xl"
         elevation="5"
-        :title="index+1"
       >
+        <v-card-title class="rule-heading">
+          <span>{{ index + 1 }}</span>
+          <bdi v-if="item._xsName">{{ item._xsName }}</bdi>
+        </v-card-title>
         <v-card-subtitle>
-          <v-row><v-col>{{ item.type != undefined ? $t('rule.logical') + ' (' + item.mode + ')' : $t('rule.simple') }}</v-col></v-row>
+          <v-row><v-col>{{ item.type === 'logical' ? $t('rule.logical') + ' (' + item.mode + ')' : $t('rule.simple') }}</v-col></v-row>
         </v-card-subtitle>
         <v-card-text>
           <v-row><v-col>{{ $t('admin.action') }}</v-col><v-col>{{ item.action }}</v-col></v-row>
           <v-row><v-col>{{ $t('objects.outbound') }}</v-col><v-col>{{ item.outbound ?? '-' }}</v-col></v-row>
-          <v-row><v-col>{{ $t('pages.rules') }}</v-col><v-col>{{ item.rules ? item.rules.length : Object.keys(item).filter(r => !actionKeys.includes(r)).length }}</v-col></v-row>
+          <v-row><v-col>{{ $t('pages.rules') }}</v-col><v-col>{{ item.rules ? item.rules.length : Object.keys(item).filter(r => r !== '_xsName' && r !== 'type' && !actionKeys.includes(r)).length }}</v-col></v-row>
           <v-row><v-col>{{ $t('rule.invert') }}</v-col><v-col>{{ $t((item.invert ?? false) ? 'yes' : 'no') }}</v-col></v-row>
         </v-card-text>
         <v-divider />
