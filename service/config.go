@@ -630,6 +630,7 @@ func (s *ConfigService) InvalidateLoadedConfig() { markConfigChanged(time.Now().
 func markConfigChanged(at int64) {
 	lastUpdate.Store(at)
 	configRevision.Add(1)
+	wakeCommerce()
 }
 
 var revisionEpoch = strconv.FormatInt(time.Now().UnixNano(), 36)

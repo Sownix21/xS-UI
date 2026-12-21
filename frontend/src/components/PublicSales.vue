@@ -234,35 +234,6 @@
         {{ t('save') }}
       </v-btn>
     </div>
-    <details class="group">
-      <summary>{{ s.orders }} · {{ orders.length }}</summary>
-      <div class="bar">
-        <small>{{ s.review }}</small>
-        <v-btn
-          variant="tonal"
-          @click="$emit('refresh')"
-        >
-          {{ t('refresh') }}
-        </v-btn>
-      </div>
-      <div
-        v-for="[id,o] in orders.slice(0,shown)"
-        :key="id"
-        class="order"
-      >
-        <strong>{{ o.plan.title }} · {{ o.plan.price }} {{ o.plan.currency }}</strong>
-        <span>{{ s.states[o.status] || o.status }} {{ o.client_id ? '· #'+o.client_id : '' }}</span>
-        <small>{{ new Date(o.created*1000).toLocaleString() }} · Telegram {{ o.user_id }}</small>
-        <code>{{ id }}</code>
-      </div>
-      <v-btn
-        v-if="orders.length>shown"
-        variant="text"
-        @click="shown+=20"
-      >
-        {{ s.more }}
-      </v-btn>
-    </details>
   </section>
 </template>
 <script setup lang="ts">
@@ -270,19 +241,18 @@ import { computed,ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { payMessages } from '@/locales/pay'
 import { salesMessages } from '@/locales/publicSales'
-import { emptyPlan,type Sales,type SalesOrder } from '@/types/publicSales'
+import { emptyPlan,type Sales } from '@/types/publicSales'
 const { t,locale } = useI18n({useScope:'local',messages:payMessages})
 const s=computed(()=>salesMessages[locale.value] ?? salesMessages.en)
 const sales=defineModel<Sales>({required:true})
 const web=defineModel<boolean>('web',{required:true})
-defineEmits<{ refresh: [], save: [] }>()
+defineEmits<{ save: [] }>()
 const props=defineProps<{
   inbounds: {title:string,value:number}[]
   cards: {Number:string,Holder:string}[]
   webMethods: {title:string,value:string}[]
   busy: boolean
   starsEnabled: boolean
-  ledger?: Record<string,SalesOrder>|null
 }>()
 const bot=computed(()=>sales.value.Bot)
 const customFields=['price_gb','price_day','max_gb','max_days'] as const
@@ -290,10 +260,7 @@ const limitFields=['ipLimit','connectionLimit','deviceLimit','uploadMbps','downl
 const textFields=['group','desc','remark'] as const
 const cards=computed(()=>[{title:s.value.legacy,value:''},...props.cards.filter(c=>c.Number).map(c=>({title:c.Holder+' · '+c.Number.slice(-4),value:c.Number}))])
 const plans=computed(()=>Object.entries(bot.value.custom_enabled && bot.value.custom ? {custom:bot.value.custom}:bot.value.plans))
-const shown=ref(20)
 const latestPlan=ref('')
-const attention=(o:SalesOrder)=>Number(!['fulfilled','rejected','cancelled'].includes(o.status) || (!o.notified && o.status!=='cancelled'))
-const orders=computed(()=>Object.entries(props.ledger??{}).sort(([,a],[,b])=>attention(b)-attention(a)||b.created-a.created))
 function customMode(v:boolean|null){
   if(v && !bot.value.custom) bot.value.custom={...emptyPlan(),title:s.value.custom}
   bot.value.custom_enabled=!!v

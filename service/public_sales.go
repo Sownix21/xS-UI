@@ -155,7 +155,7 @@ func (p PaymentConfig) validateSales(tx *gorm.DB) error {
 		return errors.New("set the HTTPS subscription base for the web store or Mini App")
 	}
 	for _, m := range s.WebMethods {
-		if m != "card" && !slices.Contains(webMethods, m) {
+		if m != "manual" && m != "card" && !slices.Contains(webMethods, m) {
 			return errors.New("invalid web payment method")
 		}
 	}

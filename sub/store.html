@@ -73,7 +73,7 @@ async function show(){
  for(const o of s?.Offers||[]){
  const card=add(get('plans'),'article','');
  add(card,'h2',o.Title);
- add(card,'strong',mini?o.Stars+' ★':o.Amount.toLocaleString(lang)+' '+w.toman);
+ add(card,'strong',mini?o.Stars+' ★':o.Methods.length===1&&o.Methods[0]==='manual'?o.ManualPrice.toLocaleString(lang)+' '+o.ManualCurrency:o.Amount.toLocaleString(lang)+' '+w.toman);
  const newPlan=o.New||o.InboundIDs;
  const quota=o.GiB?o.GiB+' GiB':o.Renew||newPlan?w.unlimited:'';
  add(card,'p',[o.Renew?w.renew:o.TopUp?w.topup:newPlan?w.new:w.extra,o.Days?o.Days+' '+w.days:'',quota].filter(Boolean).join(' · '));
@@ -81,7 +81,7 @@ async function show(){
  if(p)add(card,'p',[[p.DeviceLimit,w.DeviceLimit],[p.IPLimit,'IPs'],[p.ConnectionLimit,w.ConnectionLimit],[p.UploadMbps,'Mbps ↑'],[p.DownloadMbps,'Mbps ↓']].filter(v=>v[0]).map(v=>v.join(' ')).join(' · '));
  if(p?.DeviceStrict)add(card,'small',w.strict);
  if(!mini){
- for(const method of o.Methods)action(card,method==='card'?w.card:method==='kartik'?'Kartik · '+w.higher:method,()=>request({Index:o.Index,Revision:s.Revision,Method:method}));
+ for(const method of o.Methods)action(card,method==='manual'?({fa:'پرداخت دستی',ru:'Ручная оплата',vi:'Thanh toán thủ công',zh:'人工付款','zh-Hant':'人工付款'}[lang]||'Manual payment')+' · '+o.ManualPrice.toLocaleString(lang)+' '+o.ManualCurrency:method==='card'?w.card:method==='kartik'?'Kartik · '+w.higher:method,()=>request({Index:o.Index,Revision:s.Revision,Method:method,Language:lang}));
  }else action(card,w.stars,async()=>{const r=await request({...auth,Stars:o.Stars,Index:o.Index,Revision:s.Revision});tg.openInvoice(r.url,()=>setTimeout(refresh,1200))});
  }
  if(s?.History?.length)get('orders').textContent=w.orders;
@@ -89,13 +89,17 @@ async function show(){
  const row=add(get('history'),'article','');add(row,'h2',i.Title);add(row,'p',(w[i.State]||i.State)+' · '+(w[i.Method]||i.Method));
  if(s.Issued?.[i.ID])add(row,'a',w.dashboard).href='../p/'+encodeURIComponent(s.Issued[i.ID]);
  if(i.State!=='open')continue;
- add(row,'a',w.invoice).href='../pay/invoice/'+encodeURIComponent(i.ID)+'?lang='+lang;
- if(i.Card||i.Address){
+ if(i.Method!=='manual')add(row,'a',w.invoice).href='../pay/invoice/'+encodeURIComponent(i.ID)+'?lang='+lang;
+ const manual=i.Method==='manual';
+ if(manual||i.Card||i.Address){
+ if(manual){
+ add(row,'p',[i.Amount.toLocaleString(lang)+' '+i.Currency,i.Card,i.Holder,i.IBAN,i.Instructions].filter(Boolean).join(' · '));
+ }else
  add(row,'p',i.Card?i.Amount.toLocaleString()+' '+w.toman+' · '+i.Card+' · '+i.Holder:(i.Units/(i.Method==='ton'?1e9:1e6)).toFixed(i.Method==='ton'?9:6)+' '+i.Method+' · '+i.Address);
- const ref=add(row,'input','');ref.placeholder=i.Card?w.bank:w.tx;
- const file=add(row,'input','');file.type='file';file.accept='image/jpeg,image/png';file.hidden=!i.Card;
- action(row,w.submit,async()=>{let Receipt='';const f=file.files[0];if(f){if(f.size>900000)throw Error();Receipt=await new Promise((ok,fail)=>{const reader=new FileReader();reader.onload=()=>ok(reader.result.split(',')[1]);reader.onerror=fail;reader.readAsDataURL(f)})}
- await request({ID:i.ID,Claim:ref.value.trim(),Method:i.Card?'':'tx',Receipt})});
+ const ref=add(row,'input','');ref.placeholder=manual||i.Card?w.bank:w.tx;ref.hidden=manual&&i.Proof==='image';ref.required=manual&&!ref.hidden;
+ const file=add(row,'input','');file.type='file';file.accept='image/jpeg,image/png';file.hidden=manual?i.Proof==='reference':!i.Card;file.required=manual&&!file.hidden;
+ action(row,w.submit,async()=>{if(!file.reportValidity()||!ref.reportValidity())return;let Receipt='';const f=file.files[0];if(f){if(f.size>900000)throw Error();Receipt=await new Promise((ok,fail)=>{const reader=new FileReader();reader.onload=()=>ok(reader.result.split(',')[1]);reader.onerror=fail;reader.readAsDataURL(f)})}
+ await request({ID:i.ID,Claim:ref.value.trim(),Method:manual?'manual':i.Card?'':'tx',Receipt})});
  }
  }
 }

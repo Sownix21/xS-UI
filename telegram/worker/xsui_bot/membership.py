@@ -276,7 +276,9 @@ class MembershipUI:
             return
         query = update.callback_query
         action = query.data if query and isinstance(query.data, str) else ""
-        if not self.b.sales_store.data["enabled"] and not self.b.telegram_clients.get(uid):
+        if (not self.b.sales_store.data["enabled"] and not self.b.telegram_clients.get(uid)
+                and not getattr(getattr(self.b, "commerce", None), "buy", False)
+                and not getattr(self.b, "xs_pay_enabled", False)):
             if action.startswith("lang_set_"):
                 language = action.removeprefix("lang_set_")
                 if language in self.b.SUPPORTED_LANGUAGES:

@@ -11,6 +11,8 @@ import (
 )
 
 type BotPayment struct {
+	Claim, Language, Receipt               string
+	Approve                                bool
 	Mini                                   bool `json:"-"`
 	Action, ID, Charge, Currency, Revision string
 	ClientID                               uint
@@ -41,12 +43,18 @@ type StarMenu struct {
 func BotPayments(r BotPayment) (any, error) {
 	db := database.GetDB()
 	switch r.Action {
+	case "schedule", "options", "synced", "job", "contact", "preferences":
+		return workerRequest(r)
+	case "manualMenu", "manualPending", "manualSubmit", "manualCancel", "manualCreate", "release", "review", "receipt", "history":
+		return manualTelegram(r)
 	case "sales":
 		p, _, e := paymentConfig(db)
 		return p.workerCatalog(), e
 	case "status":
 		p, _, e := paymentConfig(db)
-		return p.Gateways["stars"].Enabled && slices.ContainsFunc(p.Offers, func(o Offer) bool { return o.InboundIDs == "" || p.botStars() }), e
+		return p.Gateways["stars"].Enabled && slices.ContainsFunc(p.Offers, func(o Offer) bool {
+			return allows(o.Allowed, "stars") && allows(o.Channels, "telegram") && (o.InboundIDs == "" || p.botStars())
+		}), e
 	case "reminders":
 		var items []struct {
 			ClientID     uint
@@ -59,7 +67,7 @@ func BotPayments(r BotPayment) (any, error) {
 		return true, db.Model(&model.Renewal{}).Where("client_id=? AND born=? AND status=?", r.ClientID, r.Born, r.Revision).Update("notified", r.Revision).Error
 	case "events":
 		var events []model.Invoice
-		e := db.Select("id,state,name,title,amount,method,telegram_id,issued_id,has_receipt").Where("state IN ('review','paid','delivered','rejected','failed') AND notified<>state").Order("created_at ASC").Limit(16).Find(&events).Error
+		e := db.Select("id,state,name,title,assignment_done,issued_at,hold_delivery,amount,currency,method,telegram_id,issued_id,has_receipt,claim,similar,admin_notice,buyer_notice").Where("state IN ('review','paid','delivered','rejected','failed') AND notified<>state AND notice_after<=?", time.Now().Unix()).Order("created_at ASC").Limit(16).Find(&events).Error
 		if e != nil {
 			return nil, e
 		}
@@ -69,7 +77,7 @@ func BotPayments(r BotPayment) (any, error) {
 		}
 		type notice struct {
 			model.Invoice
-			Silent bool
+			Silent, BuyerDone bool
 		}
 		out := make([]notice, 0, len(events))
 		for _, event := range events {
@@ -80,11 +88,36 @@ func BotPayments(r BotPayment) (any, error) {
 			case "review":
 				kind = "receipt"
 			}
-			out = append(out, notice{event, !prefs.Allow(kind)})
+			if event.IssuedID > 0 && event.TelegramID > 0 && !event.AssignmentDone {
+				var n int64
+				if e := db.Model(&model.Client{}).Where("id=? AND created_at=?", event.IssuedID, event.IssuedAt).Count(&n).Error; e != nil {
+					return nil, e
+				}
+				if n == 0 {
+					event.TelegramID = 0
+				}
+			}
+			var contact model.BotContact
+			if event.TelegramID > 0 {
+				db.Where("uid=?", event.TelegramID).Limit(1).Find(&contact)
+			}
+			out = append(out, notice{event, event.AdminNotice == event.State || (!prefs.Allow(kind) && event.State != "review" && !event.HoldDelivery), event.BuyerNotice == event.State || contact.MutePayments})
 		}
 		return out, nil
+	case "sentAdmin", "sentBuyer", "retry", "assigned":
+		q := db.Model(&model.Invoice{}).Where("id=? AND state=?", r.ID, r.Revision)
+		if r.Action == "retry" {
+			return true, q.Updates(map[string]any{"notice_attempts": gorm.Expr("notice_attempts+1"), "notice_after": gorm.Expr("? + min(3600,15 << min(8,notice_attempts))", time.Now().Unix())}).Error
+		}
+		if r.Action == "assigned" {
+			return true, q.Update("assignment_done", true).Error
+		}
+		if r.Action == "sentBuyer" {
+			return true, q.Update("buyer_notice", r.Revision).Error
+		}
+		return true, q.Update("admin_notice", r.Revision).Error
 	case "ack":
-		return true, db.Model(&model.Invoice{}).Where("id=? AND state=?", r.ID, r.Revision).Update("notified", r.Revision).Error
+		return true, db.Model(&model.Invoice{}).Where("id=? AND state=?", r.ID, r.Revision).Updates(map[string]any{"notified": r.Revision, "notice_attempts": 0, "notice_after": 0}).Error
 	}
 	if r.UID <= 0 {
 		return nil, errCheckout
@@ -173,6 +206,13 @@ func BotPayments(r BotPayment) (any, error) {
 		}
 		// Use the same eligibility rules as the web store, without exposing other methods.
 		for _, o := range eligibleOffers(cfg, &c, 0, true) {
+			channel := "telegram"
+			if r.Mini {
+				channel = "mini"
+			}
+			if !allows(o.Allowed, "stars") || !allows(o.Channels, channel) {
+				continue
+			}
 			if (c.Id == 0 && o.InboundIDs == "") || (o.InboundIDs != "" && !r.Mini && !cfg.botStars()) {
 				continue
 			}
@@ -185,7 +225,7 @@ func BotPayments(r BotPayment) (any, error) {
 				continue
 			}
 			now := time.Now().Unix()
-			inv := model.Invoice{ID: model.NewAccessToken(), ClientID: c.Id, ClientCreated: c.CreatedAt, Name: c.Name, CreatedAt: now, Expires: now + 60*cfg.Minutes, Method: "stars", Title: o.Title, Amount: o.Amount, Days: o.Days, GiB: o.GiB, TopUp: o.TopUp, Renew: o.Renew, InboundIDs: o.InboundIDs, Plan: encodePolicy(o.Policy), State: "open", Units: stars, TelegramID: r.UID, Reward: o.Reward}
+			inv := model.Invoice{HoldDelivery: o.HoldDelivery, ID: model.NewAccessToken(), ClientID: c.Id, ClientCreated: c.CreatedAt, Name: c.Name, CreatedAt: now, Expires: now + 60*cfg.Minutes, Origin: channel, Method: "stars", Title: o.Title, Amount: o.Amount, Days: o.Days, GiB: o.GiB, TopUp: o.TopUp, Renew: o.Renew, InboundIDs: o.InboundIDs, Plan: encodePolicy(o.Policy), State: "open", Units: stars, TelegramID: r.UID, Reward: o.Reward}
 			result = inv
 			return tx.Create(&inv).Error
 		}

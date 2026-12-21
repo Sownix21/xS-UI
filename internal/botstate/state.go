@@ -206,6 +206,34 @@ func clientIDs(raw json.RawMessage) []uint {
 	return out
 }
 
+// ByClient reads a single assignment snapshot for a reminder cycle.
+func ByClient(dir string) (map[uint][]int64, error) {
+	users, e := assignments(dir)
+	if e != nil {
+		return nil, e
+	}
+	out := map[uint][]int64{}
+	for key, raw := range users {
+		uid, err := strconv.ParseInt(key, 10, 64)
+		if err == nil && uid > 0 && key == strconv.FormatInt(uid, 10) {
+			for _, cid := range clientIDs(raw) {
+				out[cid] = append(out[cid], uid)
+			}
+		}
+	}
+	return out, nil
+}
+func LinkedCount(dir string) int {
+	users, _ := assignments(dir)
+	n := 0
+	for _, ids := range users {
+		if len(clientIDs(ids)) > 0 {
+			n++
+		}
+	}
+	return n
+}
+
 // LinkedUsers accepts the same legacy and current assignment files as Assigned.
 func LinkedUsers(dir string, client uint) ([]int64, error) {
 	users, err := assignments(dir)

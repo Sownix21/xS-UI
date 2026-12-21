@@ -94,6 +94,6 @@ func discoverTransfer(i model.Invoice, g Gateway) string {
 // stay on the invoice, without forwarding original images to other services.
 func cleanPayments(db *gorm.DB, now int64) {
 	db.Model(&model.Invoice{}).Where("state='creating' AND created_at<?", now-300).Update("state", "failed")
-	db.Model(&model.Invoice{}).Where("state='open' AND method='card' AND expires<=?", now).Update("state", "expired")
+	db.Model(&model.Invoice{}).Where("state='open' AND method IN ('manual','card') AND expires<=?", now).Update("state", "expired")
 	db.Model(&model.Invoice{}).Where("has_receipt=? AND closed>0 AND closed<?", true, now-int64((30*24*time.Hour).Seconds())).Updates(map[string]any{"has_receipt": false, "receipt": nil})
 }

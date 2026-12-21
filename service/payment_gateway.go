@@ -241,7 +241,7 @@ func VerifyPayment(callback string, fields url.Values) error {
 	if i.State == "delivered" || i.State == "paid" {
 		return nil
 	}
-	if i.State != "open" || i.Method == "stars" || i.Method == "card" {
+	if i.State != "open" || i.Method == "stars" || i.Method == "card" || i.Method == "manual" {
 		return errCheckout
 	}
 	return verifyPending(i, fields)
@@ -308,14 +308,26 @@ func recordPayment(id, reference string) error {
 	}
 	return grantPaid(id)
 }
+func ReleaseInvoice(id, actor string) error {
+	if actor == "" {
+		return errCheckout
+	}
+	res := database.GetDB().Model(&model.Invoice{}).Where("id=? AND state='paid' AND hold_delivery=true AND refund_pending=''", id).Updates(map[string]any{"hold_delivery": false, "released_by": actor})
+	if res.Error != nil || res.RowsAffected != 1 {
+		return errCheckout
+	}
+	return grantPaid(id)
+}
+
 func grantPaid(id string) error {
+	defer wakeCommerce()
 	reason := "storage"
 	err := database.GetDB().Transaction(func(tx *gorm.DB) error {
 		var inv model.Invoice
 		if e := tx.Where("id=?", id).Take(&inv).Error; e != nil {
 			return e
 		}
-		if inv.State == "delivered" {
+		if inv.State == "delivered" || (inv.State == "paid" && inv.HoldDelivery) {
 			return nil
 		}
 		if inv.State != "paid" || inv.RefundPending != "" {
@@ -356,7 +368,7 @@ func ReconcilePayments() {
 	// A slow gateway must not starve already paid orders. Each query has
 	// its own budget. Backoff and failure counters survive a panel restart.
 	var pending []model.Invoice
-	if db.Select("id").Where("state='paid' AND next_retry<=? AND refund_pending=''", now).Order("next_retry,created_at").Limit(32).Find(&pending).Error == nil {
+	if db.Select("id").Where("state='paid' AND hold_delivery=false AND next_retry<=? AND refund_pending=''", now).Order("next_retry,created_at").Limit(32).Find(&pending).Error == nil {
 		for _, i := range pending {
 			if db.Model(&model.Invoice{}).Where("id=? AND state='paid' AND next_retry<=?", i.ID, now).Update("next_retry", now+120).RowsAffected == 1 {
 				_ = grantPaid(i.ID)

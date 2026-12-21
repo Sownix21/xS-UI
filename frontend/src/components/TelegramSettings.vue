@@ -37,10 +37,12 @@
       <span role="status">{{ $t('telegram.states.' + state) }}</span>
     </div>
   </form>
+  <BotManagement />
 </template>
 
 <script setup lang="ts">
 import { onMounted, onBeforeUnmount, ref } from 'vue'
+import BotManagement from './BotManagement.vue'
 import HttpUtils from '@/plugins/httputil'
 
 interface Status {

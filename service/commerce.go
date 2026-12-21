@@ -90,12 +90,18 @@ func receiptFingerprint(tx *gorm.DB, data []byte) (model.Invoice, error) {
 	}
 	return fp, nil
 }
-func planID(o Offer) string { data, _ := json.Marshal(o); return digest(string(data)) }
+func planID(o Offer) string {
+	o.ManualPrice = 0
+	o.Allowed = nil
+	o.Channels = nil
+	data, _ := json.Marshal(o)
+	return digest(string(data))
+}
 func setRenewal(tx *gorm.DB, c *model.Client, p PaymentConfig, index int) error {
 	if index < 0 {
 		return tx.Where("client_id=? AND born=?", c.Id, c.CreatedAt).Delete(&model.Renewal{}).Error
 	}
-	if !p.AutoRenew || !p.WalletEnabled || index >= len(p.Offers) || !p.Offers[index].Renew || c.DelayStart || c.Expiry <= 0 || !c.Enable {
+	if !p.AutoRenew || !p.WalletEnabled || index >= len(p.Offers) || !p.Offers[index].Renew || !allows(p.Offers[index].Allowed, "wallet") || !allows(p.Offers[index].Channels, "dashboard") || c.DelayStart || c.Expiry <= 0 || !c.Enable {
 		return errCheckout
 	}
 	return tx.Save(&model.Renewal{ClientID: c.Id, Born: c.CreatedAt, Plan: planID(p.Offers[index]), Status: "Scheduled"}).Error
@@ -118,7 +124,7 @@ func processRenewal(id uint, now int64) error {
 		r.Next = now + 3600
 		r.Status = "Paused · confirm plan again"
 		for _, o := range p.Offers {
-			if !o.Renew || planID(o) != r.Plan || !p.AutoRenew || !p.WalletEnabled || c.DelayStart || !c.Enable && !c.Depleted || c.Expiry <= 0 {
+			if !o.Renew || !allows(o.Allowed, "wallet") || !allows(o.Channels, "dashboard") || planID(o) != r.Plan || !p.AutoRenew || !p.WalletEnabled || c.DelayStart || !c.Enable && !c.Depleted || c.Expiry <= 0 {
 				continue
 			}
 			r.Status = "Scheduled"
@@ -139,7 +145,7 @@ func processRenewal(id uint, now int64) error {
 				r.Next = min(c.Expiry, r.Next)
 				break
 			}
-			inv := model.Invoice{ID: model.NewAccessToken(), ClientID: id, ClientCreated: c.CreatedAt, Name: c.Name, CreatedAt: now, Method: "wallet", Renew: true, Title: o.Title, Days: o.Days, GiB: o.GiB, Amount: o.Amount, Plan: encodePolicy(o.Policy)}
+			inv := model.Invoice{ID: model.NewAccessToken(), ClientID: id, ClientCreated: c.CreatedAt, Name: c.Name, CreatedAt: now, Origin: "auto", Method: "wallet", Renew: true, Title: o.Title, Days: o.Days, GiB: o.GiB, Amount: o.Amount, Plan: encodePolicy(o.Policy)}
 			if e = deliver(tx, &c, &inv, now); e != nil {
 				return e
 			}
@@ -177,6 +183,9 @@ func RefundInvoice(id, request, mode, reason, reference, actor string, amount in
 	return database.GetDB().Transaction(func(tx *gorm.DB) error {
 		var i model.Invoice
 		if tx.Where("id=? AND state IN ('paid','delivered')", id).Take(&i).Error != nil || amount > i.Amount-i.Refunded || i.Method == "refund" || i.Sync || i.RefundPending != "" {
+			return errCheckout
+		}
+		if i.Currency != "" && i.Currency != "TOMAN" && mode != "external" {
 			return errCheckout
 		}
 		if i.State == "paid" && amount != i.Amount {

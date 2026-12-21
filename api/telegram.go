@@ -30,6 +30,10 @@ func TelegramAPI(token, host string) http.Handler {
 			c.AbortWithStatus(400)
 			return
 		}
+		if req.Action == "watch" {
+			jsonObj(c, service.WatchCommerce(c.Request.Context(), req.Revision), nil)
+			return
+		}
 		result, err := service.BotPayments(req)
 		jsonObj(c, result, err)
 	})
@@ -38,6 +42,12 @@ func TelegramAPI(token, host string) http.Handler {
 
 // Register after the session and same-origin middleware.
 func RegisterTelegram(group *gin.RouterGroup, bot *telegram.Manager) {
+	group.POST("/telegram/restart", func(c *gin.Context) {
+		if !stepUp(c, GetLoginUser(c)) {
+			return
+		}
+		jsonMsg(c, "telegram", bot.Start())
+	})
 	group.GET("/telegram", func(c *gin.Context) {
 		c.Header("Cache-Control", "no-store")
 		jsonObj(c, bot.Status(), nil)

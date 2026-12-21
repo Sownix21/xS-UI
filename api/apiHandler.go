@@ -60,7 +60,7 @@ func (a *APIHandler) postHandler(c *gin.Context) {
 			return
 		}
 		if req.Config != nil {
-			jsonMsg(c, "payments", service.SavePaymentConfig(*req.Config, req.Revision))
+			jsonMsg(c, "payments", service.SavePaymentConfig(*req.Config, req.Revision, loginUser))
 			return
 		}
 		jsonMsg(c, "payments", service.ReviewInvoice(req.ID, req.Reference, loginUser, req.Approve))

@@ -22,6 +22,9 @@ type Policy struct {
 	ResetDays                                                       int
 }
 type Offer struct {
+	HoldDelivery      bool     `json:",omitempty"`
+	Channels, Allowed []string `json:",omitempty"`
+	ManualPrice       int64    `json:",omitempty"`
 	Policy            *Policy
 	Title             string
 	Amount, Days, GiB int64
@@ -29,7 +32,8 @@ type Offer struct {
 	InboundIDs        string
 }
 type PaymentConfig struct {
-	PublicSales                          *PublicSales `json:",omitempty"`
+	Manual                               *ManualSettings `json:",omitempty"`
+	PublicSales                          *PublicSales    `json:",omitempty"`
 	Storefront, AutoRenew                bool
 	CardEnabled, WalletEnabled           bool
 	Cashback, Minimum, Minutes           int64
@@ -46,6 +50,9 @@ var bankReference = regexp.MustCompile("^[0-9]{4,40}$")
 var errCheckout = errors.New("payment unavailable or changed, reload and retry")
 
 func (p PaymentConfig) validate() error {
+	if e := p.validateManual(); e != nil {
+		return e
+	}
 	if e := p.validateMethods(); e != nil {
 		return e
 	}
@@ -61,6 +68,9 @@ func (p PaymentConfig) validate() error {
 		}
 	}
 	for _, o := range p.Offers {
+		if o.HoldDelivery && o.InboundIDs == "" {
+			return errors.New("manual delivery requires a new subscription")
+		}
 		if o.Policy != nil && (o.Policy.ResetDays < 0 || o.Policy.ResetDays > 3650 || o.Policy.FirstUse && (o.Renew || o.Policy.ResetDays > 0)) {
 			return errors.New("first-use duration needs a new, non-periodic plan")
 		}
@@ -95,7 +105,8 @@ func paymentConfig(db *gorm.DB) (PaymentConfig, string, error) {
 	return p, fmt.Sprintf("%x", sha256.Sum256(row.Payload)), p.validate()
 }
 
-func SavePaymentConfig(p PaymentConfig, revision string) error {
+func SavePaymentConfig(p PaymentConfig, revision string, actors ...string) error {
+	defer wakeCommerce()
 	return database.GetDB().Transaction(func(tx *gorm.DB) error {
 		old, v, e := paymentConfig(tx)
 		if e != nil {
@@ -106,7 +117,7 @@ func SavePaymentConfig(p PaymentConfig, revision string) error {
 		}
 		p.restoreSecrets(old)
 		// An older cached client must not silently erase the channel policy.
-		if old.PublicSales != nil && p.PublicSales == nil {
+		if old.Manual != nil && p.Manual == nil || old.PublicSales != nil && p.PublicSales == nil {
 			return errCheckout
 		}
 		if err := p.validateSales(tx); err != nil {
@@ -129,6 +140,9 @@ func SavePaymentConfig(p PaymentConfig, revision string) error {
 		// Stop advertising disabled methods even on already-open invoice URLs.
 		// Keep review claims and external settlement records for late confirmations.
 		var disabled []string
+		if p.Manual != nil && !p.Manual.Enabled {
+			disabled = append(disabled, "manual")
+		}
 		if old.CardEnabled && !p.CardEnabled {
 			disabled = append(disabled, "card")
 		}
@@ -140,6 +154,11 @@ func SavePaymentConfig(p PaymentConfig, revision string) error {
 		if len(disabled) > 0 {
 			now := time.Now().Unix()
 			if e := tx.Model(&model.Invoice{}).Where("method IN ? AND state IN ('creating','open') AND expires>?", disabled, now).Update("expires", now).Error; e != nil {
+				return e
+			}
+		}
+		if len(actors) > 0 {
+			if e := logPrices(tx, actors[0], old, p); e != nil {
 				return e
 			}
 		}
@@ -171,6 +190,9 @@ func PaymentOverview() (a PaymentAdmin, err error) {
 				a.Config.PublicSales = a.Config.fromLegacy(ledger.BotCatalog)
 			}
 		}
+		if a.Config.Manual == nil {
+			a.Config.Manual = legacyManual()
+		}
 		a.Config.mask()
 		a.Health = healthView()
 		a.Paused = salesPaused()
@@ -195,6 +217,7 @@ func balance(db *gorm.DB, c *model.Client) (int64, error) {
 }
 
 type Choice struct {
+	ManualCurrency string
 	Offer
 	Index   int
 	Methods []string
@@ -223,6 +246,13 @@ func eligibleOffers(p PaymentConfig, c *model.Client, credit int64, stars bool) 
 		if o.InboundIDs == "" && !o.Renew && (o.TopUp && !p.WalletEnabled || o.GiB > 0 && c.Volume <= 0 || o.Days > 0 && (c.Expiry <= 0 || c.DelayStart)) {
 			continue
 		}
+		channel := "dashboard"
+		if c.Id == 0 {
+			channel = "store"
+		}
+		if !stars && !allows(o.Channels, channel) {
+			continue
+		}
 		choice := Choice{Offer: o, Index: i}
 		if !stars && p.CardEnabled && len(p.Cards) > 0 {
 			choice.Methods = append(choice.Methods, "card")
@@ -235,9 +265,17 @@ func eligibleOffers(p PaymentConfig, c *model.Client, credit int64, stars bool) 
 		if c.Id != 0 && !o.TopUp && o.Amount >= p.Minimum {
 			choice.Reward = o.Amount * p.Cashback / 100
 		}
-		if c.Id != 0 && p.WalletEnabled && !o.TopUp && credit >= o.Amount {
+		if !o.HoldDelivery && c.Id != 0 && p.WalletEnabled && !o.TopUp && credit >= o.Amount {
 			choice.Methods = append(choice.Methods, "wallet")
 		}
+		if !stars && p.Manual.available(o, channel) {
+			choice.ManualPrice, choice.ManualCurrency = p.Manual.price(o), p.Manual.Currency
+			choice.Methods = append(choice.Methods, "manual")
+			if p.Manual.Preferred {
+				choice.Methods = append([]string{"manual"}, choice.Methods[:len(choice.Methods)-1]...)
+			}
+		}
+		choice.Methods = slices.DeleteFunc(choice.Methods, func(m string) bool { return !allows(o.Allowed, m) })
 		if c.Id == 0 && !stars {
 			choice.Methods = slices.DeleteFunc(choice.Methods, func(m string) bool { return !p.webAllows(m) })
 		}
@@ -252,7 +290,7 @@ func eligibleOffers(p PaymentConfig, c *model.Client, credit int64, stars bool) 
 // wallet credit and Telegram Stars have their own entry points.
 func extraGateways(offers []Choice, renewal bool) []string {
 	var methods []string
-	for _, gateway := range webMethods {
+	for _, gateway := range append([]string{"manual"}, webMethods...) {
 		for _, offer := range offers {
 			if offer.Renew == renewal && slices.Contains(offer.Methods, gateway) {
 				methods = append(methods, gateway)
@@ -264,7 +302,7 @@ func extraGateways(offers []Choice, renewal bool) []string {
 }
 
 func (p PaymentConfig) storefrontURL() string {
-	if !p.webEnabled() || p.Base == "" || !p.hasExternal() {
+	if !p.webEnabled() || p.Base == "" || (!p.hasExternal() && p.Manual == nil) {
 		return ""
 	}
 	// The public store issues new subscriptions and never receives a portal key.
@@ -278,7 +316,7 @@ func (p PaymentConfig) storefrontURL() string {
 // lookup. Payment configuration errors must not block subscription access.
 func SetSubscriptionPayments(clients []model.Client) {
 	p, _, err := paymentConfig(database.GetDB())
-	if err != nil || !p.hasExternal() {
+	if err != nil || (!p.hasExternal() && p.Manual == nil) {
 		return
 	}
 	store := p.storefrontURL()
@@ -316,7 +354,7 @@ func walletQuote(db *gorm.DB, c *model.Client, revision string, credit int64) (s
 
 func SubscriberShop(db *gorm.DB, c *model.Client) (*Shop, error) {
 	p, v, e := paymentConfig(db)
-	if e != nil || c.Id != 0 && !p.CardEnabled && !p.WalletEnabled && !p.hasExternal() {
+	if e != nil || c.Id != 0 && !p.CardEnabled && !p.WalletEnabled && !p.hasExternal() && p.Manual == nil {
 		return nil, e
 	}
 	credit, e := balance(db, c)
@@ -343,7 +381,7 @@ func SubscriberShop(db *gorm.DB, c *model.Client) (*Shop, error) {
 		}
 	}
 	now := time.Now().Unix()
-	e = buyer(db, c).Select("id,title,amount,method,state,expires,created_at,wallet_delta,card,holder,reward,issued_id,issued_at,payment_url,address,units,tx_hash,renew,inbound_ids").Order("CASE WHEN state IN ('open','review','creating','paid') THEN 0 ELSE 1 END, created_at DESC, rowid DESC").Limit(30).Find(&s.History).Error
+	e = buyer(db, c).Select("id,title,amount,method,currency,proof,instructions,iban,state,expires,created_at,wallet_delta,card,holder,reward,issued_id,issued_at,payment_url,address,units,tx_hash,renew,inbound_ids").Order("CASE WHEN state IN ('open','review','creating','paid') THEN 0 ELSE 1 END, created_at DESC, rowid DESC").Limit(30).Find(&s.History).Error
 	if e != nil {
 		return nil, e
 	}
@@ -372,6 +410,7 @@ func SubscriberShop(db *gorm.DB, c *model.Client) (*Shop, error) {
 }
 
 type CheckoutRequest struct {
+	Language                    string
 	Analyze                     bool
 	Device                      uint
 	Revision, Method, ID, Claim string
@@ -382,6 +421,7 @@ type CheckoutRequest struct {
 func Checkout(key string, r CheckoutRequest) error      { return checkout(key, r, false) }
 func StoreCheckout(key string, r CheckoutRequest) error { return checkout(key, r, true) }
 func checkout(key string, r CheckoutRequest, guest bool) error {
+	defer wakeCommerce()
 	var created model.Invoice
 	var config PaymentConfig
 	err := database.GetDB().Transaction(func(tx *gorm.DB) error {
@@ -403,6 +443,13 @@ func checkout(key string, r CheckoutRequest, guest bool) error {
 			if r.Method == "tx" {
 				return submitHash(tx, &c, r, now)
 			}
+			if r.Method == "manual" {
+				var i model.Invoice
+				if buyer(tx, &c).Where("id=? AND method='manual'", r.ID).Take(&i).Error != nil {
+					return errCheckout
+				}
+				return manualProof(tx, &i, r.Claim, r.Receipt, now)
+			}
 			if !p.CardEnabled || !bankReference.MatchString(r.Claim) {
 				return errCheckout
 			}
@@ -414,7 +461,7 @@ func checkout(key string, r CheckoutRequest, guest bool) error {
 			if err != nil {
 				return err
 			}
-			res := buyer(tx, &c).Where("id=? AND method='card' AND state='open' AND expires>?", r.ID, now).Updates(map[string]any{"claim": r.Claim, "receipt_digest": fp.ReceiptDigest, "visual": fp.Visual, "similar": fp.Similar, "state": "review", "receipt": receipt, "has_receipt": len(receipt) > 0})
+			res := buyer(tx, &c).Where("id=? AND method='card' AND state='open' AND expires>?", r.ID, now).Updates(map[string]any{"claim": r.Claim, "submitted": now, "notice_after": 0, "receipt_digest": fp.ReceiptDigest, "visual": fp.Visual, "similar": fp.Similar, "state": "review", "receipt": receipt, "has_receipt": len(receipt) > 0})
 			if res.Error != nil || res.RowsAffected != 1 {
 				return errCheckout
 			}
@@ -441,9 +488,12 @@ func checkout(key string, r CheckoutRequest, guest bool) error {
 				if r.Method != m {
 					continue
 				}
-				inv := model.Invoice{ID: model.NewAccessToken(), ClientID: c.Id, ClientCreated: c.CreatedAt, Name: c.Name, CreatedAt: now, Expires: now + p.Minutes*60, Method: m, Title: o.Title, Amount: o.Amount, Days: o.Days, GiB: o.GiB, TopUp: o.TopUp, Renew: o.Renew, InboundIDs: o.InboundIDs, Plan: encodePolicy(o.Policy), State: "open"}
+				inv := model.Invoice{HoldDelivery: o.HoldDelivery, ID: model.NewAccessToken(), ClientID: c.Id, ClientCreated: c.CreatedAt, Name: c.Name, CreatedAt: now, Expires: now + p.Minutes*60, Method: m, Title: o.Title, Amount: o.Amount, Days: o.Days, GiB: o.GiB, TopUp: o.TopUp, Renew: o.Renew, InboundIDs: o.InboundIDs, Plan: encodePolicy(o.Policy), State: "open"}
 				if guest {
+					inv.Origin = "store"
 					inv.Guest = digest(key)
+				} else {
+					inv.Origin = "dashboard"
 				}
 				if o.InboundIDs != "" {
 					if _, e = saleInbounds(tx, o.InboundIDs); e != nil {
@@ -467,6 +517,10 @@ func checkout(key string, r CheckoutRequest, guest bool) error {
 						return errors.New("finish the current invoice first")
 					}
 					inv.Reward = o.Reward
+					if m == "manual" {
+						p.Manual.apply(&inv, o.Offer, r.Language)
+						return tx.Create(&inv).Error
+					}
 					if m != "card" {
 						if e = prepareExternal(&inv, p); e != nil {
 							return e
@@ -518,6 +572,8 @@ func checkout(key string, r CheckoutRequest, guest bool) error {
 // Caller holds an immediate SQLite transaction. Only an explicit renewal
 // resets traffic or reactivates a depleted subscription.
 func deliver(tx *gorm.DB, c *model.Client, inv *model.Invoice, now int64) error {
+	inv.PreviousExpiry, inv.PreviousVolume = c.Expiry, c.Volume
+	inv.NextExpiry, inv.NextVolume = c.Expiry, c.Volume
 	inv.State = "delivered"
 	inv.Closed = now
 	inv.WalletDelta = inv.Reward
@@ -539,24 +595,29 @@ func deliver(tx *gorm.DB, c *model.Client, inv *model.Invoice, now int64) error 
 		if c.Expiry <= 0 || c.DelayStart || c.Expiry > 253402300799-inv.Days*86400 {
 			return errCheckout
 		}
-		changes["expiry"] = max(now, c.Expiry) + inv.Days*86400
+		inv.NextExpiry = max(now, c.Expiry) + inv.Days*86400
+		changes["expiry"] = inv.NextExpiry
 	}
 	if inv.GiB > 0 {
 		if c.Volume <= 0 || c.Volume > (1<<63-1)-(inv.GiB<<30) {
 			return errCheckout
 		}
-		changes["volume"] = c.Volume + (inv.GiB << 30)
+		inv.NextVolume = c.Volume + (inv.GiB << 30)
+		changes["volume"] = inv.NextVolume
 	}
 	return tx.Model(c).Updates(changes).Error
 }
 
 func ReviewInvoice(id, ref, actor string, accept bool) error {
+	defer wakeCommerce()
 	pending := false
 	err := database.GetDB().Transaction(func(tx *gorm.DB) error {
 		var inv model.Invoice
-		if actor == "" || tx.Where("id=? AND state='review' AND method='card'", id).Take(&inv).Error != nil {
+		if actor == "" || tx.Where("id=? AND state='review' AND method IN ('card','manual')", id).Take(&inv).Error != nil {
 			return errCheckout
 		}
+		inv.NoticeAfter = 0
+		inv.NoticeAttempts = 0
 		inv.Reviewer = actor
 		now := time.Now().Unix()
 		if !accept {
@@ -564,14 +625,22 @@ func ReviewInvoice(id, ref, actor string, accept bool) error {
 			inv.Closed = now
 			return tx.Save(&inv).Error
 		}
-		if !bankReference.MatchString(ref) {
+		if inv.Method == "manual" && inv.Proof != "image" && ref != "" && ref != inv.Claim {
+			return errCheckout
+		}
+		if inv.Method == "manual" && ref == "" {
+			ref = inv.Claim
+		}
+		if inv.Method == "card" && !bankReference.MatchString(ref) || inv.Method == "manual" && ref != "" && !manualRef.MatchString(ref) {
 			return errors.New("enter the verified bank reference")
 		}
 		var c model.Client
 		if !(inv.ClientID == 0 && inv.InboundIDs != "") && tx.Where("id=? AND created_at=?", inv.ClientID, inv.ClientCreated).Take(&c).Error != nil {
 			return errCheckout
 		}
-		inv.BankRef = &ref
+		if ref != "" {
+			inv.BankRef = &ref
+		}
 		if inv.InboundIDs != "" {
 			// Capture the verified payment even if provisioning must wait.
 			inv.State = "paid"

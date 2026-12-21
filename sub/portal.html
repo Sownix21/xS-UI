@@ -578,7 +578,7 @@
         };
         return btn
       };
-      const providerNames={card:t[1],wallet:t[0],zarinpal:'Zarinpal',zibal:'Zibal',nextpay:'NextPay',aqaye:'Aqaye Pardakht',vandar:'Vandar',paystar:'PayStar',bitpay:'BitPay.ir',trx:'TRX',ton:'TON',nowpayments:'NOWPayments',plisio:'Plisio',stars:'Telegram Stars'};
+      const providerNames={manual:({fa:'پرداخت دستی',ru:'Ручная оплата',vi:'Thanh toán thủ công',zh:'人工付款','zh-Hant':'人工付款'}[language]||'Manual payment'),card:t[1],wallet:t[0],zarinpal:'Zarinpal',zibal:'Zibal',nextpay:'NextPay',aqaye:'Aqaye Pardakht',vandar:'Vandar',paystar:'PayStar',bitpay:'BitPay.ir',trx:'TRX',ton:'TON',nowpayments:'NOWPayments',plisio:'Plisio',stars:'Telegram Stars'};
       const fa=language==='fa';
       const invoice=i=>{
         const link=el('a',w.invoice);
@@ -587,33 +587,35 @@
         return link;
       };
       providerNames.kartik=fa?'کارتیک':'Kartik';
-      const payable=i=>money(i.Method==='kartik' && i.Units ? i.Units : i.Amount);
+      const payable=i=>i.Currency?i.Amount.toLocaleString(language)+' '+i.Currency:money(i.Method==='kartik' && i.Units ? i.Units : i.Amount);
       const pending=history.find(i=>i.Method!=='stars' && ['open','review','creating','paid'].includes(i.State));
-      if(pending?.State==='open' && pending.Method==='card'){
+      if(pending?.State==='open' && ['card','manual'].includes(pending.Method)){
         const i=pending, box=el('div','');
         const ref=el('input','');
         ref.placeholder=t[4];ref.setAttribute('aria-label',t[4]);
-        ref.inputMode='numeric';ref.maxLength=40;ref.required=true;ref.pattern='[0-9]{4,40}';
+        const manual=i.Method==='manual';ref.inputMode='numeric';ref.maxLength=40;ref.required=true;ref.pattern='[0-9]{4,40}';
+        if(manual){ref.inputMode='text';ref.maxLength=64;ref.removeAttribute('pattern');ref.hidden=i.Proof==='image';ref.required=!ref.hidden}
         const card=el('b',i.Card.replace(/(....)(?=.)/g,'$1 '));card.dir='ltr';
         const receipt=el('input','');receipt.type='file';receipt.accept='image/jpeg,image/png';
         const upload=el('label',w.receipt);upload.append(receipt);
         const consent=el('input','');consent.type='checkbox';
-        const ai=el('label',w.ai);ai.prepend(consent);ai.hidden=!shop.AI;
-        box.append(el('strong',i.Title+' · '+t[8]+' '+money(i.Amount)),card,el('span',i.Holder),
+        const ai=el('label',w.ai);ai.prepend(consent);ai.hidden=manual||!shop.AI;
+        upload.hidden=manual&&i.Proof==='reference';receipt.required=manual&&!upload.hidden;
+        box.append(el('strong',i.Title+' · '+t[8]+' '+payable(i)),card,el('span',[i.Holder,i.IBAN,i.Instructions].filter(Boolean).join(' · ')),
           el('small',t[9]+' · '+new Date(i.Expires*1000).toLocaleString(language)),ref,upload,ai,
           action(t[5],async()=>{
             ref.value=ref.value.trim().replace(/[۰-۹٠-٩]/g,d=>String(d.charCodeAt(0)&15));
-            if(!ref.reportValidity())return;
+            if(!ref.reportValidity()||!receipt.reportValidity())return;
             const file=receipt.files[0];
             if(file && file.size>900000){notice.textContent=upload.firstChild.textContent;return}
             const encoded=file?await new Promise((resolve,reject)=>{
               const reader=new FileReader();reader.onload=()=>resolve(reader.result.split(',')[1]);reader.onerror=reject;reader.readAsDataURL(file)
             }):'';
-            return {ID:i.ID,Claim:ref.value,Receipt:encoded,Analyze:consent.checked}
+            return {ID:i.ID,Method:manual?"manual":"",Claim:ref.value,Receipt:encoded,Analyze:consent.checked}
           }));
         root.append(box)
       }
-      if(pending?.State==='open' && pending.Method!=='card'){
+      if(pending?.State==='open' && !['manual','card'].includes(pending.Method)){
         const i=pending,box=el('div','');
         box.append(el('strong',i.Title+' · '+providerNames[i.Method]+' · '+payable(i)));
         if(i.Address){
@@ -635,7 +637,8 @@
       }
       for(const o of shop.Offers||[]){
         const box=el('div','');
-        const details=[o.Title,money(o.Amount)];
+        const manualPrice=o.ManualPrice?.toLocaleString(language)+' '+o.ManualCurrency;
+        const details=[o.Title,o.Methods.length===1&&o.Methods[0]==='manual'?manualPrice:money(o.Amount)];
         if(o.Renew)details.push(w.renew);
         if(o.InboundIDs)details.push(w.new);
         if(o.TopUp)details.push(w.topup);
@@ -649,16 +652,16 @@
           if(p.DeviceStrict)summary.push(w.strict);
           box.append(el('small',summary.join(' · ')));
         }
-        if(o.Renew&&shop.AutoRenew)box.append(action(w.auto,()=>confirm((w.confirm)+' '+o.Title+' · '+money(o.Amount))?{Method:'renewal',Revision:shop.Revision,Index:o.Index}:null));
+        if(o.Renew&&shop.AutoRenew&&(!o.Allowed?.length||o.Allowed.includes('wallet')))box.append(action(w.auto,()=>confirm((w.confirm)+' '+o.Title+' · '+money(o.Amount))?{Method:'renewal',Revision:shop.Revision,Index:o.Index}:null));
         for(const m of o.Methods){
           if(m!=='wallet' && pending)continue;
-          let label=providerNames[m];
+          let label=providerNames[m];if(m==='manual')label+=' · '+manualPrice;
           if(m==='kartik')label+=fa?' · مبلغ نهایی بیشتر است':' · '+w.higher;
           if(m==='card' && shop.Exact && !o.TopUp)label+=' · '+(w.discount);
-          if(m!=='wallet' && o.Reward) label+=' · '+t[10]+' '+money(o.Reward);
+          if(m!=='wallet' && o.Reward && (m!=='manual'||(o.ManualCurrency==='TOMAN'&&o.ManualPrice===o.Amount))) label+=' · '+t[10]+' '+money(o.Reward);
           box.append(action(label,()=>{
             if(m==='wallet' && !confirm(t[7]+' '+money(o.Amount)+' · '+o.Title+'?'))return;
-            return {Revision:shop.Revision,Method:m,Index:o.Index,Claim:shop.WalletQuote}
+            return {Revision:shop.Revision,Method:m,Language:language,Index:o.Index,Claim:shop.WalletQuote}
           }));
         }
         if(box.childElementCount>1)root.append(box)
@@ -668,7 +671,7 @@
         const status=w[i.State]||i.State;
         const row=el('div','');
         row.append(el('b',i.Title+' · '+payable(i)),el('span',status),el('small',new Date(i.CreatedAt*1000).toLocaleString(language)));
-        row.append(invoice(i));
+        if(i.Method!=='manual')row.append(invoice(i));
         if(shop.Issued?.[i.ID]){
           const issued=el('a',w.new);issued.href='./'+encodeURIComponent(shop.Issued[i.ID]);row.append(issued)
         }

@@ -120,8 +120,20 @@ func renewSubscription(tx *gorm.DB, c *model.Client, i *model.Invoice, now int64
 	if !c.Enable && !c.Depleted || c.DelayStart || c.Expiry > 253402300799-i.Days*86400 {
 		return errCheckout
 	}
+	i.NextVolume = i.GiB << 30
+	if i.KeepQuota {
+		i.NextVolume = c.Volume
+	}
+	i.NextExpiry = max(now, c.Expiry) + i.Days*86400
 	i.Sync = !c.Enable
 	if p := invoicePolicy(i); p != nil {
+		// Changing a limit resets its strike cycle. Never clear a live suspension by selling a plan.
+		if c.IPLimit != p.IPLimit {
+			var n int64
+			if tx.Model(&model.IPPenalty{}).Where("client_id=? AND born=? AND strike=? AND until>?", c.Id, c.CreatedAt, strikeLimit, now).Count(&n).Error != nil || n != 0 {
+				return errCheckout
+			}
+		}
 		applyPolicy(c, p, i.Days, now)
 		if e := tx.Model(c).Select("IPLimit", "ConnectionLimit", "DeviceLimit", "DeviceStrict", "UploadMbps", "DownloadMbps", "AutoReset", "ResetDays", "NextReset", "ResetMonthDay").Updates(c).Error; e != nil {
 			return e
@@ -129,7 +141,7 @@ func renewSubscription(tx *gorm.DB, c *model.Client, i *model.Invoice, now int64
 		i.Sync = true
 	}
 	return tx.Model(c).Updates(map[string]any{"enable": true, "depleted": false, "expiry": max(now, c.Expiry) + i.Days*86400,
-		"volume": i.GiB << 30, "up": 0, "down": 0, "total_up": c.TotalUp + c.Up, "total_down": c.TotalDown + c.Down}).Error
+		"volume": i.NextVolume, "up": 0, "down": 0, "total_up": c.TotalUp + c.Up, "total_down": c.TotalDown + c.Down}).Error
 }
 
 // The DB commits the entitlement exactly once. Retry only core synchronization.

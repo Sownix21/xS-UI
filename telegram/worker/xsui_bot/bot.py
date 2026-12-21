@@ -1491,7 +1491,7 @@ def build_admin_tools_settings_text() -> str:
 def build_settings_menu_keyboard():
     return InlineKeyboardMarkup([
         [sales_ui.button(ADMIN_TELEGRAM_ID, "admin", "sales_admin")],
-        [InlineKeyboardButton(tr(ADMIN_TELEGRAM_ID, "payments_and_renewal"), callback_data='settings_payments')],
+        *([] if commerce else [[InlineKeyboardButton(tr(ADMIN_TELEGRAM_ID, "payments_and_renewal"), callback_data='settings_payments')]]),
         [InlineKeyboardButton(tr(ADMIN_TELEGRAM_ID, "administration"), callback_data='settings_admin_tools')],
         [InlineKeyboardButton("🏠 Main Menu", callback_data='main_menu')],
     ])
@@ -1515,10 +1515,10 @@ def build_payment_settings_keyboard():
 def build_admin_tools_settings_keyboard():
     return InlineKeyboardMarkup([
         [admin_tools.button("alerts", "tools_alerts")],
-        [membership_ui.button(ADMIN_TELEGRAM_ID, "title", "membership_admin")],
-        [InlineKeyboardButton(tr(ADMIN_TELEGRAM_ID, "set_display_name"), callback_data='settings_set_display_name')],
+        *([] if commerce and commerce.options.get("Revision") else [[membership_ui.button(ADMIN_TELEGRAM_ID, "title", "membership_admin")]]),
+        *([] if commerce and commerce.options.get("Revision") else [[InlineKeyboardButton(tr(ADMIN_TELEGRAM_ID, "set_display_name"), callback_data='settings_set_display_name')]]),
         [InlineKeyboardButton("🕐 Set Administrative Timezone", callback_data='settings_timezone')],
-        [InlineKeyboardButton(tr(ADMIN_TELEGRAM_ID, "connection_guides_title"), callback_data='settings_connection_guides')],
+        *([] if commerce and commerce.options.get("Revision") else [[InlineKeyboardButton(tr(ADMIN_TELEGRAM_ID, "connection_guides_title"), callback_data='settings_connection_guides')]]),
 
         *([ [InlineKeyboardButton(
             tr(ADMIN_TELEGRAM_ID, "disable_web_panel" if WEB_PANEL_ENABLED else "enable_web_panel"),
@@ -2102,11 +2102,14 @@ def restore_keyboard(update):
     return ReplyKeyboardRemove()
 
 
+commerce = None
+
 def shortcut_keyboard(uid):
+    menu = commerce.options.get("Menu") if commerce and uid != ADMIN_TELEGRAM_ID else None
     return controls.keyboard(
-        user_language(uid), admin=uid == ADMIN_TELEGRAM_ID, assigned=bool(telegram_clients.get(uid)),
-        stars=xs_pay_enabled, sales=bool(sales_ui.available() or sales_store.open_order(uid)),
-        guides=bool(connection_guide_store.enabled and connection_guide_store.list_guides()
+        user_language(uid), admin=uid == ADMIN_TELEGRAM_ID, assigned=bool(telegram_clients.get(uid)) and (not menu or "usage" in menu),
+        stars=xs_pay_enabled and (not menu or "buy" in menu), sales=(not menu or "buy" in menu) and bool(sales_ui.available() or sales_store.open_order(uid)),
+        guides=(not menu or "guides" in menu) and bool(connection_guide_store.enabled and connection_guide_store.list_guides()
                     and (uid == ADMIN_TELEGRAM_ID or telegram_clients.get(uid))),
     )
 
@@ -2114,7 +2117,8 @@ def shortcut_keyboard(uid):
 def home_text(uid):
     name = preserve_dynamic_text(BOT_DISPLAY_NAME or "xS-UI")
     heading = controls.label(user_language(uid), "quick")
-    return f"{name}  ·  {heading}"
+    welcome = commerce.options.get("Welcome", "") if commerce else ""
+    return f"{name}  ·  {heading}" + ("\n" + preserve_dynamic_text(welcome) if welcome else "")
 
 
 def admin_section(uid, section):
@@ -2162,6 +2166,8 @@ def get_main_menu_keyboard(is_admin=False, user_id: int | None = None):
     footer = [InlineKeyboardButton(tr(uid, "language"), callback_data="language_settings")]
     if admin:
         footer.insert(0, InlineKeyboardButton(tr(uid, "settings"), callback_data="admin_settings"))
+    if commerce and not admin:
+        keyboard = commerce.menu(uid, keyboard)
     return InlineKeyboardMarkup([*keyboard, footer])
 
 
@@ -4364,12 +4370,20 @@ async def button_callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
             month_options = get_renewal_month_options()
             keyboard = []
             message = f"{tr(user_id, 'renew_title')}\n\n{tr(user_id, 'renew_choose_duration')}"
-            for months in month_options:
-                amount = renewal_amount(months)
-                keyboard.append([InlineKeyboardButton(
-                    tr(user_id, "renew_plan_button", months=months, amount_text=format_money(amount)),
-                    callback_data=f'renew_choose_{client_id}_{months}',
-                )])
+            if commerce:
+                if update.effective_chat.type != "private":
+                    return
+                keyboard = await commerce.plans(user_id, client_id)
+                if xs_pay_enabled:
+                    keyboard.insert(len(keyboard) if commerce.manual["Preferred"] else 0,
+                                    [InlineKeyboardButton("⭐ xS-Pay", callback_data=f"xsp:client:{client_id}")])
+            else:
+                for months in month_options:
+                    amount = renewal_amount(months)
+                    keyboard.append([InlineKeyboardButton(
+                        tr(user_id, "renew_plan_button", months=months, amount_text=format_money(amount)),
+                        callback_data=f'renew_choose_{client_id}_{months}',
+                    )])
             # Keep the manual flow usable even when the panel cannot respond.
             if update.effective_chat.type == "private":
                 from .payments import web_renewal
@@ -4380,7 +4394,8 @@ async def button_callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
                     methods, dashboard = web_renewal(user_language(user_id), client or {})
                     if dashboard:
                         message += "\n\n" + methods
-                        keyboard.append([InlineKeyboardButton(tr(user_id, "web_panel"), url=dashboard)])
+                        keyboard.insert(len(keyboard) if not commerce or commerce.manual["Preferred"] else 0,
+                                        [InlineKeyboardButton(tr(user_id, "web_panel"), url=dashboard)])
                 except asyncio.TimeoutError:
                     logger.debug("Subscription payment options timed out")
             keyboard.append([InlineKeyboardButton(tr(user_id, "back"), callback_data=f'select_sub_{client_id}')])
@@ -5615,6 +5630,8 @@ async def daily_subscription_reminder(app):
             users_not_started = []
 
             for tg_id, reminders in user_reminders.items():
+                if commerce and await commerce.muted(tg_id):
+                    continue
                 try:
                     locale = user_language(tg_id)
                     # Check if user has multiple subscriptions
@@ -5869,7 +5886,7 @@ async def send_expiration_notification(app, expired_users):
         for user in expired_users:
             for tg_id in user.get("tg_ids", []):
                 expired_by_telegram[int(tg_id)].append(user)
-        for tg_id, subscriptions in expired_by_telegram.items():
+        for tg_id, subscriptions in ([] if commerce else expired_by_telegram.items()):
             try:
                 locale = user_language(tg_id)
                 lines = [translate(locale, "subscription_expired_title"), ""]
@@ -6579,10 +6596,14 @@ async def main():
         allow_reentry=True,
     )
 
-    app.add_handler(TypeHandler(Update, membership_ui.guard), group=-1)
+    global commerce
+    from .commerce import Commerce
+    app.add_handler(TypeHandler(Update, membership_ui.guard), group=-2)
     from .payments import Payments
     payments = Payments(sys.modules[__name__])
     sales_ui.panel_request = payments.request
+    commerce = Commerce(payments)
+    commerce.install(app)
     payments.install(app)
     app.add_handler(workflow_conv)
     app.add_handler(CommandHandler("start", start))
@@ -6622,6 +6643,7 @@ async def main():
 
         async with app:
             try:
+                await commerce.refresh()
                 await app.start()
                 application_started = True
                 await app.updater.start_polling(
@@ -6631,8 +6653,9 @@ async def main():
                 )
                 polling_started = True
                 background_tasks = [
+                    asyncio.create_task(commerce.listen(app), name="panel_sync"),
                     asyncio.create_task(payments.notifications(app), name="payment_notifications"),
-                    asyncio.create_task(daily_subscription_reminder(app), name="daily_subscription_reminder"),
+                    # Integrated reminders are scheduled durably by Commerce.listen.
                     asyncio.create_task(monitor_expired_subscriptions(app), name="monitor_expired_subscriptions"),
                     asyncio.create_task(daily_backup(app), name="daily_backup"),
                     asyncio.create_task(monitor_system_resources(app), name="monitor_system_resources"),

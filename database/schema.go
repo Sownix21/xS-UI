@@ -35,6 +35,8 @@ func schema() []table {
 		{"refunds", &model.Refund{}, copyRows[model.Refund]},
 
 		{"payment_settings", &model.PaymentSettings{}, copyRows[model.PaymentSettings]},
+		{"worker_jobs", &model.WorkerJob{}, copyRows[model.WorkerJob]},
+		{"bot_contacts", &model.BotContact{}, copyRows[model.BotContact]},
 		{"invoices", &model.Invoice{}, copyRows[model.Invoice]},
 		{"telegram_configs", &model.TelegramConfig{}, copyRows[model.TelegramConfig]},
 		{"settings", &model.Setting{}, copyRows[model.Setting]},

@@ -1,5 +1,6 @@
 """Telegram Stars and payment notifications for the integrated worker."""
 import asyncio
+import base64
 import logging
 
 from telegram import WebAppInfo, InlineKeyboardButton, InlineKeyboardMarkup, LabeledPrice
@@ -13,7 +14,7 @@ from telegram.ext import (
 log = logging.getLogger(__name__)
 
 WEB_METHODS = {
-    "kartik": "Kartik", "zarinpal": "Zarinpal", "zibal": "Zibal", "nextpay": "NextPay",
+    "manual": "Manual", "kartik": "Kartik", "zarinpal": "Zarinpal", "zibal": "Zibal", "nextpay": "NextPay",
     "aqaye": "Aqaye Pardakht", "vandar": "Vandar", "paystar": "PayStar", "bitpay": "BitPay.ir",
     "nowpayments": "NOWPayments", "plisio": "Plisio", "trx": "TRX", "ton": "TON",
 }
@@ -32,6 +33,7 @@ def web_renewal(language, client):
 class Payments:
     def __init__(self, bot):
         self.b = bot
+        self.wakeup = asyncio.Event()
 
     def text(self, uid, key):
         return label(getattr(self.b, "user_language", lambda _: "en")(uid), key)
@@ -50,8 +52,8 @@ class Payments:
 
     def install(self, app):
         # Settlement must not get intercepted by a wizard or membership check.
-        app.add_handler(PreCheckoutQueryHandler(self.precheckout), group=-2)
-        app.add_handler(MessageHandler(filters.SUCCESSFUL_PAYMENT, self.success), group=-2)
+        app.add_handler(PreCheckoutQueryHandler(self.precheckout), group=-3)
+        app.add_handler(MessageHandler(filters.SUCCESSFUL_PAYMENT, self.success), group=-3)
         app.add_handler(CommandHandler("devices", self.devices, filters=filters.ChatType.PRIVATE))
         app.add_handler(CommandHandler("pay", self.menu, filters=filters.ChatType.PRIVATE))
         app.add_handler(CommandHandler("paysupport", self.support, filters=filters.ChatType.PRIVATE))
@@ -240,7 +242,7 @@ class Payments:
             cid, status = item["ClientID"], item["Status"]
             if status != "Scheduled":
                 for uid in recipients.get(cid, ()):
-                    if not self.b.user_has_client_access(uid, cid):
+                    if not self.b.user_has_client_access(uid, cid) or (getattr(self.b, "commerce", None) and await self.b.commerce.muted(uid)):
                         continue
                     try:
                         await app.bot.send_message(uid, f"xS-Pay · {item['Name']}\n{status} · /usage")
@@ -251,37 +253,71 @@ class Payments:
     async def notifications(self, app):
         while True:
             try:
-                if hasattr(self.b, "sales_ui"):
+                if hasattr(self.b, "sales_ui") and not getattr(self.b, "commerce", None):
                     await self.b.sales_ui.refresh()
-                self.b.xs_pay_enabled = bool(await self.request("status"))
+                if not getattr(self.b, "commerce", None):
+                    self.b.xs_pay_enabled = bool(await self.request("status"))
                 for i in await self.request("events") or []:
                     try:
                         uid = i.get("TelegramID")
-                        if uid and i["State"] == "delivered" and i["IssuedID"]:
+                        if uid and i["State"] == "delivered" and i["IssuedID"] and not i.get("AssignmentDone"):
                             self.b.add_client_assignment(uid, i["IssuedID"])
+                            if "AssignmentDone" in i:
+                                await self.request("assigned", ID=i["ID"], Revision=i["State"])
                         def summary(recipient):
                             return (f"xS-Pay  ·  {self.text(recipient, i['State'])}\n"
-                                    f"{i['Title']}  ·  {i['Amount']:,} {self.text(recipient, 'toman')}\n"
+                                    f"{i['Title']}  ·  {i['Amount']:,} {i.get('Currency') or self.text(recipient, 'toman')}\n"
                                     f"{i['Method']}  ·  #{i['ID'][-8:]}")
-                        if uid and i["State"] == "delivered":
+                        if uid and not i.get("BuyerDone") and i["State"] in ("delivered","failed","rejected"):
                             try:
                                 await app.bot.send_message(uid, summary(uid) + "\n/usage")
                             except Forbidden:
                                 # A buyer blocking the bot must not block the admin queue.
                                 log.info("Buyer unavailable for payment notification")
+                            if "BuyerDone" in i:
+                                await self.request("sentBuyer", ID=i["ID"], Revision=i["State"])
                         admin = self.b.ADMIN_TELEGRAM_ID
                         location = self.b.tr(admin, "settings") if hasattr(self.b, "tr") else "Settings"
                         if not i.get("Silent"):
-                            await app.bot.send_message(admin, summary(admin) + f"\n{i['Name']} · {location} → xS-Pay")
+                            message = summary(admin) + f"\n{i['Name']} · {location} → xS-Pay"
+                            if i["State"] == "paid" and i.get("HoldDelivery"):
+                                key = InlineKeyboardButton(self.b.commerce.text(admin, "release"), callback_data="mp:release:"+i["ID"])
+                                await app.bot.send_message(admin, message, reply_markup=InlineKeyboardMarkup([[key]]))
+                            elif i["State"] == "review":
+                                action = "verify" if i["Method"] == "card" else "accept"
+                                keys = InlineKeyboardMarkup([[
+                                    InlineKeyboardButton("✓", callback_data="mp:"+action+":"+i["ID"]),
+                                    InlineKeyboardButton("✕", callback_data="mp:reject:"+i["ID"]) ]])
+                                message += "\n" + self.b.commerce.text(admin, "check") + "\n" + (i.get("Claim") or "")
+                                if i.get("Similar"):
+                                    message += "\n⚠ " + i["Similar"]
+                                if i.get("HasReceipt"):
+                                    image = await self.request("receipt", ID=i["ID"], UID=admin)
+                                    await app.bot.send_photo(admin, base64.b64decode(image), caption=message[:1024], reply_markup=keys)
+                                else:
+                                    await app.bot.send_message(admin, message, reply_markup=keys)
+                            else:
+                                await app.bot.send_message(admin, message)
+                            if "BuyerDone" in i:
+                                await self.request("sentAdmin", ID=i["ID"], Revision=i["State"])
                         await self.request("ack", ID=i["ID"], Revision=i["State"])
                     except Exception:
                         log.warning("Payment notification pending")
+                        await self.request("retry", ID=i["ID"], Revision=i["State"])
             except Exception:
-                self.b.xs_pay_enabled = False
+                if not getattr(self.b, "commerce", None):
+                    self.b.xs_pay_enabled = False
                 log.debug("xS-Pay notification poll unavailable")
             if getattr(self.b, "telegram_clients", None):
                 try:
                     await self.reminders(app)
                 except Exception:
                     log.warning("Renewal reminder pending")
-            await asyncio.sleep(30)
+            if getattr(self.b, "commerce", None):
+                try:
+                    await asyncio.wait_for(self.wakeup.wait(), 30)
+                except asyncio.TimeoutError:
+                    pass
+                self.wakeup.clear()
+            else:
+                await asyncio.sleep(30)

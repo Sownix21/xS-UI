@@ -35,6 +35,25 @@ func operations(c *gin.Context, user string) {
 	var out any
 	var err error
 	switch r.Action {
+	case "botInfo", "botSave", "botJob", "clientCommerce":
+		if !stepUp(c, user) {
+			return
+		}
+		switch r.Action {
+		case "botInfo":
+			out, err = service.WorkerOverview()
+		case "clientCommerce":
+			out, err = service.ClientCommerce(client)
+		case "botSave":
+			var o service.BotOptions
+			if err = json.Unmarshal(r.Payload, &o); err == nil {
+				err = service.SaveBotOptions(o)
+			}
+			out = err == nil
+		case "botJob":
+			err = service.QueueWorker(user, r.Mode, r.ID, client, r.Amount)
+			out = err == nil
+		}
 	case "geoStatus", "geoRefresh", "geoRollback", "geoSave":
 		out, err = service.GeoSets(r.Action, r.ID, r.Hours, r.Auto)
 	case "alerts":
@@ -94,6 +113,9 @@ func operations(c *gin.Context, user string) {
 		err = service.ResolveStarRefund(r.ID, r.Request, user, r.Reference, r.Mode == "confirmed")
 	case "refund":
 		err = service.RefundInvoice(r.ID, r.Request, r.Mode, r.Reason, r.Reference, user, r.Amount)
+	case "releaseInvoice":
+		err = service.ReleaseInvoice(r.ID, user)
+		out = err == nil
 	case "retry":
 		err = service.RetryInvoice(r.ID)
 	case "verify":

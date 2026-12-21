@@ -16,6 +16,12 @@
           </li>
         </ol>
       </details>
+      <ManualPayment
+        v-if="config.Manual"
+        v-model="config.Manual"
+        :busy="busy"
+        @save="save"
+      />
       <section class="option-box checkout">
         <div class="line">
           <v-switch
@@ -288,10 +294,8 @@
         :cards="config.CardEnabled ? config.Cards : []"
         :web-methods="webMethods"
         :stars-enabled="!!config.Gateways.stars?.Enabled"
-        :ledger="overview?.BotOrders"
         :busy="busy"
         @save="save"
-        @refresh="load(false)"
       />
       <section class="option-box checkout">
         <div class="line">
@@ -456,6 +460,52 @@
               </v-switch>
             </div>
           </details>
+          <v-switch
+            v-if="o.InboundIDs"
+            v-model="o.HoldDelivery"
+            :label="cm('hold')"
+            hide-details
+          >
+            <template #append>
+              <HelpTip :text="cm('holdHelp')" />
+            </template>
+          </v-switch>
+          <v-select
+            v-model="o.Channels"
+            :items="items(channels)"
+            :label="cm('channels')"
+            multiple
+            chips
+            hide-details
+          >
+            <template #append>
+              <HelpTip :text="cm('planHelp')" />
+            </template>
+          </v-select>
+          <v-select
+            v-model="o.Allowed"
+            :items="[...items(['manual','card','wallet']),...Object.entries(methods).map(([value,title])=>({value,title}))]"
+            :label="cm('allowed')"
+            multiple
+            chips
+            hide-details
+          >
+            <template #append>
+              <HelpTip :text="cm('planHelp')" />
+            </template>
+          </v-select>
+          <v-text-field
+            v-if="config.Manual?.Enabled && !o.TopUp"
+            v-model.number="o.ManualPrice"
+            type="number"
+            :label="cm('manual')+' · '+config.Manual.Currency"
+            min="0"
+            hide-details
+          >
+            <template #append>
+              <HelpTip :text="cm('planHelp')" />
+            </template>
+          </v-text-field>
           <v-btn
             icon="mdi-delete-outline"
             :aria-label="t('removeOffer')"
@@ -473,7 +523,7 @@
       <section class="option-box checkout">
         <div class="line">
           <h3 id="invoices">
-            {{ t('invoices') }}
+            {{ t('invoices') }} <HelpTip :text="cm('reviewHelp')" />
           </h3>
           <v-btn
             :loading="busy"
@@ -511,7 +561,12 @@
             {{ r.Invoice }} · {{ r.Mode }} · {{ r.Amount }} · {{ r.Reason }} · {{ r.Actor }}
           </p>
         </details>
-        <p v-if="!invoices.length">
+        <TelegramOrders
+          v-if="overview?.BotOrders && Object.keys(overview.BotOrders).length"
+          :ledger="overview.BotOrders"
+          @refresh="load(false)"
+        />
+        <p v-if="!invoices.length && !Object.keys(overview?.BotOrders??{}).length">
           {{ t('empty') }}
         </p>
         <div
@@ -520,8 +575,8 @@
           class="line invoice"
         >
           <span><b>{{ inv.Name }} · {{ inv.Title }}</b><br><small style="overflow-wrap:anywhere;user-select:all">{{ inv.ID }}</small><br>{{ new Date(inv.CreatedAt*1000).toLocaleString(numberLocale) }}</span>
-          <span>{{ (inv.Method === 'kartik' && inv.Units ? inv.Units : inv.Amount).toLocaleString(numberLocale) }} {{ t('toman') }} · {{ methods[inv.Method] || t(inv.Method) }} {{ inv.Card.slice(-4) }}</span>
-          <v-chip>{{ t(inv.State === 'open' && inv.Expires*1000 <= Date.now() ? 'expired' : inv.State) }}</v-chip>
+          <span>{{ (inv.Method === 'kartik' && inv.Units ? inv.Units : inv.Amount).toLocaleString(numberLocale) }} {{ inv.Currency || t('toman') }} · {{ inv.Method==='manual'?cm('manual'):methods[inv.Method] || t(inv.Method) }} {{ inv.Card.slice(-4) }}</span>
+          <v-chip>{{ inv.State==='cancelled'?$t('actions.cancel'):t(inv.State === 'open' && inv.Expires*1000 <= Date.now() ? 'expired' : inv.State) }}</v-chip>
           <v-btn
             v-if="inv.Similar"
             color="warning"
@@ -530,7 +585,14 @@
             {{ op('similar') }}
           </v-btn>
           <v-btn
-            v-if="(inv.State==='paid'||inv.Sync)&&!inv.RefundPending"
+            v-if="inv.State==='paid' && inv.HoldDelivery && !inv.RefundPending"
+            @click="release(inv.ID)"
+          >
+            {{ cm('release') }}
+          </v-btn>
+          <span v-if="inv.ReleasedBy">{{ cm('release') }} · {{ inv.ReleasedBy }}</span>
+          <v-btn
+            v-if="(inv.State==='paid'||inv.Sync)&&!inv.HoldDelivery&&!inv.RefundPending"
             @click="retry(inv.ID)"
           >
             {{ op('retry') }} · {{ inv.Failures }}
@@ -564,15 +626,37 @@
           >
             {{ t('receipt') }}
           </v-btn>
+          <details>
+            <summary>{{ cm('activity') }} · {{ cm(inv.Origin || (inv.Method==='stars'?'Telegram':'dashboard')) }} {{ inv.TelegramID||'' }}</summary>
+            <p v-if="inv.Submitted">
+              {{ t('receipt') }} · {{ new Date(inv.Submitted*1000).toLocaleString(numberLocale) }}
+            </p>
+            <p v-if="inv.Closed">
+              {{ new Date(inv.Closed*1000).toLocaleString(numberLocale) }} · {{ inv.Reviewer }}
+            </p>
+            <p v-if="inv.NextExpiry!==inv.PreviousExpiry">
+              {{ inv.PreviousExpiry?new Date(inv.PreviousExpiry*1000).toLocaleDateString(numberLocale):'∞' }} → {{ new Date(inv.NextExpiry*1000).toLocaleDateString(numberLocale) }}
+            </p>
+            <p v-if="inv.PreviousVolume!==inv.NextVolume">
+              {{ inv.PreviousVolume/2**30 || '∞' }} → {{ inv.NextVolume/2**30 || '∞' }} GiB
+            </p>
+            <p v-if="inv.WalletDelta">
+              {{ cm('wallet') }} · {{ inv.WalletDelta }}
+            </p>
+            <p v-if="inv.NoticeAttempts">
+              {{ cm('failed') }} · {{ inv.NoticeAttempts }}
+            </p>
+          </details>
           <span v-if="inv.Claim">{{ t('claim') }} {{ inv.Claim }}</span>
           <template v-if="inv.State === 'review'">
             <v-text-field
+              v-if="inv.Method!=='manual'||!inv.Claim"
               v-model.trim="refs[inv.ID]"
               :label="t('bankRef')"
               hide-details
             />
             <v-btn
-              :disabled="busy || !refs[inv.ID]"
+              :disabled="busy || (inv.Method==='card' && !refs[inv.ID])"
               color="primary"
               @click="review(inv,true)"
             >
@@ -631,6 +715,9 @@ import { computed, onMounted, onBeforeUnmount, ref } from 'vue'
 import Data from '@/store/modules/data'
 import { push } from 'notivue'
 import { useI18n } from 'vue-i18n'
+import TelegramOrders from './TelegramOrders.vue'
+import ManualPayment from './ManualPayment.vue'
+import {cm,channels,items,type ManualSettings} from '@/locales/commerce'
 import PublicSales from './PublicSales.vue'
 import { salesMessages } from '@/locales/publicSales'
 import { validSales, type Sales, type SalesOrder } from '@/types/publicSales'
@@ -677,6 +764,7 @@ const methods: Record<string,string> = {
   trx:'TRON · TRX', ton:'TON', nowpayments:'NOWPayments', plisio:'Plisio', stars:'Telegram Stars',
 }
 const webMethods=computed(()=>[
+  ...(config.value?.Manual?.Enabled?[{title:cm("manual"),value:"manual"}]:[]),
   ...(config.value?.CardEnabled?[{title:t('card'),value:'card'}]:[]),
   ...Object.entries(methods).filter(([id])=>id!=='stars' && config.value?.Gateways[id]?.Enabled)
     .map(([value,title])=>({title,value})),
@@ -725,6 +813,7 @@ const limitHelp = {
 const planFields=['IPLimit','ConnectionLimit','DeviceLimit','UploadMbps','DownloadMbps','ResetDays'] as const
 const defaults=()=>({IPLimit:0,ConnectionLimit:0,DeviceLimit:0,UploadMbps:0,DownloadMbps:0,DeviceStrict:false,ResetDays:0,FirstUse:false})
 interface Config {
+  Manual?:ManualSettings
   PublicSales?:Sales|null
   Storefront:boolean
   AutoRenew:boolean
@@ -741,7 +830,7 @@ interface Config {
   Minutes: number
   Minimum: number
   Cards: { Number: string, Holder: string }[]
-  Offers: { Policy?: ReturnType<typeof defaults>|null, Title: string, Amount: number, Days: number, GiB: number, TopUp: boolean, Renew: boolean, InboundIDs: string }[]
+  Offers: { HoldDelivery?:boolean, Channels?:string[], Allowed?:string[], ManualPrice?:number, Policy?: ReturnType<typeof defaults>|null, Title: string, Amount: number, Days: number, GiB: number, TopUp: boolean, Renew: boolean, InboundIDs: string }[]
 }
 interface Invoice {
   Similar:string
@@ -762,6 +851,7 @@ interface Invoice {
   Units: number
   CreatedAt: number
   Expires: number
+  ReleasedBy:string, HoldDelivery:boolean, Origin:string, Currency:string, NoticeAttempts:number, TelegramID:number, PreviousExpiry:number, NextExpiry:number, PreviousVolume:number, NextVolume:number, Closed:number, Submitted:number, WalletDelta:number
   Method: string
   State: string
   Claim: string
@@ -780,6 +870,9 @@ async function attachDeposit(Device:number){
  const ID=prompt(op('match'))
  if(ID){await operation('deposit',{Device,ID:ID.trim()});await load(false)}
 }
+async function release(ID:string){
+ if(confirm(cm('release')+' · '+ID+'?')){await operation('releaseInvoice',{ID});await load(false)}
+}
 async function retry(ID:string){await operation('retry',{ID});await load(false)}
 async function resolveStars(inv:Invoice){
  const Mode=prompt(op('check'))
@@ -792,7 +885,7 @@ async function resolveStars(inv:Invoice){
 async function refund(inv:Invoice){
  const Amount=Number(prompt(op('amount'),String(inv.Amount-inv.Refunded)))
  if(!Amount)return
- const Mode=prompt(op('modes')+(inv.Method==='stars'?' · '+op('stars'):''),inv.Method==='stars'?'stars':'wallet')
+ const Mode=prompt(op('modes')+(inv.Method==='stars'?' · '+op('stars'):''),inv.Method==='stars'?'stars':inv.Currency&&inv.Currency!=='TOMAN'?'external':'wallet')
  if(!Mode)return
  const Reference=Mode==='external'?prompt(op('payout')):''
  const Reason=prompt(op('reason'))
@@ -850,6 +943,8 @@ function save() {
   }
   if (!c.WalletEnabled) c.AutoRenew = false
   for (const offer of c.Offers) {
+    if (!offer.InboundIDs) delete offer.HoldDelivery
+    if (!offer.ManualPrice || offer.TopUp) delete offer.ManualPrice
     if (!offer.Renew && !offer.InboundIDs) offer.Policy = null
     if (offer.Policy && !offer.Policy.DeviceLimit) offer.Policy.DeviceStrict = false
   }
@@ -859,7 +954,7 @@ function save() {
   }
   return submit({ Config: config.value, Revision: revision },true) }
 function review(i: Invoice, approve: boolean) {
-  if (window.confirm((approve ? t('confirm') : t('deny')) + ' · ' + i.Name + ' · ' + i.Amount.toLocaleString() + ' ' + t('toman') + '?')) {
+  if (window.confirm((approve ? t('confirm') : t('deny')) + ' · ' + i.Name + ' · ' + i.Amount.toLocaleString() + ' ' + (i.Currency||t('toman')) + '?')) {
     return submit({ ID: i.ID, Approve: approve, Reference: refs.value[i.ID] },false)
   }
 }
@@ -871,7 +966,12 @@ async function focusSection(){
  if(section==='offers'||section==='invoices')document.getElementById(section)?.scrollIntoView({block:'center'})
 }
 watch(()=>router.currentRoute.value.query.section,focusSection)
-onMounted(async()=>{await load(true);await focusSection()})
+let refreshTimer: ReturnType<typeof setInterval>
+onMounted(async()=>{
+ refreshTimer=setInterval(()=>{if(!document.hidden&&!busy.value&&overview.value)void load(false)},15000)
+ await load(true);await focusSection()
+})
+onBeforeUnmount(()=>clearInterval(refreshTimer))
 </script>
 
 <style scoped>

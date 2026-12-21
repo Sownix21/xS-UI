@@ -704,8 +704,14 @@ class SalesUI:
             await self.say(update, self.b.tr(uid, "renew_send_image"))
             return True
         # An expired quote with an actual payment must remain reviewable, not discarded.
-        order = self.store.update_order(key, {"receipt"}, receipt=media, status="pending")
+        order = self.store.update_order(key, {"receipt"}, receipt=media, status="pending", receipt_sent=False, notice_after=int(time.time())+90)
+        await self.forward_order(context, key, order)
+        await self.say(update, self.t(uid, "submitted"))
+        return True
+
+    async def forward_order(self, context, key, order):
         admin = self.b.ADMIN_TELEGRAM_ID
+        uid, media = order["user_id"], order["receipt"]
         text = self.t(admin, "order", id=key, user=uid, summary=self.summary(admin, order["plan"]))
         caption = self.b.preserve_dynamic_text(text)
         keyboard = InlineKeyboardMarkup(self.order_rows(admin, key, order))
@@ -724,8 +730,26 @@ class SalesUI:
                 await context.bot.send_message(chat_id=admin, text=caption, reply_markup=keyboard)
             except TelegramError:
                 self.b.logger.warning("Sale receipt notification failed for order %s; saved in admin orders", key)
-        await self.say(update, self.t(uid, "submitted"))
+                return False
+        if self.store.data["orders"][key]["status"] == "pending":
+            self.store.update_order(key, {"pending"}, receipt_sent=True)
         return True
+
+    async def retry_notifications(self, app):
+        now = int(time.time())
+        for key, order in list(self.store.data["orders"].items()):
+            state = order["status"]
+            receipt = state == "pending" and order.get("receipt") and order.get("receipt_sent") is False
+            buyer = state in ("rejected", "fulfilled") and not order.get("notified")
+            if not (receipt or buyer) or order.get("notice_after", 0) > now:
+                continue
+            attempts = min(order.get("notice_attempts", 0) + 1, 8)
+            self.store.update_order(key, {state}, notice_after=now+min(3600, 30 << attempts), notice_attempts=attempts)
+            if receipt:
+                await self.forward_order(app, key, order)
+            else:
+                await self.notify(app, key, order, "created" if state == "fulfilled" else "rejected")
+            break
 
     async def notify(self, context, key, order, message):
         uid = order["user_id"]

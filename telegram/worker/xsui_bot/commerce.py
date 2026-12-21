@@ -1,0 +1,327 @@
+"""Worker-side adapter. The panel owns quotes, receipt images and decisions."""
+import asyncio
+import base64
+import logging
+import time
+from types import SimpleNamespace
+from telegram import InlineKeyboardButton as Button, InlineKeyboardMarkup as Keys, Update
+from telegram.ext import ApplicationHandlerStop, CallbackQueryHandler, TypeHandler
+
+from .connection_guides import validate_guide_data
+from .membership import validate_membership
+
+log = logging.getLogger(__name__)
+WORDS = {
+    "release": ("Deliver", "تحویل", "Выдать", "交付"),
+    "quota": ("Quota exhausted", "حجم تمام شده", "Лимит трафика исчерпан", "流量已用完"),
+    "expired": ("Subscription expired", "اشتراک منقضی شده", "Подписка истекла", "订阅已到期"),
+    "reminder": ("Subscription expires soon", "اشتراک رو به پایان است", "Срок подписки истекает", "订阅即将到期"),
+    "manual": ("Manual payment", "پرداخت دستی", "Ручной платёж", "人工付款"),
+    "history": ("Payment history", "تاریخچه پرداخت", "История платежей", "支付记录"),
+    "devices": ("Devices", "دستگاه‌ها", "Устройства", "设备"),
+    "wallet": ("Wallet", "کیف پول", "Кошелёк", "钱包"),
+    "image": ("Send a receipt photo", "عکس رسید را بفرستید", "Пришлите фото чека", "发送收据照片"),
+    "reference": ("Send the transfer reference", "شماره پیگیری را بفرستید", "Пришлите номер перевода", "发送交易编号"),
+    "both": ("Send a receipt photo with the reference as caption", "عکس رسید را با کد پیگیری در کپشن بفرستید", "Пришлите фото чека с номером перевода в подписи", "发送收据照片并在说明中填写交易编号"),
+    "check": ("Verify the deposit before approval", "واریز را پیش از تأیید بررسی کنید", "Проверьте поступление перед подтверждением", "批准前请核实到账"),
+    "mute": ("Reminders", "یادآوری‌ها", "Напоминания", "提醒"),
+    "messages": ("Payment alerts", "اعلان پرداخت", "Уведомления об оплате", "付款提醒"),
+}
+
+
+class Commerce:
+    def __init__(self, payments):
+        self.pay = payments
+        self.b = payments.b
+        self.buy = self.active = self.wallet = False
+        self.request = payments.request
+        self.options = {}
+        self.contacts = {}
+        self.rev = ""
+        self.sync_time = 0
+        self.scheduled = -300
+
+    def text(self, uid, key):
+        return WORDS[key][{"fa": 1, "ru": 2, "zh": 3}.get(self.b.user_language(uid), 0)]
+
+    def install(self, app):
+        app.add_handler(TypeHandler(Update, self.observe), group=-1)
+        app.add_handler(CallbackQueryHandler(self.callback, pattern=r"^mp:"))
+
+    async def muted(self, uid):
+        if not self.options.get("Reminders", True):
+            return True
+        return (await self.request("preferences", UID=uid))["MuteReminders"]
+
+    async def refresh(self):
+        data = await self.request("options")
+        o = data["Options"]
+        b = self.b
+        if o["Revision"]:
+            validate_membership(o["Membership"])
+            guides = validate_guide_data(o["Guides"])
+            if o["Membership"] != b.membership_store.data:
+                b.membership_store.save(o["Membership"])
+                b.membership_ui.attempts.clear()
+            if b.connection_guide_store._data != guides:
+                b.connection_guide_store._data = guides
+                b.connection_guide_store._save()
+            b.BOT_DISPLAY_NAME = o["Name"]
+            b.REMINDER_DAYS = o["Days"] if o["Reminders"] else []
+            b.REMINDER_COOLDOWN = o["Cooldown"] * 3600
+        if getattr(self,"config_revision",None) != data.get("ConfigRevision"):
+            b.clients_cache = None
+            b.clients_cache_time = 0
+            self.config_revision = data.get("ConfigRevision")
+        self.options = o
+        self.options["Web"] = data["Web"]
+        self.buy = data["Buy"]
+        self.wallet = data["Wallet"]
+        self.manual = data["Manual"]
+        self.active = self.manual["Enabled"] and "telegram" in self.manual["Channels"]
+        if not await b.sales_ui.refresh():
+            raise ValueError("catalogue sync failed")
+        b.xs_pay_enabled = bool(await self.request("status"))
+
+    async def listen(self, app):
+        while True:
+            try:
+                revision = await self.request("watch", Revision=self.rev)
+                if revision != self.rev or time.monotonic() - self.sync_time >= 30:
+                    await self.refresh()
+                    self.rev = revision
+                    self.sync_time = time.monotonic()
+                    self.pay.wakeup.set()
+                if time.monotonic() - self.scheduled >= 300:
+                    await self.request("schedule")
+                    self.scheduled = time.monotonic()
+                    await self.b.sales_ui.retry_notifications(app)
+                for job in await self.request("synced", Revision=self.rev) or []:
+                    try:
+                        await self.execute(app, job)
+                    except Exception:
+                        log.warning("Panel command pending: %s", job["Action"])
+                        await self.request("job", ID=job["ID"], Revision=job["Action"])
+                    else:
+                        await self.request("job", ID=job["ID"], Approve=True)
+            except Exception:
+                log.warning("Panel sync pending")
+                await asyncio.sleep(5)
+
+    async def execute(self, app, job):
+        b, action = self.b, job["Action"]
+        uid, cid = job["UID"], job["ClientID"]
+        if action in ("reminder", "expired", "quota"):
+            if not b.user_has_client_access(uid, cid) or (await self.request("preferences", UID=uid))["MuteReminders"]:
+                return
+            keys = Keys([[Button(b.tr(uid, "renew"), callback_data=f"renew_start_{cid}")]])
+            text = self.text(uid, action) + " · " + job["Target"]
+            if action == "reminder":
+                text += "\n" + b.reminder_remaining_text(b.user_language(uid), int(job["Days"]))
+            await app.bot.send_message(uid, text, reply_markup=keys)
+            return
+        if action in ("link", "unlink"):
+            before = list(b.telegram_clients.get(uid, []))
+            ids = [i for i in before if i != cid]
+            if action == "link":
+                ids.append(cid)
+            if ids:
+                b.telegram_clients[uid] = ids
+            else:
+                b.telegram_clients.pop(uid, None)
+            try:
+                b.save_assignments()
+            except Exception:
+                b.telegram_clients[uid] = before
+                raise
+            b.clients_cache = None
+            return
+        if action not in ("approve", "reject", "show"):
+            raise ValueError("obsolete command")
+        key = job["Target"]
+        ui = b.sales_ui
+        admin = b.ADMIN_TELEGRAM_ID
+        order = ui.store.data["orders"][key]
+        if order["status"] == "pending" and action != "show":
+            order = ui.store.update_order(key, {"pending"}, status="approved" if action == "approve" else "rejected")
+        if action == "reject" and order["status"] == "rejected" and not order.get("notified"):
+            await ui.notify(app, key, order, "rejected")
+        async def reply(text, **kw):
+            return await app.bot.send_message(admin, text, **kw)
+        view = SimpleNamespace(effective_user=SimpleNamespace(id=admin), effective_message=SimpleNamespace(reply_text=reply))
+        if action == "approve" and order["mode"] == "automatic" and order["status"] in ("approved", "creating"):
+            await ui.fulfil(view, app, key)
+        if action == "show" and order.get("receipt"):
+            media = order["receipt"]
+            method = app.bot.send_photo if media["kind"] == "photo" else app.bot.send_document
+            await method(admin, media["file_id"])
+        await ui.show_order(view, key, ui.store.data["orders"][key])
+
+    def menu(self, uid, rows):
+        if not self.options:
+            return rows
+        b = self.b
+        cid = b.telegram_clients.get(uid, [])
+        items = {}
+        for row in rows:
+            key = row[0].callback_data
+            items[{"my_usage": "usage", "connection_guides": "guides"}.get(key, "buy")] = row
+        if self.buy:
+            row = items.setdefault("buy", [])
+            row.insert(0 if self.manual["Preferred"] else len(row), Button(self.text(uid, "manual"), callback_data="mp:menu:0"))
+        if cid:
+            if self.active or b.xs_pay_enabled or self.options.get("Web"):
+                items["renew"] = [Button(b.tr(uid, "renew"), callback_data="mp:renew")]
+            if self.wallet:
+                items["wallet"] = [Button(self.text(uid, "wallet"), callback_data="mp:wallet")]
+            items["devices"] = [Button(self.text(uid, "devices"), callback_data="xsp:devices:0:0")]
+            items["apps"] = [Button(b.tr(uid, "app_center"), callback_data="mp:apps")]
+        items["history"] = [Button(self.text(uid, "history"), callback_data="mp:history")]
+        if self.options["Support"]:
+            items["support"] = [Button(self.pay.text(uid, "help"), url=self.options["Support"])]
+        return [items[k] for k in self.options["Menu"] if k in items]
+
+    async def observe(self, update, context):
+        if not update.effective_user or not update.effective_chat or update.effective_chat.type != "private":
+            return
+        uid = update.effective_user.id
+        msg = update.message
+        query = update.callback_query
+        # Retired renewal callbacks must never fall through to the legacy
+        # handler, even when Telegram or the panel cannot respond.
+        if query and isinstance(query.data, str):
+            locked = ("settings_payments", "settings_price_", "settings_plans", "settings_currency",
+                      "settings_set_monthly", "settings_set_card", "renew_choose_", "renew_appr_", "renew_rej_")
+            if self.options.get("Revision"):
+                locked += ("membership_admin", "settings_connection_guides", "settings_set_display_name")
+            if query.data.startswith(locked):
+                try:
+                    await query.answer("xS-Pay · /usage", show_alert=True)
+                except Exception:
+                    log.debug("Retired callback already expired")
+                raise ApplicationHandlerStop
+        try:
+            if time.monotonic() - self.contacts.get(uid, (0, {}))[0] > 60:
+                await self.contact(update)
+            if msg and msg.text and msg.text in getattr(getattr(self.b, "controls", None), "SHORTCUTS", {}):
+                return
+            if not msg or not (msg.photo or msg.document or (msg.text and not msg.text.startswith("/"))):
+                return
+            if uid == self.b.ADMIN_TELEGRAM_ID and context.user_data.get("verify_card") and msg.text:
+                key, prompt, deadline = context.user_data["verify_card"]
+                if time.monotonic() > deadline or not msg.reply_to_message or msg.reply_to_message.message_id != prompt:
+                    return
+                context.user_data.pop("verify_card")
+                await self.request("review", ID=key, UID=uid, Claim=msg.text.strip(), Approve=True)
+                await msg.reply_text("✓ xS-Pay")
+                raise ApplicationHandlerStop
+            sale = self.b.sales_store.open_order(uid)
+            if sale and sale[1]["status"] == "receipt":
+                return
+            i = (await self.request("manualPending", UID=uid))["Pending"]
+            if not i:
+                return
+            encoded = ""
+            if i["Proof"] != "reference":
+                if not msg.photo and not msg.document:
+                    return
+                photo = next((p for p in reversed(msg.photo) if (p.file_size or 0) <= 900000 and p.width*p.height <= 3000000), None)
+                media = photo or msg.document
+                if not media or (media.file_size or 0) > 900000 or (not photo and media.mime_type not in ("image/jpeg", "image/png")):
+                    await msg.reply_text("JPEG / PNG · ≤ 900 KB")
+                    raise ApplicationHandlerStop
+                file = await media.get_file()
+                encoded = base64.b64encode(await file.download_as_bytearray()).decode()
+            claim = msg.text if i["Proof"] == "reference" else msg.caption if i["Proof"] == "both" else ""
+            if i["Proof"] != "image" and not claim:
+                await msg.reply_text(self.text(uid, i["Proof"]))
+                raise ApplicationHandlerStop
+            await self.request("manualSubmit", UID=uid, ID=i["ID"], Receipt=encoded, Claim=claim or "")
+            await msg.reply_text(self.pay.text(uid, "review") + " · #" + i["ID"][-8:])
+            raise ApplicationHandlerStop
+        except ApplicationHandlerStop:
+            raise
+        except Exception:
+            log.warning("Payment or contact update unavailable")
+            if msg and (msg.photo or msg.document or locals().get("i") or locals().get("key")):
+                await msg.reply_text(self.b.tr(uid, "renew_submit_failed"))
+                raise ApplicationHandlerStop
+
+    async def contact(self, update, pref="", mute=False):
+        user = update.effective_user
+        u = await self.request("contact", UID=user.id, ID=user.username or "", Language=self.b.user_language(user.id),
+                               Revision=pref, Approve=mute)
+        if len(self.contacts) >= 5000:
+            self.contacts.clear()
+        self.contacts[user.id] = (time.monotonic(), u)
+        return u
+
+    async def plans(self, uid, cid, offset=0):
+        data = await self.request("manualMenu", UID=uid, ClientID=cid, Language=self.b.user_language(uid))
+        if data.get("Pending"):
+            return [[Button("🧾 " + data["Pending"]["Title"], callback_data="mp:pending")]]
+        offers = data.get("Offers") or []
+        size = 12
+        if not 0 <= offset < len(offers):
+            offset = 0
+        rows = [[Button(f"{o['Title']} · {o['Amount']:,} {o['Currency']}", callback_data=f"mp:new:{cid}:{idx}:{data['Revision']}")]
+                for idx, o in enumerate(offers[offset:offset+size], offset)]
+        pages = [Button(f"{start+1}–{min(start+size, len(offers))}", callback_data=f"mp:menu:{cid}:{start}")
+                 for start in (offset-size, offset+size) if 0 <= start < len(offers)]
+        if pages:
+            rows.append(pages)
+        return rows
+
+    async def callback(self, update, context):
+        q, uid = update.callback_query, update.effective_user.id
+        if update.effective_chat.type != "private":
+            return
+        await q.answer()
+        b = self.b
+        _, action, *args = q.data.split(":")
+        rows = []
+        text = "xS-Pay"
+        try:
+            if action in ("accept", "reject", "verify", "release"):
+                if uid != b.ADMIN_TELEGRAM_ID:
+                    return
+                if action == "verify":
+                    from telegram import ForceReply
+                    prompt = await q.message.reply_text(self.text(uid, "reference")+" · #"+args[0][-8:], reply_markup=ForceReply())
+                    context.user_data["verify_card"] = (args[0], prompt.message_id, time.monotonic()+300)
+                    return
+                await self.request("release" if action=="release" else "review", UID=uid, ID=args[0], Approve=action == "accept")
+                b.clients_cache = None
+                await q.edit_message_reply_markup(reply_markup=None)
+                text += " ✓ " + self.pay.text(uid, "delivered" if action=="release" else "paid" if action == "accept" else "rejected")
+            elif action == "cancel":
+                await self.request("manualCancel", UID=uid, ID=args[0])
+                text += " · " + b.tr(uid, "cancel")
+            elif action in ("history", "payments", "reminders"):
+                u = await self.contact(update, action, args and args[0] == "1" or False)
+                for i in await self.request("history", UID=uid) or []:
+                    text += f"\n{i['Title']} · {i['Amount']:,} {i['Currency'] or 'TOMAN'} · {i['State']}"
+                for key, name, field in (("payments", "messages", "MutePayments"), ("reminders", "mute", "MuteReminders")):
+                    rows.append([Button(("○ " if u[field] else "✓ ") + self.text(uid, name), callback_data=f"mp:{key}:{int(not u[field])}")])
+            elif action in ("renew", "apps", "wallet"):
+                prefix = {"renew": "renew_start_", "apps": "get_sub_links_", "wallet": "my_usage_"}[action]
+                for cid in b.telegram_clients.get(uid, []):
+                    if b.user_has_client_access(uid, cid):
+                        _, c = await b.get_client_usage_record(cid, False, uid)
+                        if not c:
+                            continue
+                        url = c.get("appCenter") if action == "apps" else c.get("portalURL") if action == "wallet" else None
+                        rows.append([Button(c["name"], url=url+"#shop" if action=="wallet" else url) if url else Button(c["name"], callback_data=prefix+str(cid))])
+            elif action == "menu":
+                rows = await self.plans(uid, int(args[0]), int(args[1]) if len(args) > 1 else 0)
+            elif action in ("new", "pending"):
+                sale = b.sales_store.open_order(uid)
+                if sale and sale[1]["status"] == "receipt":
+                    return await q.message.reply_text(b.tr(uid, "renew_submit_failed"))
+                data = await self.request("manualCreate", UID=uid, ClientID=int(args[0]), Index=int(args[1]), Revision=args[2], Language=b.user_language(uid)) if action=="new" else await self.request("manualPending", UID=uid)
+                i = data["Pending"]
+                text = "\n".join(filter(None, (i["Title"], f"{i['Amount']:,} {i['Currency']}", i["Card"], i["Holder"], i["IBAN"], i["Instructions"], self.text(uid, i["Proof"]))))
+                rows = [[Button(b.tr(uid, "cancel"), callback_data="mp:cancel:"+i["ID"])]]
+        except Exception:
+            text = b.tr(uid, "renew_submit_failed")
+        await q.message.reply_text(text[:4000], reply_markup=Keys(rows[:95]) if rows else None)

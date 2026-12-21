@@ -35,6 +35,12 @@
             <v-tab value="t3">
               {{ $t('client.links') }}
             </v-tab>
+            <v-tab
+              v-if="id"
+              value="commerce"
+            >
+              Telegram · xS-Pay
+            </v-tab>
           </v-tabs>
           <v-window
             v-model="tab"
@@ -446,6 +452,15 @@
                 </v-col>
               </v-row>
             </v-window-item>
+            <v-window-item
+              v-if="id"
+              value="commerce"
+            >
+              <ClientCommerce
+                :id="id"
+                :key="id"
+              />
+            </v-window-item>
           </v-window>
         </v-container>
       </v-card-text>
@@ -472,6 +487,7 @@
 </template>
 
 <script lang="ts">
+import ClientCommerce from "@/components/ClientCommerce.vue"
 import FormatMask from '@/components/FormatMask.vue'
 import { createClient, randomConfigs, updateConfigs, Link, shuffleConfigs } from '@/types/clients'
 import Http from '@/plugins/httputil'
@@ -493,7 +509,7 @@ interface InboundTag {
 }
 
 export default {
-  components: { FormatMask, DatePick },
+  components: { ClientCommerce, FormatMask, DatePick },
   props: {
     visible: { type: Boolean, required: true },
     id: { type: Number, required: true },
