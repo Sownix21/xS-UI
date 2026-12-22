@@ -76,6 +76,9 @@ func MigrateFile(path string) error {
 	if err := to1_6_12(tx); err != nil {
 		return err
 	}
+	if err := to1_7_0(tx); err != nil {
+		return fmt.Errorf("moving route and DNS entries: %w", err)
+	}
 	if err := setVersion(tx, currentVersion); err != nil {
 		return fmt.Errorf("update version failed: %w", err)
 	}

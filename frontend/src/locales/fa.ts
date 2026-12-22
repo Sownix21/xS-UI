@@ -205,6 +205,8 @@ export default {
     closeSessions: "قطع اتصال کاربر",
     moveUp: "انتقال به بالا",
     moveDown: "انتقال به پایین",
+    sort: "مرتب‌سازی",
+    replace: "جایگزینی",
   },
   urlTest: {
     custom: "آدرس تست دلخواه",

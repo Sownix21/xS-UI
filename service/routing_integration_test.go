@@ -7,7 +7,6 @@ import (
 	"net"
 	"net/http"
 	"net/http/httptest"
-	"strings"
 	"testing"
 	"time"
 
@@ -55,9 +54,7 @@ func TestPanelRoutingAndDNS(t *testing.T) {
 	    "final":"local-egress"
 	  }
 	}`
-	if err := panel.SettingService.SetConfig(config); err != nil {
-		t.Fatal(err)
-	}
+	setFullConfig(t, config)
 	if err := panel.StartCore(); err != nil {
 		t.Fatal(err)
 	}
@@ -98,17 +95,19 @@ func TestPanelRoutingAndDNS(t *testing.T) {
 	if err := request("deny.test"); err == nil {
 		t.Fatal("rejected domain reached the HTTP origin")
 	}
-	updated := strings.Replace(config, `"domain":"deny.test"`, `"domain":"blocked.test"`, 1)
-	if _, err := panel.Save("config", "set", json.RawMessage(updated), "", "admin", "localhost"); err != nil {
+	rows, err := panel.RouteRuleService.GetAll()
+	if err != nil || len(rows) != 2 {
+		t.Fatalf("routes: %v, %v", rows, err)
+	}
+	before := corePtr.GetInstance()
+	update := ruleInput{Id: rows[1].Id, Name: "Block", Rule: json.RawMessage(`{"domain":"blocked.test","action":"reject"}`)}
+	if _, err := panel.Save("rules", "edit", mustJSON(t, update), "", "admin", "localhost"); err != nil {
 		t.Fatal(err)
 	}
-	deadline := time.Now().Add(8 * time.Second)
-	for {
-		if err := request("deny.test"); err == nil {
-			break
-		} else if time.Now().After(deadline) {
-			t.Fatalf("saved route did not reach the live core: %v", err)
-		}
-		time.Sleep(25 * time.Millisecond)
+	if before == nil || before != corePtr.GetInstance() {
+		t.Fatal("route edit restarted the core")
+	}
+	if err := request("deny.test"); err != nil {
+		t.Fatalf("saved route did not reach the live core: %v", err)
 	}
 }

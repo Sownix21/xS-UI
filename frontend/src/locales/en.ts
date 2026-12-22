@@ -205,6 +205,8 @@ export default {
     closeSessions: "Disconnect User",
     moveUp: "Move up",
     moveDown: "Move down",
+    sort: "Reorder",
+    replace: "Replace",
   },
   urlTest: {
     custom: "Custom test URL",

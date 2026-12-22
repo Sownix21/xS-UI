@@ -204,6 +204,8 @@ export default {
     closeSessions: "Отключить пользователя",
     moveUp: "Переместить вверх",
     moveDown: "Переместить вниз",
+    sort: "Изменить порядок",
+    replace: "Заменить",
     apply: "Применить",
   },
   urlTest: {

@@ -17,6 +17,7 @@ import (
 	"github.com/Sownix21/xS-UI/config"
 	"github.com/Sownix21/xS-UI/database"
 	"github.com/sagernet/sing-box/common/srs"
+	"gorm.io/gorm"
 )
 
 // Only manage simple, public catalog entries. Never replace an administrator's
@@ -229,6 +230,10 @@ func GeoSets(action, tag string, hours int, auto bool) (map[string]GeoState, err
 // Substitute only in the core's runtime copy. Backups and exported configs
 // remain portable and keep the original remote URL.
 func withGeoFiles(raw []byte) []byte {
+	return withGeoFilesDB(database.GetDB(), raw)
+}
+
+func withGeoFilesDB(db *gorm.DB, raw []byte) []byte {
 	var root map[string]json.RawMessage
 	var route map[string]json.RawMessage
 	var sets []map[string]any
@@ -236,7 +241,7 @@ func withGeoFiles(raw []byte) []byte {
 		return raw
 	}
 	var settings map[string]GeoState
-	if readDistribution("geo", &settings) != nil {
+	if readDistributionDB(db, "geo", &settings) != nil {
 		return raw
 	}
 	changed := false

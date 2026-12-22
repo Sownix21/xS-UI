@@ -367,6 +367,8 @@ export default {
     visible: { type: Boolean, required: true },
     // A JSON string of the rule being edited, empty when adding a new one.
     data: { type: String, default: '' },
+    // The name of the rule being edited.
+    name: { type: String, default: '' },
     index: { type: Number, required: true },
     clients: { type: Array as PropType<string[]>, default: () => [] },
     inTags: { type: Array as PropType<string[]>, default: () => [] },
@@ -437,8 +439,6 @@ export default {
       this.ruleName = ''
       if (this.$props.index != -1) {
         const newData = JSON.parse(this.$props.data)
-        this.ruleName = typeof newData._xsName === 'string' ? newData._xsName : ''
-        delete newData._xsName
         if (newData.type === 'logical') {
           this.ruleData = newData
         } else {
@@ -456,6 +456,7 @@ export default {
             }
           })
         }
+        this.ruleName = this.$props.name
         this.title = 'edit'
       }
       else {
@@ -467,6 +468,7 @@ export default {
             action: 'route',
             outbound: this.$props.outTags[0]?? 'direct',
           }
+        this.ruleName = ''
         this.title = 'add'
       }
       this.initialRule = JSON.stringify(this.ruleData)
@@ -522,10 +524,7 @@ export default {
       if (this.index !== -1 && JSON.stringify(this.ruleData) === this.initialRule) {
         newRule = JSON.parse(this.data)
       }
-      const name = this.ruleName?.trim()
-      if (name) newRule._xsName = name
-      else delete newRule._xsName
-      this.$emit('save', newRule)
+      this.$emit('save', newRule, (this.ruleName ?? '').trim())
       this.loading = false
     },
     deleteRule(index:number) {

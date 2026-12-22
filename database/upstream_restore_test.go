@@ -64,9 +64,14 @@ func TestRestoreUpstreamAndPanelBackups(t *testing.T) {
 	}
 	apply(path)
 	check := func() model.Client {
-		var s model.Setting
-		if err := db.Where("key=?", "config").First(&s).Error; err != nil || s.Value != configJSON {
-			t.Fatalf("rules/DNS lost: %v", err)
+		t.Helper()
+		var rule model.RouteRule
+		if err := db.Where("position = ?", 0).First(&rule).Error; err != nil || string(rule.Rule) != `{"domain":"example.org","action":"reject"}` {
+			t.Fatalf("restored rule: %s (%v)", rule.Rule, err)
+		}
+		var server model.DnsServer
+		if err := db.Where("tag = ?", "local").First(&server).Error; err != nil || server.Type != "local" {
+			t.Fatalf("restored DNS: %+v (%v)", server, err)
 		}
 		var out model.Outbound
 		if err := db.Where("tag=?", "out-1").First(&out).Error; err != nil {

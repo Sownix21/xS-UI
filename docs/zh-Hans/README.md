@@ -1,4 +1,6 @@
-# xS-UI 1.3.3 管理员与订阅用户指南
+# xS-UI 1.3.4 管理员与订阅用户指南
+
+**1.3.4 版路由变更。** 升级前请备份数据库。路由规则、DNS 规则和 DNS 服务器现在逐条保存，排序立即生效。通用设置和规则集仍需点击页面上的保存按钮。兼容的修改无需重启核心即可生效。使用 API 时，请将 `rules`、`dnsrules` 和 `dnsservers` 与 `config` 分开处理。
 
 [English](../en/README.md) · [فارسی](../fa/README.md) · [Русский](../ru/README.md) · [Tiếng Việt](../vi/README.md) · [简体中文](../zh-Hans/README.md) · [繁體中文](../zh-Hant/README.md)
 

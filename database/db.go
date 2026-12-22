@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/Sownix21/xS-UI/cmd/migration"
 	"github.com/Sownix21/xS-UI/config"
 	"github.com/Sownix21/xS-UI/database/model"
 
@@ -125,6 +126,9 @@ func InitDB(dbPath string) error {
 	}
 	// Existing subscriptions keep their names, while dashboards always have private URLs.
 	err = db.Transaction(func(tx *gorm.DB) error {
+		if err := migration.MoveRouting(tx); err != nil {
+			return err
+		}
 		// Old upstream databases have no reason flag for a disabled client.
 		// Apply their original quota heuristic only on the first migration.
 		if legacyQuotas {

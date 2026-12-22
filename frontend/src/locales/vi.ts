@@ -205,6 +205,8 @@ export default {
     closeSessions: "Ngắt kết nối người dùng",
     moveUp: "Di chuyển lên",
     moveDown: "Di chuyển xuống",
+    sort: "Sắp xếp lại",
+    replace: "Thay thế",
   },
   urlTest: {
     custom: "URL kiểm tra tùy chỉnh",

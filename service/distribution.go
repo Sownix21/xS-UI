@@ -5,6 +5,7 @@ import (
 	"errors"
 	"github.com/Sownix21/xS-UI/database"
 	"github.com/Sownix21/xS-UI/database/model"
+	"gorm.io/gorm"
 	"net/url"
 	"slices"
 	"strings"
@@ -57,7 +58,10 @@ func DefaultDistribution() Distribution {
 	return d
 }
 func readDistribution(id string, v any) error {
-	db := database.GetDB()
+	return readDistributionDB(database.GetDB(), id, v)
+}
+
+func readDistributionDB(db *gorm.DB, id string, v any) error {
 	var row model.Distribution
 	result := db.Where("id = ?", id).Limit(1).Find(&row)
 	if result.Error != nil || result.RowsAffected == 0 {

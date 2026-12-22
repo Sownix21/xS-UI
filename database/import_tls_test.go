@@ -7,11 +7,13 @@ import (
 	"crypto/rand"
 	"crypto/x509"
 	"crypto/x509/pkix"
+	"encoding/json"
 	"encoding/pem"
 	"github.com/Sownix21/xS-UI/internal/testutil"
 	"math/big"
 	"os"
 	"path/filepath"
+	"reflect"
 	"sync"
 	"testing"
 	"time"
@@ -185,9 +187,8 @@ func TestImportClearsCertificatesThisServerCannotLoad(t *testing.T) {
 }
 
 // #1374 reported the custom subscription headers and the routing rules missing
-// after a restore. Both live in the settings table (subCustomHeaders, and the
-// route section of config), so a backup taken the way the panel takes one and
-// restored through the import must bring them back byte for byte.
+// after a restore. Verify the headers byte for byte, and reassemble the
+// migrated rules in order to compare with the original routing config.
 func TestRestoreKeepsHeadersAndRules(t *testing.T) {
 	logger.InitLogger(logging.ERROR)
 	t.Setenv("XSUI_DB_FOLDER", t.TempDir())
@@ -224,10 +225,32 @@ func TestRestoreKeepsHeadersAndRules(t *testing.T) {
 
 	testutil.CloseDB(t, GetDB())
 	got := settingValues(t, "subCustomHeaders", "config")
-	for _, key := range []string{"subCustomHeaders", "config"} {
-		if got[key] != want[key] {
-			t.Errorf("%s after restore = %q, want %q", key, got[key], want[key])
+	if got["subCustomHeaders"] != want["subCustomHeaders"] {
+		t.Fatal("subscription headers changed")
+	}
+	var original, restored map[string]any
+	if json.Unmarshal([]byte(want["config"]), &original) != nil || json.Unmarshal([]byte(got["config"]), &restored) != nil {
+		t.Fatal("invalid routing config")
+	}
+	var rules []model.RouteRule
+	if err := db.Order("position").Find(&rules).Error; err != nil {
+		t.Fatal(err)
+	}
+	var entries []any
+	for _, row := range rules {
+		var rule any
+		if err := json.Unmarshal(row.Rule, &rule); err != nil {
+			t.Fatal(err)
 		}
+		entries = append(entries, rule)
+	}
+	route, ok := restored["route"].(map[string]any)
+	if !ok {
+		t.Fatal("missing route section")
+	}
+	route["rules"] = entries
+	if !reflect.DeepEqual(original, restored) {
+		t.Fatalf("restored config %v, want %v", restored, original)
 	}
 }
 

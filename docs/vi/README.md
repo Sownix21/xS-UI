@@ -1,4 +1,6 @@
-# xS-UI 1.3.3 · Hướng dẫn quản trị và sử dụng
+# xS-UI 1.3.4 · Hướng dẫn quản trị và sử dụng
+
+**Định tuyến trong phiên bản 1.3.4.** Sao lưu cơ sở dữ liệu trước khi nâng cấp. Quy tắc định tuyến, quy tắc DNS và máy chủ DNS được lưu riêng từng mục. Thứ tự mới có hiệu lực ngay. Dùng nút Lưu của trang cho cài đặt chung và bộ quy tắc. Các thay đổi tương thích được áp dụng mà không cần khởi động lại lõi. Khi dùng API, hãy truy cập `rules`, `dnsrules` và `dnsservers` riêng với `config`.
 
 [English](../en/README.md) · [فارسی](../fa/README.md) · [Русский](../ru/README.md) · [Tiếng Việt](../vi/README.md) · [简体中文](../zh-Hans/README.md) · [繁體中文](../zh-Hant/README.md)
 

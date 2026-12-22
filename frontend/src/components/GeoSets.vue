@@ -25,7 +25,7 @@
       >
         <div>
           <b>{{ tag }}</b> · {{ (item.Bytes/1024).toFixed(1) }} KiB
-          <p>{{ $t('pages.rules') }} {{ references(route.rules,tag) }} · DNS {{ references(dns,tag) }}</p>
+          <p>{{ $t('pages.rules') }} {{ references(rules,tag) }} · DNS {{ references(dns,tag) }}</p>
           <p>{{ $t('release.successAt') }} · {{ item.Success?new Date(item.Success*1000).toLocaleString():'—' }}</p>
           <p
             v-if="item.Error"
@@ -87,7 +87,7 @@ import {operation} from '@/plugins/operations'
 import router from '@/router'
 import {push} from 'notivue'
 import {i18n} from '@/locales'
-defineProps<{route:{rules?:unknown},dns?:unknown}>()
+defineProps<{rules:unknown,dns:unknown}>()
 type Status={Bytes:number,Success:number,Error:string,Auto:boolean,Hours:number,Previous:boolean}
 const panel=ref<HTMLDetailsElement>()
 const sets=ref<Record<string,Status>>()

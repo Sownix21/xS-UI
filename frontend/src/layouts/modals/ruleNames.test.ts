@@ -17,7 +17,7 @@ for (const Editor of [Rule, DnsRule]) {
       it('preserves the original ' + original.type + ' rule on rename and clear', async () => {
         const wrapper = shallowMount(Editor, {
           props: {
-            visible: false, index: 0, data: JSON.stringify({ ...original, _xsName: 'First' }),
+            visible: false, index: 0, name: 'First', data: JSON.stringify(original),
             clients: [], inTags: [], outTags: [], rsTags: [], serverTags: [], ruleSets: [],
           },
           global: { plugins: [vuetify, i18n] },
@@ -26,10 +26,10 @@ for (const Editor of [Rule, DnsRule]) {
         expect(wrapper.vm.ruleName).toBe('First')
         await wrapper.setData({ ruleName: '  Office  ' })
         wrapper.vm.saveChanges()
-        expect(wrapper.emitted('save')?.[0]).toEqual([{ ...original, _xsName: 'Office' }])
+        expect(wrapper.emitted('save')?.[0]).toEqual([original, 'Office'])
         await wrapper.setData({ ruleName: null })
         wrapper.vm.saveChanges()
-        expect(wrapper.emitted('save')?.[1]).toEqual([original])
+        expect(wrapper.emitted('save')?.[1]).toEqual([original, ''])
         await wrapper.setProps({ visible: false })
         await wrapper.setProps({ visible: true, index: -1, data: '' })
         expect(wrapper.vm.ruleName).toBe('')
