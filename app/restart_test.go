@@ -2,6 +2,7 @@ package app
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net"
 	"net/http"
@@ -57,6 +58,7 @@ func TestDomainRestartAndListenerRecovery(t *testing.T) {
 		t.Fatal(err)
 	}
 	check := func(host string, want int) {
+		t.Helper()
 		req, err := http.NewRequest("GET", "http://"+addr+"/app/api/settings", nil)
 		if err != nil {
 			t.Fatal(err)
@@ -84,8 +86,8 @@ func TestDomainRestartAndListenerRecovery(t *testing.T) {
 	busy := listen()
 	defer busy.Close()
 	set("webPort", fmt.Sprint(busy.Addr().(*net.TCPAddr).Port))
-	if err := a.RestartApp(); err == nil {
-		t.Fatal("occupied port accepted")
+	if err := a.RestartApp(); !errors.Is(err, ErrListenerRestored) {
+		t.Fatalf("expected listener recovery after occupied port, got %v", err)
 	}
 	check("panel.example", http.StatusUnauthorized)
 	patch, err := json.Marshal(map[string]string{
@@ -98,8 +100,8 @@ func TestDomainRestartAndListenerRecovery(t *testing.T) {
 	if err := db.Transaction(func(tx *gorm.DB) error { return a.SettingService.Save(tx, patch) }); err != nil {
 		t.Fatal(err)
 	}
-	if err := a.RestartApp(); err == nil {
-		t.Fatal("occupied subscription port accepted")
+	if err := a.RestartApp(); !errors.Is(err, ErrListenerRestored) {
+		t.Fatalf("expected listener recovery after occupied subscription port, got %v", err)
 	}
 	check("panel.example", http.StatusUnauthorized)
 	check("trial.example", http.StatusForbidden)

@@ -25,6 +25,7 @@ import (
 type Server struct {
 	httpServer *http.Server
 	listener   net.Listener
+	serveDone  <-chan struct{}
 	ctx        context.Context
 	cancel     context.CancelFunc
 
@@ -179,9 +180,12 @@ func (s *Server) Start() (err error) {
 		IdleTimeout:       2 * time.Minute,
 	}
 
-	go func() {
-		s.httpServer.Serve(listener)
-	}()
+	done := make(chan struct{})
+	s.serveDone = done
+	go func(server *http.Server) {
+		defer close(done)
+		_ = server.Serve(listener)
+	}(s.httpServer)
 
 	return nil
 }
@@ -203,6 +207,11 @@ func (s *Server) Stop() error {
 				_ = s.listener.Close()
 			}
 			return err
+		}
+		// During a failed restart, Shutdown can run before Serve registers
+		// its listener. Wait for Serve to release the port before rollback.
+		if s.serveDone != nil {
+			<-s.serveDone
 		}
 	} else if s.listener != nil {
 		err = s.listener.Close()
