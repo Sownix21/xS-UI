@@ -116,6 +116,15 @@ class ConnectionGuideStore:
         self._data = empty_guide_data()
         self.load()
 
+    def import_legacy(self, data: Any) -> None:
+        """Recover guides saved before the worker became the sole editor."""
+        if self.path.exists() or not data:
+            return
+        clean = validate_guide_data(data)
+        if clean["guides"]:
+            self._data = clean
+            self._save()
+
     def load(self) -> None:
         if not self.path.is_file():
             self._data = empty_guide_data()

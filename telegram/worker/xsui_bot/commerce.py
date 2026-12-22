@@ -8,7 +8,6 @@ from types import SimpleNamespace
 from telegram import InlineKeyboardButton as Button, InlineKeyboardMarkup as Keys, Update
 from telegram.ext import ApplicationHandlerStop, CallbackQueryHandler, TypeHandler
 
-from .connection_guides import validate_guide_data
 from .membership import validate_membership
 from .outgoing_localization import copyable_ltr_code, preserve_dynamic_text
 
@@ -62,13 +61,17 @@ class Commerce:
         b = self.b
         if o["Revision"]:
             validate_membership(o["Membership"])
-            guides = validate_guide_data(o["Guides"])
             if o["Membership"] != b.membership_store.data:
                 b.membership_store.save(o["Membership"])
                 b.membership_ui.attempts.clear()
-            if b.connection_guide_store._data != guides:
-                b.connection_guide_store._data = guides
-                b.connection_guide_store._save()
+            if o.get("Guides"):
+                try:
+                    b.connection_guide_store.import_legacy(o["Guides"])
+                except (ValueError, OSError):
+                    log.warning("Could not import legacy connection guides")
+            b.ADMIN_TIMEZONE = o["Timezone"]
+            b.CPU_ALERT_THRESHOLD = o["CPU"]
+            b.RAM_ALERT_THRESHOLD = o["RAM"]
             b.BOT_DISPLAY_NAME = o["Name"]
             b.REMINDER_DAYS = o["Days"] if o["Reminders"] else []
             b.REMINDER_COOLDOWN = o["Cooldown"] * 3600
@@ -195,8 +198,9 @@ class Commerce:
         if query and isinstance(query.data, str):
             locked = ("settings_payments", "settings_price_", "settings_plans", "settings_currency",
                       "settings_set_monthly", "settings_set_card", "renew_choose_", "renew_appr_", "renew_rej_")
-            if self.options.get("Revision"):
-                locked += ("membership_admin", "settings_connection_guides", "settings_set_display_name")
+            locked += ("membership_admin", "membership_toggle", "membership_add", "membership_remove_",
+                       "settings_set_display_name", "tools_alerts", "tools_CPU", "tools_RAM",
+                       "settings_timezone", "settings_web_panel")
             if query.data.startswith(locked):
                 try:
                     await query.answer("xS-Pay · /usage", show_alert=True)
@@ -210,6 +214,10 @@ class Commerce:
             if msg and msg.text and msg.text in getattr(getattr(self.b, "controls", None), "SHORTCUTS", {}):
                 return
             if not msg or not (msg.photo or msg.document or (msg.text and not msg.text.startswith("/"))):
+                return
+            if uid == self.b.ADMIN_TELEGRAM_ID and (
+                "new_connection_guide" in context.user_data or "connection_guide_edit" in context.user_data
+            ):
                 return
             if uid == self.b.ADMIN_TELEGRAM_ID and context.user_data.get("verify_card") and msg.text:
                 key, prompt, deadline = context.user_data["verify_card"]
@@ -283,8 +291,8 @@ class Commerce:
                          else self.text(uid, "days").format(days=days))
         lines.append(tr("amount_value", amount_text=f"{invoice['Amount']:,} {html.escape(invoice['Currency'])}"))
         if invoice["Card"]:
-            lines.append(tr("card_number_value", card_number=copyable_ltr_code(invoice["Card"])))
-            lines.append(tr("tap_card_to_copy"))
+            label = tr("card_number_value", card_number="").rstrip()
+            lines.append(f"{label} {copyable_ltr_code(invoice['Card'])}")
         if invoice["IBAN"]:
             lines.append("IBAN\n" + copyable_ltr_code(invoice["IBAN"]))
         if invoice["Holder"]:

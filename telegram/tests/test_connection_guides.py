@@ -65,3 +65,20 @@ def test_long_guide_text_is_split_losslessly_for_telegram() -> None:
     boundary_chunks = split_guide_text(("x" * 4096) + "\nlast")
     assert "".join(boundary_chunks) == ("x" * 4096) + "\nlast"
     assert all(len(chunk) <= 4096 for chunk in boundary_chunks)
+
+
+def test_panel_sync_never_overwrites_telegram_media(tmp_path):
+    path = tmp_path / "connection_guides.json"
+    store = ConnectionGuideStore(path)
+    original = {"version": 1, "enabled": True, "guides": [
+        {"id": "0123456789ab", "title": "Setup", "messages": [{"type": "text", "text": "Install"}]}
+    ]}
+    store.import_legacy(original)
+    for media in ("video", "photo"):
+        assert store.append_message("0123456789ab", {"type": media, "file_id": media + "_id", "caption": "Step"})
+    store.import_legacy(original)
+    reloaded = ConnectionGuideStore(path)
+    assert [m["type"] for m in reloaded.get("0123456789ab")["messages"]] == ["text", "video", "photo"]
+    assert reloaded.delete("0123456789ab")
+    reloaded.import_legacy(original)
+    assert not reloaded.list_guides()

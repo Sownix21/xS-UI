@@ -114,7 +114,8 @@ async def test_manual_renewal_restores_localized_single_message(language):
     assert "450,000" in text and "A &amp; B" in text
     assert "واریز &lt;تست&gt;" in text
     assert "\u200e<code>1111-2222-3333-4444</code>\u200e" in text
-    assert translate(language, "tap_card_to_copy") in text
+    label = translate(language, "card_number_value", card_number="").rstrip()
+    assert label + " \u200e<code>" in text
     assert translate(language, "payment_instructions") in text
     assert kwargs["reply_markup"].inline_keyboard[1][0].callback_data == "mp:back:invoice:9"
 
@@ -128,3 +129,30 @@ def test_reference_only_payment_does_not_request_a_photo():
     assert "<code>XX001122</code>" in text
     assert "7 days" in text and "123 EUR" in text
     assert "reference" in text and "card" not in text and "image" not in text
+
+
+async def test_bot_guide_editor_receives_media_without_payment_interception():
+    c = worker()
+    u = SimpleNamespace(effective_user=SimpleNamespace(id=123, username="admin"),
+                        effective_chat=SimpleNamespace(type="private"),
+                        callback_query=SimpleNamespace(data="settings_connection_guides"),
+                        message=None)
+    c.options = {"Revision": "saved"}
+    c.request.return_value = {}
+    await c.observe(u, SimpleNamespace(user_data={}))
+    u.callback_query = None
+    u.message = SimpleNamespace(text=None, photo=[object()], document=None)
+    await c.observe(u, SimpleNamespace(user_data={"new_connection_guide": {"messages": []}}))
+    c.request.assert_awaited_once()
+    assert c.request.await_args.args[0] == "contact"
+
+
+async def test_old_membership_button_cannot_change_panel_preferences():
+    c = worker()
+    u = SimpleNamespace(effective_user=SimpleNamespace(id=123),
+                        effective_chat=SimpleNamespace(type="private"),
+                        callback_query=SimpleNamespace(data="membership_toggle", answer=AsyncMock()),
+                        message=None)
+    with pytest.raises(ApplicationHandlerStop):
+        await c.observe(u, SimpleNamespace(user_data={}))
+    c.request.assert_not_awaited()

@@ -14,6 +14,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"slices"
+	"strconv"
 	"sync"
 	"time"
 )
@@ -24,17 +25,39 @@ type BotOptions struct {
 	Days                             []int
 	Reminders                        bool
 	Cooldown                         int
-	Membership, Guides               json.RawMessage
+	Timezone                         string
+	CPU, RAM                         int
+	Membership                       json.RawMessage
+	LegacyGuides                     json.RawMessage `json:"Guides,omitempty"`
 }
 
 var menuItems = []string{"usage", "buy", "renew", "wallet", "history", "devices", "apps", "guides", "support"}
 
 func botOptions() (BotOptions, error) {
 	var o BotOptions
-	if e := readDistribution("telegram.options", &o); e != nil || o.Revision != "" {
+	if e := readDistribution("telegram.options", &o); e != nil {
 		return o, e
 	}
+	if o.Timezone != "" {
+		return o, nil
+	}
 	v := legacySettings()
+	o.Timezone, _ = v["ADMIN_TIMEZONE"].(string)
+	if !slices.Contains(botZones, o.Timezone) {
+		o.Timezone = "UTC"
+	}
+	threshold := func(key string, fallback int) int {
+		n, err := strconv.Atoi(fmt.Sprint(v[key]))
+		if err != nil || n < 1 || n > 100 {
+			return fallback
+		}
+		return n
+	}
+	o.CPU = threshold("CPU_ALERT_THRESHOLD", 90)
+	o.RAM = threshold("RAM_ALERT_THRESHOLD", 85)
+	if o.Revision != "" {
+		return o, nil
+	}
 	o.Name, _ = v["BOT_DISPLAY_NAME"].(string)
 	if o.Name == "" {
 		o.Name = "xS-UI Bot"
@@ -43,16 +66,11 @@ func botOptions() (BotOptions, error) {
 	o.Days = []int{1, 3, 5}
 	o.Reminders = true
 	o.Cooldown = 23
-	for dst, file := range map[*json.RawMessage]string{&o.Guides: "connection_guides.json", &o.Membership: "required_membership.json"} {
-		raw, e := os.ReadFile(filepath.Join(assignmentDir(), file))
-		if e == nil {
-			*dst = raw
-		} else if !os.IsNotExist(e) {
-			return o, e
-		}
-	}
-	if o.Guides == nil {
-		o.Guides = []byte(`{"version":1,"enabled":false,"guides":[]}`)
+	raw, e := os.ReadFile(filepath.Join(assignmentDir(), "required_membership.json"))
+	if e == nil {
+		o.Membership = raw
+	} else if !os.IsNotExist(e) {
+		return o, e
 	}
 	if o.Membership == nil {
 		o.Membership = []byte(`{"version":1,"enabled":false,"chats":[]}`)
@@ -61,10 +79,13 @@ func botOptions() (BotOptions, error) {
 }
 
 var chatURL = regexp.MustCompile(`^https://t\.me/([a-zA-Z][a-zA-Z0-9_]{3,31}|\+[a-zA-Z0-9_-]+|joinchat/[a-zA-Z0-9_-]+)/?$`)
-var guideID = regexp.MustCompile(`^[0-9a-f]{12}$`)
+var botZones = []string{"UTC", "IRAN", "RUSSIA", "CHINA"}
 
 func SaveBotOptions(o BotOptions) error {
-	bad := errors.New("check bot menu, support URL, reminder schedule, membership and guides")
+	bad := errors.New("check bot menu, support URL, reminder schedule, membership, timezone and alert thresholds")
+	if !slices.Contains(botZones, o.Timezone) || o.CPU < 1 || o.CPU > 100 || o.RAM < 1 || o.RAM > 100 {
+		return bad
+	}
 	if len([]rune(o.Name)) < 2 || len([]rune(o.Name)) > 48 || len(o.Welcome) > 2000 || o.Support != "" && !chatURL.MatchString(o.Support) || o.Cooldown < 1 || o.Cooldown > 720 || len(o.Days) > 30 || len(o.Menu) == 0 {
 		return bad
 	}
@@ -86,18 +107,7 @@ func SaveBotOptions(o BotOptions) error {
 			Title, URL string
 		}
 	}
-	var g struct {
-		Version int
-		Enabled bool
-		Guides  []struct {
-			ID, Title string
-			Messages  []struct {
-				Type, Text string
-				File       string `json:"file_id"`
-			}
-		}
-	}
-	if json.Unmarshal(o.Membership, &m) != nil || m.Version != 1 || m.Chats == nil || len(m.Chats) > 8 || m.Enabled && len(m.Chats) == 0 || json.Unmarshal(o.Guides, &g) != nil || g.Version != 1 || g.Guides == nil || len(g.Guides) > 20 || g.Enabled && len(g.Guides) == 0 {
+	if json.Unmarshal(o.Membership, &m) != nil || m.Version != 1 || m.Chats == nil || len(m.Chats) > 8 || m.Enabled && len(m.Chats) == 0 {
 		return bad
 	}
 	seen := map[int64]bool{}
@@ -107,24 +117,8 @@ func SaveBotOptions(o BotOptions) error {
 		}
 		seen[c.ID] = true
 	}
-	keys := map[string]bool{}
-	for _, v := range g.Guides {
-		if !guideID.MatchString(v.ID) || keys[v.ID] || len(v.Title) == 0 || len([]rune(v.Title)) > 48 || len(v.Messages) == 0 || len(v.Messages) > 30 {
-			return bad
-		}
-		keys[v.ID] = true
-		for _, m := range v.Messages {
-			if m.Type == "text" && (m.Text == "" || len([]rune(m.Text)) > 32768) || m.Type != "text" && m.File == "" {
-				return bad
-			}
-		}
-	}
 	old := o.Revision
 	o.Revision = model.NewAccessToken()
-	data, e := json.Marshal(o)
-	if e != nil {
-		return e
-	}
 	defer wakeCommerce()
 	return database.GetDB().Transaction(func(tx *gorm.DB) error {
 		var row model.Distribution
@@ -132,6 +126,13 @@ func SaveBotOptions(o BotOptions) error {
 		r := tx.Where("id=?", "telegram.options").Limit(1).Find(&row)
 		if r.Error != nil || r.RowsAffected > 0 && json.Unmarshal(row.Payload, &previous) != nil || previous.Revision != old {
 			return errCheckout
+		}
+		// Accept guide edits only from Telegram. Keep an existing legacy snapshot
+		// for upgrades where the worker has not yet written its local file.
+		o.LegacyGuides = previous.LegacyGuides
+		data, e := json.Marshal(o)
+		if e != nil {
+			return e
 		}
 		return tx.Save(&model.Distribution{ID: "telegram.options", Payload: data}).Error
 	})
@@ -192,6 +193,7 @@ func WorkerOverview() (any, error) {
 			pending++
 		}
 	}
+	o.LegacyGuides = nil
 	return map[string]any{"Options": o, "Linked": botstate.LinkedCount(assignmentDir()), "Pending": pending, "Failures": failed, "Jobs": jobs, "Revision": rev, "Ack": ack, "Last": last}, nil
 }
 

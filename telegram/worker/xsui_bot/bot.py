@@ -1513,12 +1513,18 @@ def build_payment_settings_keyboard():
 
 
 def build_admin_tools_settings_keyboard():
+    if commerce:
+        return InlineKeyboardMarkup([
+            [InlineKeyboardButton(tr(ADMIN_TELEGRAM_ID, "connection_guides_title"), callback_data="settings_connection_guides")],
+            [InlineKeyboardButton("💾 Backup & Restore", callback_data="settings_backup_restore")],
+            [InlineKeyboardButton(tr(ADMIN_TELEGRAM_ID, "back_to_settings"), callback_data="admin_settings")],
+        ])
     return InlineKeyboardMarkup([
         [admin_tools.button("alerts", "tools_alerts")],
-        *([] if commerce and commerce.options.get("Revision") else [[membership_ui.button(ADMIN_TELEGRAM_ID, "title", "membership_admin")]]),
-        *([] if commerce and commerce.options.get("Revision") else [[InlineKeyboardButton(tr(ADMIN_TELEGRAM_ID, "set_display_name"), callback_data='settings_set_display_name')]]),
+        [membership_ui.button(ADMIN_TELEGRAM_ID, "title", "membership_admin")],
+        [InlineKeyboardButton(tr(ADMIN_TELEGRAM_ID, "set_display_name"), callback_data='settings_set_display_name')],
         [InlineKeyboardButton("🕐 Set Administrative Timezone", callback_data='settings_timezone')],
-        *([] if commerce and commerce.options.get("Revision") else [[InlineKeyboardButton(tr(ADMIN_TELEGRAM_ID, "connection_guides_title"), callback_data='settings_connection_guides')]]),
+        [InlineKeyboardButton(tr(ADMIN_TELEGRAM_ID, "connection_guides_title"), callback_data='settings_connection_guides')],
 
         *([ [InlineKeyboardButton(
             tr(ADMIN_TELEGRAM_ID, "disable_web_panel" if WEB_PANEL_ENABLED else "enable_web_panel"),
@@ -1870,6 +1876,8 @@ async def settings_card_cancel(update: Update, context: ContextTypes.DEFAULT_TYP
 
 async def settings_navigation_exit(update: Update, context: ContextTypes.DEFAULT_TYPE):
     """End an abandoned settings editor before navigating elsewhere."""
+    context.user_data.pop("new_connection_guide", None)
+    context.user_data.pop("connection_guide_edit", None)
     query = update.callback_query
     await localized_query_answer(query)
     if query.data == 'settings_payments':
@@ -1893,7 +1901,7 @@ async def connection_guide_add_start(update: Update, context: ContextTypes.DEFAU
     await localized_query_answer(query)
     if query.from_user.id != ADMIN_TELEGRAM_ID:
         return ConversationHandler.END
-    context.user_data.pop("new_connection_guide", None)
+    context.user_data["new_connection_guide"] = None
     await query.edit_message_text(tr(query.from_user.id, "guide_enter_title"))
     return CONNECTION_GUIDE_TITLE
 

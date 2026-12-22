@@ -195,7 +195,22 @@ func TestTelegramManualRenewalRecovery(t *testing.T) {
 	}
 	opts, e := botOptions()
 	must(e)
+	if opts.CPU != 90 || opts.RAM != 85 || opts.Timezone != "UTC" {
+		t.Fatal("missing initial alert settings")
+	}
+	opts.Timezone = "IRAN"
+	opts.CPU = 101
+	if SaveBotOptions(opts) == nil {
+		t.Fatal("invalid alert threshold accepted")
+	}
+	opts.CPU = 80
+	opts.LegacyGuides = json.RawMessage(`{"guides":[]}`)
 	must(SaveBotOptions(opts))
+	savedOpts, e := botOptions()
+	must(e)
+	if savedOpts.Timezone != "IRAN" || savedOpts.CPU != 80 || len(savedOpts.LegacyGuides) != 0 {
+		t.Fatal("lost bot settings or accepted guide edits from panel")
+	}
 	if SaveBotOptions(opts) == nil {
 		t.Fatal("stale bot preferences accepted")
 	}
