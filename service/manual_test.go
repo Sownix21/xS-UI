@@ -113,7 +113,15 @@ func TestTelegramManualRenewalRecovery(t *testing.T) {
 		t.Fatal("did not preserve bot settings")
 	}
 	m.Proof = "reference"
+	m.InstructionLanguage = "fa"
+	m.Instructions = map[string]string{"fa": "رسید را همین‌جا بفرستید", "en": "Send receipt here"}
 	must(SavePaymentConfig(a.Config, a.Revision, "test"))
+	saved, e := PaymentOverview()
+	must(e)
+	restored := saved.Config.Manual
+	if restored.InstructionLanguage != "fa" || restored.Instructions["fa"] != m.Instructions["fa"] || restored.instructionsFor("en") != "Send receipt here" {
+		t.Fatal("lost instruction language or translations on reload")
+	}
 	call := func(r BotPayment) any { t.Helper(); v, e := BotPayments(r); must(e); return v }
 	r := BotPayment{Action: "manualMenu", UID: 42, ClientID: c.Id}
 	menu := call(r).(manualMenu)
@@ -131,7 +139,7 @@ func TestTelegramManualRenewalRecovery(t *testing.T) {
 	}
 	must(db.Model(&model.Client{}).Where("id=?", c.Id).Update("volume", c.Volume).Error)
 	invoice := call(r).(manualMenu).Pending
-	if invoice == nil || !invoice.KeepQuota {
+	if invoice == nil || !invoice.KeepQuota || invoice.Instructions != m.Instructions["fa"] {
 		t.Fatal("missing manual invoice")
 	}
 	if _, e := BotPayments(r); e == nil {
@@ -262,5 +270,21 @@ func TestHeldDelivery(t *testing.T) {
 	var got model.Invoice
 	if db.First(&got).Error != nil || got.ReleasedBy != "tester" || got.HoldDelivery || got.Failures != 1 || got.State != "paid" {
 		t.Fatal("lost release or payment")
+	}
+}
+
+func TestManualInstructions(t *testing.T) {
+	m := ManualSettings{Instructions: map[string]string{"fa": "واریز"}}
+	if m.instructionsFor("ru") != "واریز" {
+		t.Fatal("existing Persian instructions hidden by empty English default")
+	}
+	m.InstructionLanguage = "fa"
+	m.Instructions["en"] = "English"
+	if m.instructionsFor("zh") != "واریز" || m.instructionsFor("en") != "English" {
+		t.Fatal("instruction priority")
+	}
+	m.Instructions["fa"] = "  "
+	if m.instructionsFor("fa") != "English" {
+		t.Fatal("empty instruction blocked fallback")
 	}
 }

@@ -1,6 +1,7 @@
 """Worker-side adapter. The panel owns quotes, receipt images and decisions."""
 import asyncio
 import base64
+import html
 import logging
 import time
 from types import SimpleNamespace
@@ -9,9 +10,11 @@ from telegram.ext import ApplicationHandlerStop, CallbackQueryHandler, TypeHandl
 
 from .connection_guides import validate_guide_data
 from .membership import validate_membership
+from .outgoing_localization import copyable_ltr_code, preserve_dynamic_text
 
 log = logging.getLogger(__name__)
 WORDS = {
+    "days": ("📦 Duration: {days} days", "📦 مدت: {days} روز", "📦 Срок: {days} дн.", "📦 时长：{days} 天"),
     "release": ("Deliver", "تحویل", "Выдать", "交付"),
     "quota": ("Quota exhausted", "حجم تمام شده", "Лимит трафика исчерпан", "流量已用完"),
     "expired": ("Subscription expired", "اشتراک منقضی شده", "Подписка истекла", "订阅已到期"),
@@ -238,7 +241,7 @@ class Commerce:
                 await msg.reply_text(self.text(uid, i["Proof"]))
                 raise ApplicationHandlerStop
             await self.request("manualSubmit", UID=uid, ID=i["ID"], Receipt=encoded, Claim=claim or "")
-            await msg.reply_text(self.pay.text(uid, "review") + " · #" + i["ID"][-8:])
+            await msg.reply_text(self.b.tr(uid, "receipt_sent") + " · #" + i["ID"][-8:])
             raise ApplicationHandlerStop
         except ApplicationHandlerStop:
             raise
@@ -257,6 +260,42 @@ class Commerce:
         self.contacts[user.id] = (time.monotonic(), u)
         return u
 
+    def plan_label(self, uid, offer):
+        amount = f"{offer['Amount']:,} {offer['Currency']}"
+        if offer.get("KeepQuota") and offer["Days"] % 30 == 0:
+            return self.b.tr(uid, "renew_plan_button", months=offer["Days"] // 30, amount_text=amount)
+        return f"{offer['Title']} · {amount}"
+
+    def transfer_message(self, uid, invoice):
+        # Keep the original localized renewal layout, using only the quoted payment details.
+        def tr(key, **values):
+            return self.b.tr(uid, key, **values)
+
+        def literal(value):
+            return preserve_dynamic_text(html.escape(value))
+
+        lines = [tr("renew_payment") if invoice["Renew"] else "💳 " + self.text(uid, "manual"), ""]
+        if not invoice["KeepQuota"]:
+            lines.append(literal(invoice["Title"]))
+        if invoice["Days"]:
+            days = invoice["Days"]
+            lines.append(tr("duration_value", months=days // 30) if days % 30 == 0
+                         else self.text(uid, "days").format(days=days))
+        lines.append(tr("amount_value", amount_text=f"{invoice['Amount']:,} {html.escape(invoice['Currency'])}"))
+        if invoice["Card"]:
+            lines.append(tr("card_number_value", card_number=copyable_ltr_code(invoice["Card"])))
+            lines.append(tr("tap_card_to_copy"))
+        if invoice["IBAN"]:
+            lines.append("IBAN\n" + copyable_ltr_code(invoice["IBAN"]))
+        if invoice["Holder"]:
+            lines.append(tr("card_holder_value", holder=literal(invoice["Holder"])))
+        if invoice["Instructions"]:
+            lines.extend(["", literal(invoice["Instructions"])])
+        proof = invoice["Proof"]
+        lines.extend(["", tr("payment_instructions") if proof == "image" and invoice["Card"] and not invoice["IBAN"]
+                      else self.text(uid, proof)])
+        return "\n".join(lines)
+
     async def plans(self, uid, cid, offset=0):
         data = await self.request("manualMenu", UID=uid, ClientID=cid, Language=self.b.user_language(uid))
         if data.get("Pending"):
@@ -265,7 +304,7 @@ class Commerce:
         size = 12
         if not 0 <= offset < len(offers):
             offset = 0
-        rows = [[Button(f"{o['Title']} · {o['Amount']:,} {o['Currency']}", callback_data=f"mp:new:{cid}:{idx}:{data['Revision']}")]
+        rows = [[Button(self.plan_label(uid, o), callback_data=f"mp:new:{cid}:{idx}:{data['Revision']}")]
                 for idx, o in enumerate(offers[offset:offset+size], offset)]
         pages = [Button(f"{start+1}–{min(start+size, len(offers))}", callback_data=f"mp:menu:{cid}:{start}")
                  for start in (offset-size, offset+size) if 0 <= start < len(offers)]
@@ -295,9 +334,14 @@ class Commerce:
                 b.clients_cache = None
                 await q.edit_message_reply_markup(reply_markup=None)
                 text += " ✓ " + self.pay.text(uid, "delivered" if action=="release" else "paid" if action == "accept" else "rejected")
-            elif action == "cancel":
+            elif action in ("cancel", "back"):
                 await self.request("manualCancel", UID=uid, ID=args[0])
-                text += " · " + b.tr(uid, "cancel")
+                if action == "back":
+                    return await b.show_renewal(update, int(args[1]))
+                if len(args) > 1:
+                    return await q.edit_message_text(b.tr(uid, "renew_cancelled"), reply_markup=Keys([
+                        [Button(b.tr(uid, "back"), callback_data=f"select_sub_{args[1]}")]]))
+                return await q.edit_message_text(text + " · " + b.tr(uid, "cancel"))
             elif action in ("history", "payments", "reminders"):
                 u = await self.contact(update, action, args and args[0] == "1" or False)
                 for i in await self.request("history", UID=uid) or []:
@@ -321,8 +365,12 @@ class Commerce:
                     return await q.message.reply_text(b.tr(uid, "renew_submit_failed"))
                 data = await self.request("manualCreate", UID=uid, ClientID=int(args[0]), Index=int(args[1]), Revision=args[2], Language=b.user_language(uid)) if action=="new" else await self.request("manualPending", UID=uid)
                 i = data["Pending"]
-                text = "\n".join(filter(None, (i["Title"], f"{i['Amount']:,} {i['Currency']}", i["Card"], i["Holder"], i["IBAN"], i["Instructions"], self.text(uid, i["Proof"]))))
-                rows = [[Button(b.tr(uid, "cancel"), callback_data="mp:cancel:"+i["ID"])]]
+                suffix = i["ID"] + (f":{i['ClientID']}" if i["Renew"] else "")
+                rows = [[Button(b.tr(uid, "cancel"), callback_data="mp:cancel:" + suffix)]]
+                if i["Renew"]:
+                    rows.append([Button(b.tr(uid, "back"), callback_data="mp:back:" + suffix)])
+                return await q.edit_message_text(self.transfer_message(uid, i), parse_mode="HTML",
+                                                 reply_markup=Keys(rows), disable_web_page_preview=True)
         except Exception:
             text = b.tr(uid, "renew_submit_failed")
         await q.message.reply_text(text[:4000], reply_markup=Keys(rows[:95]) if rows else None)

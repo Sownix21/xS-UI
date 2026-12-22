@@ -3826,6 +3826,52 @@ async def delete_user_cancel(update: Update, context: ContextTypes.DEFAULT_TYPE)
     context.user_data.clear()
     return ConversationHandler.END
 
+async def show_renewal(update, client_id):
+    query = update.callback_query
+    user_id = update.effective_user.id
+    if not user_has_client_access(user_id, client_id):
+        await localized_query_answer(query, "❌ You don't have access to this subscription.", show_alert=True)
+        return
+
+    cleanup_pending_renew_requests()
+    month_options = get_renewal_month_options()
+    keyboard = []
+    message = f"{tr(user_id, 'renew_title')}\n\n{tr(user_id, 'renew_choose_duration')}"
+    if commerce:
+        if update.effective_chat.type != "private":
+            return
+        keyboard = await commerce.plans(user_id, client_id)
+        if xs_pay_enabled:
+            keyboard.insert(len(keyboard) if commerce.manual["Preferred"] else 0,
+                            [InlineKeyboardButton("⭐ xS-Pay", callback_data=f"xsp:client:{client_id}")])
+    else:
+        for months in month_options:
+            amount = renewal_amount(months)
+            keyboard.append([InlineKeyboardButton(
+                tr(user_id, "renew_plan_button", months=months, amount_text=format_money(amount)),
+                callback_data=f'renew_choose_{client_id}_{months}',
+            )])
+    # Keep the manual flow usable even when the panel cannot respond.
+    if update.effective_chat.type == "private":
+        from .payments import web_renewal
+        try:
+            _, client = await asyncio.wait_for(
+                get_client_usage_record(client_id, user_id == ADMIN_TELEGRAM_ID, user_id), timeout=3
+            )
+            methods, dashboard = web_renewal(user_language(user_id), client or {})
+            if dashboard:
+                message += "\n\n" + methods
+                keyboard.insert(len(keyboard) if not commerce or commerce.manual["Preferred"] else 0,
+                                [InlineKeyboardButton(tr(user_id, "web_panel"), url=dashboard)])
+        except asyncio.TimeoutError:
+            logger.debug("Subscription payment options timed out")
+    keyboard.append([InlineKeyboardButton(tr(user_id, "back"), callback_data=f'select_sub_{client_id}')])
+    await query.edit_message_text(
+        message,
+        reply_markup=InlineKeyboardMarkup(keyboard)
+    )
+
+
 @rate_limited(admin_only=False)
 async def button_callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
     global WEB_PANEL_ENABLED, ADMIN_TIMEZONE, PAYMENT_CURRENCY
@@ -4362,47 +4408,7 @@ async def button_callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
             )
         elif data.startswith('renew_start_'):
             client_id = int(data.split('_')[-1])
-            if not user_has_client_access(user_id, client_id):
-                await localized_query_answer(query, "❌ You don't have access to this subscription.", show_alert=True)
-                return
-
-            cleanup_pending_renew_requests()
-            month_options = get_renewal_month_options()
-            keyboard = []
-            message = f"{tr(user_id, 'renew_title')}\n\n{tr(user_id, 'renew_choose_duration')}"
-            if commerce:
-                if update.effective_chat.type != "private":
-                    return
-                keyboard = await commerce.plans(user_id, client_id)
-                if xs_pay_enabled:
-                    keyboard.insert(len(keyboard) if commerce.manual["Preferred"] else 0,
-                                    [InlineKeyboardButton("⭐ xS-Pay", callback_data=f"xsp:client:{client_id}")])
-            else:
-                for months in month_options:
-                    amount = renewal_amount(months)
-                    keyboard.append([InlineKeyboardButton(
-                        tr(user_id, "renew_plan_button", months=months, amount_text=format_money(amount)),
-                        callback_data=f'renew_choose_{client_id}_{months}',
-                    )])
-            # Keep the manual flow usable even when the panel cannot respond.
-            if update.effective_chat.type == "private":
-                from .payments import web_renewal
-                try:
-                    _, client = await asyncio.wait_for(
-                        get_client_usage_record(client_id, user_id == ADMIN_TELEGRAM_ID, user_id), timeout=3
-                    )
-                    methods, dashboard = web_renewal(user_language(user_id), client or {})
-                    if dashboard:
-                        message += "\n\n" + methods
-                        keyboard.insert(len(keyboard) if not commerce or commerce.manual["Preferred"] else 0,
-                                        [InlineKeyboardButton(tr(user_id, "web_panel"), url=dashboard)])
-                except asyncio.TimeoutError:
-                    logger.debug("Subscription payment options timed out")
-            keyboard.append([InlineKeyboardButton(tr(user_id, "back"), callback_data=f'select_sub_{client_id}')])
-            await query.edit_message_text(
-                message,
-                reply_markup=InlineKeyboardMarkup(keyboard)
-            )
+            await show_renewal(update, client_id)
         elif data.startswith('renew_choose_'):
             sale = sales_store.open_order(user_id)
             if sale and sale[1]['status'] == 'receipt':

@@ -22,6 +22,7 @@ import (
 type ManualSettings struct {
 	Enabled, Preferred                  bool
 	Card, Holder, IBAN, Currency, Proof string
+	InstructionLanguage                 string
 	Instructions                        map[string]string
 	Monthly, Hours                      int64
 	Months, Days                        []int64
@@ -103,10 +104,13 @@ func (p PaymentConfig) validateManual() error {
 			return bad
 		}
 	}
+	if m.InstructionLanguage != "" && !slices.Contains(instructionLanguages, m.InstructionLanguage) {
+		return bad
+	}
 	if !m.Enabled {
 		return nil
 	}
-	if len(m.Channels) == 0 || len(m.Kinds) == 0 || m.Hours < 1 || m.Hours > 720 || strings.TrimSpace(m.Card+m.IBAN+m.Instructions["en"]) == "" || !slices.Contains([]string{"TOMAN", "IRR", "USD", "EUR", "RUB", "CNY"}, m.Currency) || !slices.Contains([]string{"both", "image", "reference"}, m.Proof) {
+	if len(m.Channels) == 0 || len(m.Kinds) == 0 || m.Hours < 1 || m.Hours > 720 || strings.TrimSpace(m.Card+m.IBAN+m.instructionsFor("")) == "" || !slices.Contains([]string{"TOMAN", "IRR", "USD", "EUR", "RUB", "CNY"}, m.Currency) || !slices.Contains([]string{"both", "image", "reference"}, m.Proof) {
 		return bad
 	}
 	for _, n := range m.Months {
@@ -148,13 +152,32 @@ func (m *ManualSettings) available(o Offer, ch string) bool {
 	}
 	return slices.Contains(m.Kinds, kind)
 }
+
+var instructionLanguages = []string{"en", "fa", "ru", "vi", "zh", "zh-Hant"}
+
+func (m *ManualSettings) instructionsFor(lang string) string {
+	// Previously only the translation map was persisted, without an editor language.
+	fallback := m.InstructionLanguage
+	if fallback == "" {
+		for _, key := range instructionLanguages {
+			if strings.TrimSpace(m.Instructions[key]) != "" {
+				fallback = key
+				break
+			}
+		}
+	}
+	for _, key := range []string{lang, fallback, "en"} {
+		if text := strings.TrimSpace(m.Instructions[key]); key != "" && text != "" {
+			return text
+		}
+	}
+	return ""
+}
+
 func (m *ManualSettings) apply(i *model.Invoice, o Offer, lang string) {
 	i.Amount = m.price(o)
 	i.Proof, i.Currency, i.Card, i.Holder, i.IBAN = m.Proof, m.Currency, m.Card, m.Holder, m.IBAN
-	i.Instructions = m.Instructions[lang]
-	if i.Instructions == "" {
-		i.Instructions = m.Instructions["en"]
-	}
+	i.Instructions = m.instructionsFor(lang)
 	i.Expires = i.CreatedAt + m.Hours*3600
 	if i.Amount != o.Amount || m.Currency != "TOMAN" {
 		i.Reward = 0

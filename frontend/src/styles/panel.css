@@ -50,6 +50,16 @@
 }
 .v-dialog > .v-overlay__content > .v-card, .v-menu .v-list { background: rgba(var(--v-theme-surface), .96); backdrop-filter: blur(20px); }
 .v-menu .v-list { border-radius: 15px !important; }
+/* Vuetify clips the list inside a separate sheet and shadow container. */
+.v-menu > .v-overlay__content:is(.v-select__content, .v-autocomplete__content, .v-combobox__content, :has(> .v-sheet > .v-list)) {
+  border-radius: 18px !important;
+  overflow: hidden;
+}
+.v-menu > .v-overlay__content > .v-sheet:has(> .v-list),
+.v-menu > .v-overlay__content > .v-sheet > .v-list {
+  border-radius: inherit !important;
+}
+.v-menu > .v-overlay__content > .v-sheet > .v-list { background: transparent; }
 .v-card .v-card { box-shadow: none !important; }
 .v-application .v-btn, .v-overlay .v-btn { text-transform: none; letter-spacing: 0; font-weight: 600; }
 .v-application .v-btn:not(.v-btn--icon), .v-overlay .v-btn:not(.v-btn--icon) { border-radius: 100px; }
@@ -216,6 +226,7 @@
 .v-field, .v-btn, .v-menu .v-list-item { transition: background-color .18s ease, box-shadow .18s ease, transform .18s ease; }
 .v-field--focused { box-shadow: 0 0 0 3px rgba(var(--v-theme-primary), .14); }
 .v-menu .v-list-item { border-radius: 12px; margin-inline: 4px; }
+.v-menu .v-list-item::after { border-radius: inherit; }
 @media (prefers-reduced-motion: no-preference) {
   .v-btn:not(:disabled):active { transform: scale(.97); }
 }
@@ -447,6 +458,10 @@ button.option-help:is(:hover,:focus-visible) {
 .option-form .v-field--variant-filled.v-field--focused { border-color: rgb(var(--v-theme-primary)); }
 .option-form .v-field--variant-filled.v-field--error { border-color: rgb(var(--v-theme-error)); }
 .option-form .v-field__input { min-width: 0; }
+.option-form :is(.v-select--chips, .v-combobox--chips, .v-autocomplete--chips) .v-field--variant-filled.v-field--active {
+  .v-field-label--floating { top: 3px; }
+  .v-field__input { padding-block: 24px 7px; row-gap: 5px; }
+}
 .option-form .v-switch .v-selection-control { min-height: 40px; }
 .option-form .v-switch .v-selection-control__wrapper { margin-inline: 7px; }
 .option-form .v-switch .v-label { font-size: .92rem; line-height: 1.35; }

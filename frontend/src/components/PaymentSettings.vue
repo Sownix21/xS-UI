@@ -717,7 +717,7 @@ import { push } from 'notivue'
 import { useI18n } from 'vue-i18n'
 import TelegramOrders from './TelegramOrders.vue'
 import ManualPayment from './ManualPayment.vue'
-import {cm,channels,items,type ManualSettings} from '@/locales/commerce'
+import {cm,channels,items,instructionLanguages,type ManualSettings} from '@/locales/commerce'
 import PublicSales from './PublicSales.vue'
 import { salesMessages } from '@/locales/publicSales'
 import { validSales, type Sales, type SalesOrder } from '@/types/publicSales'
@@ -897,6 +897,11 @@ async function load(settings: boolean) {
   const { success, obj } = await HttpUtils.get<Overview>('api/payments')
   if (!success || !obj) return
   if (settings) {
+    const manual = obj.Config.Manual
+    if (manual) {
+      manual.Instructions ??= {}
+      manual.InstructionLanguage ||= instructionLanguages.find(lang => manual.Instructions[lang]?.trim()) ?? 'en'
+    }
     obj.Config.Gateways ??= {}
     for (const id of Object.keys(methods)) {
       obj.Config.Gateways[id] ??= { Enabled:false, Key:'', Merchant:'', Rate:0, Address:'' }

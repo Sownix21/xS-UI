@@ -99,9 +99,9 @@
           </template>
         </v-text-field>
         <v-select
-          v-model="language"
-          :label="cm('instructions')"
-          :items="['en','fa','ru','vi','zh','zh-Hant']"
+          v-model="m.InstructionLanguage"
+          :label="cm('instructionLanguage')"
+          :items="instructionLanguages"
         >
           <template #append>
             <HelpTip :text="cm('bankHelp')" />
@@ -109,10 +109,10 @@
         </v-select>
       </div>
       <v-textarea
-        v-model="m.Instructions[language]"
+        v-model="m.Instructions[m.InstructionLanguage]"
         rows="2"
         auto-grow
-        :label="cm('instructions')+' · '+language"
+        :label="cm('instructions')+' · '+m.InstructionLanguage"
         maxlength="1500"
         dir="auto"
       >
@@ -164,9 +164,7 @@
   </section>
 </template>
 <script setup lang="ts">
-import {ref} from 'vue'
-import {cm,items,numbers,channels,type ManualSettings} from '@/locales/commerce'
-const language=ref('en')
+import {cm,items,numbers,channels,instructionLanguages,type ManualSettings} from '@/locales/commerce'
 const m=defineModel<ManualSettings>({required:true})
 defineProps<{busy:boolean}>()
 defineEmits<{save:[]}>()
@@ -175,5 +173,8 @@ defineEmits<{save:[]}>()
 .manual-settings{display:grid;gap:14px;min-width:0}
 header{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
 .fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,235px),1fr));gap:14px;align-items:start}
+.fields :deep(.v-field--variant-filled) { min-height: 57px; }
+.fields :deep(.v-field--variant-filled.v-field--active .v-field__input) { padding-block: 24px 7px; }
+.fields :deep(.v-field-label--floating) { top: 3px; }
 .manual-settings>.v-btn{justify-self:start}
 </style>
