@@ -689,7 +689,7 @@ func (s *ClientService) DepleteClients() ([]uint, error) {
 		return nil, err
 	}
 	if changed {
-		markConfigChanged(dt)
+		MarkUpdated()
 	}
 	return inboundIds, nil
 }
@@ -706,7 +706,7 @@ func (s *ClientService) ResetClients(db *gorm.DB, dt int64) ([]uint, error) {
 		return nil, err
 	}
 	if changed {
-		markConfigChanged(dt)
+		MarkUpdated()
 	}
 	return ids, nil
 }
@@ -881,7 +881,7 @@ func (s *ClientService) ResetAllClientsTraffic() ([]uint, error) {
 		return nil, err
 	}
 	if changed {
-		markConfigChanged(dt)
+		MarkUpdated()
 	}
 	return inboundIds, nil
 }

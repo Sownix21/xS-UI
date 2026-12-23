@@ -1,7 +1,6 @@
 package service
 
 import (
-	"encoding/json"
 	"strings"
 	"testing"
 
@@ -31,18 +30,19 @@ func TestPanelRuleNames(t *testing.T) {
 		if obj == "dnsrules" && (len(rows) != 1 || rows[0].Name != "Local") {
 			t.Fatalf("DNS label lost: %v", rows)
 		}
-		request := ruleInput{Id: rows[0].Id, Name: "Renamed", Rule: rows[0].Rule}
-		data, _ := json.Marshal(request)
-		if !ruleNameOnly(db, obj, "edit", data) {
-			t.Fatalf("%s rename would reload", obj)
+		before, err := loadRouting(db)
+		if err != nil {
+			t.Fatal(err)
 		}
-		request.Rule = json.RawMessage(`{"action":"reject"}`)
-		changed, _ := json.Marshal(request)
-		if ruleNameOnly(db, obj, "edit", changed) {
-			t.Fatalf("%s change treated as rename", obj)
+		if err = db.Table(table.table).Where("id = ?", rows[0].Id).Update("name", "Renamed").Error; err != nil {
+			t.Fatal(err)
+		}
+		after, err := loadRouting(db)
+		if err != nil || !before.equal(after) {
+			t.Fatalf("%s rename would reload: %v", obj, err)
 		}
 	}
-	raw, err := (&ConfigService{}).buildConfig(db, "")
+	raw, err := (&ConfigService{}).GetConfig()
 	if err != nil {
 		t.Fatal(err)
 	}

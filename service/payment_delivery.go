@@ -8,7 +8,6 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
-	"time"
 
 	"github.com/Sownix21/xS-UI/database"
 	"github.com/Sownix21/xS-UI/database/model"
@@ -146,7 +145,7 @@ func renewSubscription(tx *gorm.DB, c *model.Client, i *model.Invoice, now int64
 
 // The DB commits the entitlement exactly once. Retry only core synchronization.
 func syncPayments() {
-	markConfigChanged(time.Now().Unix())
+	MarkUpdated()
 	lifecycleMu.Lock()
 	defer lifecycleMu.Unlock()
 	if corePtr == nil {

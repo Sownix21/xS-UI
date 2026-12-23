@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"path/filepath"
+	"strconv"
 	"testing"
 	"time"
 
@@ -66,7 +67,7 @@ func TestPeriodicResetSkipsZeroResetDays(t *testing.T) {
 		Down:      700,
 	})
 
-	if _, err := s.ResetClients(db, now); err != nil {
+	if _, _, err := s.resetClients(db, now); err != nil {
 		t.Fatalf("ResetClients: %v", err)
 	}
 
@@ -97,7 +98,7 @@ func TestPeriodicResetRollsTrafficForward(t *testing.T) {
 		TotalDown: 200,
 	})
 
-	if _, err := s.ResetClients(db, now); err != nil {
+	if _, _, err := s.resetClients(db, now); err != nil {
 		t.Fatalf("ResetClients: %v", err)
 	}
 
@@ -128,7 +129,7 @@ func TestPeriodicResetLeavesFutureBoundariesAlone(t *testing.T) {
 		Up:        500,
 	})
 
-	if _, err := s.ResetClients(db, now); err != nil {
+	if _, _, err := s.resetClients(db, now); err != nil {
 		t.Fatalf("ResetClients: %v", err)
 	}
 
@@ -266,7 +267,7 @@ func TestResetUsageCountsTrafficArrivingWhileOpen(t *testing.T) {
 	}
 }
 
-// A periodic reset that re-enables a depleted client must move LastUpdate, or
+// A periodic reset that re-enables a depleted client must be reported, or
 // the panel never reloads and keeps showing the client as disabled (#1287).
 func TestPeriodicResetReenablesAndAnnounces(t *testing.T) {
 	db := clientTestDB(t)
@@ -286,9 +287,8 @@ func TestPeriodicResetReenablesAndAnnounces(t *testing.T) {
 	if err := db.Model(model.Client{}).Where("id = ?", c.Id).Update("enable", false).Error; err != nil {
 		t.Fatal(err)
 	}
-	lastUpdate.Store(0)
 
-	ids, err := s.ResetClients(db, now)
+	ids, changed, err := s.resetClients(db, now)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -299,8 +299,32 @@ func TestPeriodicResetReenablesAndAnnounces(t *testing.T) {
 	if len(ids) != 1 || ids[0] != 7 {
 		t.Errorf("expected its inbound to be updated, got %v", ids)
 	}
-	if lastUpdate.Load() != now {
-		t.Errorf("LastUpdate = %d, want %d so the panel reloads", lastUpdate.Load(), now)
+	if !changed {
+		t.Error("the caller is not told, so the panel does not reload")
+	}
+}
+
+// The pages are told of what the jobs changed once it is stored, not before: one
+// that loads in between would take the old rows for the new.
+func TestJobsMarkTheirChanges(t *testing.T) {
+	db := clientTestDB(t)
+	s := &ClientService{}
+	noUpdatesYet(t)
+	poll := func() bool {
+		updated, _, _ := (&ConfigService{}).CheckChanges(strconv.FormatInt(updates.previous, 10))
+		return updated
+	}
+	MarkUpdated()
+	if _, err := s.DepleteClients(); err != nil || poll() {
+		t.Errorf("a run that changed nothing: updated=%v %v", poll(), err)
+	}
+	createClient(t, db, &model.Client{Name: "over", Enable: true, Volume: 100, Up: 200, Inbounds: json.RawMessage(`[]`)})
+	if _, err := s.DepleteClients(); err != nil || !poll() {
+		t.Errorf("a depleted client is not announced: %v", err)
+	}
+	updates.previous = updates.last
+	if _, err := s.ResetAllClientsTraffic(); err != nil || !poll() {
+		t.Errorf("a reset of the traffic is not announced: %v", err)
 	}
 }
 
@@ -324,7 +348,7 @@ func TestPeriodicResetKeepsOthersDisabled(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	ids, err := s.ResetClients(db, now)
+	ids, _, err := s.resetClients(db, now)
 	if err != nil {
 		t.Fatal(err)
 	}

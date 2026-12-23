@@ -206,6 +206,7 @@ export default {
     moveUp: "Di chuyển lên",
     moveDown: "Di chuyển xuống",
     sort: "Sắp xếp lại",
+    import: "Nhập",
     replace: "Thay thế",
   },
   urlTest: {

@@ -44,16 +44,13 @@ func (a *ApiService) LoadData(c *gin.Context) {
 
 func (a *ApiService) getData(c *gin.Context) (interface{}, error) {
 	data := make(map[string]interface{}, 0)
-	revision := a.ConfigService.Revision()
-	data["revision"] = revision
-	isUpdated := revision != c.Query("revision")
-	var err error
-	if c.Query("revision") == "" {
-		isUpdated, err = a.ConfigService.CheckChanges(c.Query("lu"))
-	}
+	// time is what the page sends back as lu.
+	isUpdated, current, err := a.ConfigService.CheckChanges(c.Query("lu"))
+	data["revision"] = a.ConfigService.Revision()
 	if err != nil {
 		return "", err
 	}
+	data["time"] = current
 	onlines, err := a.StatsService.GetOnlines()
 
 	// Carried on every poll so the panel can keep saying the core is down on
@@ -149,7 +146,11 @@ func (a *ApiService) getData(c *gin.Context) (interface{}, error) {
 }
 
 func (a *ApiService) LoadPartialData(c *gin.Context, objs []string) error {
-	data := make(map[string]interface{}, 0)
+	return a.loadPartial(c, objs, map[string]interface{}{})
+}
+
+// loadPartial adds the objects to data and sends it.
+func (a *ApiService) loadPartial(c *gin.Context, objs []string, data map[string]interface{}) error {
 	id := c.Query("id")
 
 	for _, obj := range objs {
@@ -472,7 +473,11 @@ func (a *ApiService) Save(c *gin.Context, loginUser string) {
 		jsonMsg(c, "save", err)
 		return
 	}
-	err = a.LoadPartialData(c, objs)
+	answer := map[string]interface{}{}
+	if seen, ok := a.ConfigService.SeenAfterSave(c.Request.FormValue("lu")); ok {
+		answer["time"] = seen
+	}
+	err = a.loadPartial(c, objs, answer)
 	if err != nil {
 		jsonMsg(c, obj, err)
 	}
@@ -632,7 +637,7 @@ func (a *ApiService) DeleteToken(c *gin.Context) {
 }
 
 func (a *ApiService) GetSingboxConfig(c *gin.Context) {
-	rawConfig, err := a.ConfigService.GetConfig("")
+	rawConfig, err := a.ConfigService.GetConfig()
 	if err != nil {
 		c.Status(400)
 		c.Writer.WriteString(err.Error())
