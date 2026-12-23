@@ -130,7 +130,8 @@
         </div>
         <v-textarea
           v-model="app.Guide"
-          class="mt-3"
+          dir="auto"
+          class="mt-3 app-guide-input"
           :label="$t('release.guide')"
           maxlength="4096"
           rows="2"
@@ -187,4 +188,5 @@ details[open] { border-color:rgba(var(--v-theme-primary),.4); }
 .preferences,.discovery { padding-top:14px; margin-top:12px; border-top:1px solid var(--edge); }
 .downloads { margin-top:12px; grid-template-columns:repeat(auto-fit,minmax(min(100%,13rem),1fr)); }
 .center-form > .v-btn { justify-self:start; margin-block:8px; }
+.app-guide-input :deep(textarea) {unicode-bidi:plaintext;text-align:start}
 </style>

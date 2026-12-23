@@ -290,6 +290,7 @@
     .center article {padding:1rem 0;border-top:1px solid var(--edge)}
     .center article:last-child {padding-bottom:0}
     .center .app-info {flex:1 1 12rem;min-width:0}
+    .center .install-text {white-space:pre-wrap;overflow-wrap:anywhere;unicode-bidi:plaintext;text-align:start}
     .center .scan-only {
       color:var(--mint);
       border:1px solid var(--edge);
@@ -444,7 +445,12 @@
           }
           info.append(name);
           if(app.Protocols?.length)info.append(el('small',app.Protocols.join(' · ')));
-          if(app.Guide)info.append(el('p',app.Guide));
+          if(app.Guide){
+            const instructions=el('p',app.Guide);
+            instructions.dir='auto';
+            instructions.className='install-text';
+            info.append(instructions)
+          }
           if(data.stats.strict&&data.stats.deviceLimit&&!app.HWID)info.append(el('p','⚠ '+t.hwidHint));
           const actions=el('div','');
           actions.className='actions';
