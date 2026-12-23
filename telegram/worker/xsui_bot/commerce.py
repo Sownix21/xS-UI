@@ -9,6 +9,7 @@ from telegram import InlineKeyboardButton as Button, InlineKeyboardMarkup as Key
 from telegram.ext import ApplicationHandlerStop, CallbackQueryHandler, TypeHandler
 
 from .membership import validate_membership
+from .payments import WEB_METHODS
 from .outgoing_localization import copyable_ltr_code, preserve_dynamic_text
 
 log = logging.getLogger(__name__)
@@ -18,6 +19,8 @@ WORDS = {
     "quota": ("Quota exhausted", "حجم تمام شده", "Лимит трафика исчерпан", "流量已用完"),
     "expired": ("Subscription expired", "اشتراک منقضی شده", "Подписка истекла", "订阅已到期"),
     "reminder": ("Subscription expires soon", "اشتراک رو به پایان است", "Срок подписки истекает", "订阅即将到期"),
+    "pay": ("Pay via", "پرداخت با", "Оплатить через", "支付方式"),
+    "offers": ("Payment options", "روش‌های پرداخت", "Способы оплаты", "付款方式"),
     "manual": ("Manual payment", "پرداخت دستی", "Ручной платёж", "人工付款"),
     "history": ("Payment history", "تاریخچه پرداخت", "История платежей", "支付记录"),
     "devices": ("Devices", "دستگاه‌ها", "Устройства", "设备"),
@@ -174,7 +177,7 @@ class Commerce:
             items[{"my_usage": "usage", "connection_guides": "guides"}.get(key, "buy")] = row
         if self.buy:
             row = items.setdefault("buy", [])
-            row.insert(0 if self.manual["Preferred"] else len(row), Button(self.text(uid, "manual"), callback_data="mp:menu:0"))
+            row.insert(0 if self.manual["Preferred"] else len(row), Button(self.text(uid, "offers"), callback_data="mp:menu:0"))
         if cid:
             if self.active or b.xs_pay_enabled or self.options.get("Web"):
                 items["renew"] = [Button(b.tr(uid, "renew"), callback_data="mp:renew")]
@@ -269,10 +272,19 @@ class Commerce:
         return u
 
     def plan_label(self, uid, offer):
-        amount = f"{offer['Amount']:,} {offer['Currency']}"
+        amount = f"{offer['Amount']:,} {offer.get('Currency') or 'TOMAN'}"
         if offer.get("KeepQuota") and offer["Days"] % 30 == 0:
             return self.b.tr(uid, "renew_plan_button", months=offer["Days"] // 30, amount_text=amount)
-        return f"{offer['Title']} · {amount}"
+        method = offer.get("Method", "manual")
+        label = self.text(uid, "manual") if method == "manual" else WEB_METHODS[method]
+        return f"{label} · {offer['Title'][:32]} · {amount}"
+
+    def gateway_button(self, uid, invoice):
+        method = invoice["Method"]
+        url = invoice.get("PaymentURL", "")
+        if method == "manual" or not url.startswith("https://"):
+            raise ValueError("Invalid gateway checkout")
+        return Button(f"{self.text(uid, 'pay')} {WEB_METHODS[method]} ↗", url=url)
 
     def transfer_message(self, uid, invoice):
         # Keep the original localized renewal layout, using only the quoted payment details.
@@ -307,13 +319,18 @@ class Commerce:
     async def plans(self, uid, cid, offset=0):
         data = await self.request("manualMenu", UID=uid, ClientID=cid, Language=self.b.user_language(uid))
         if data.get("Pending"):
+            if data["Pending"].get("Method", "manual") != "manual":
+                return [[self.gateway_button(uid, data["Pending"])]]
             return [[Button("🧾 " + data["Pending"]["Title"], callback_data="mp:pending")]]
         offers = data.get("Offers") or []
         size = 12
         if not 0 <= offset < len(offers):
             offset = 0
-        rows = [[Button(self.plan_label(uid, o), callback_data=f"mp:new:{cid}:{idx}:{data['Revision']}")]
-                for idx, o in enumerate(offers[offset:offset+size], offset)]
+        rows = []
+        for idx, offer in enumerate(offers[offset:offset+size], offset):
+            method = offer.get("Method", "manual")
+            verb = "new" if method == "manual" else "go:" + method
+            rows.append([Button(self.plan_label(uid, offer), callback_data=f"mp:{verb}:{cid}:{idx}:{data['Revision']}")])
         pages = [Button(f"{start+1}–{min(start+size, len(offers))}", callback_data=f"mp:menu:{cid}:{start}")
                  for start in (offset-size, offset+size) if 0 <= start < len(offers)]
         if pages:
@@ -367,12 +384,26 @@ class Commerce:
                         rows.append([Button(c["name"], url=url+"#shop" if action=="wallet" else url) if url else Button(c["name"], callback_data=prefix+str(cid))])
             elif action == "menu":
                 rows = await self.plans(uid, int(args[0]), int(args[1]) if len(args) > 1 else 0)
+            elif action == "go":
+                method, cid, idx, revision = args
+                data = await self.request("gatewayCreate", Method=method, UID=uid, ClientID=int(cid),
+                                          Index=int(idx), Revision=revision, Language=b.user_language(uid))
+                inv = data["Pending"]
+                if inv["Method"] != method:
+                    raise ValueError("Checkout method changed")
+                amount = inv["Units"] if method == "kartik" else inv["Amount"]
+                text = f"{inv['Title']} · {amount:,} TOMAN"
+                back = f"renew_start_{cid}" if int(cid) else "mp:menu:0"
+                rows = [[self.gateway_button(uid, inv)], [Button(b.tr(uid, "back"), callback_data=back)]]
+                return await q.edit_message_text(text, reply_markup=Keys(rows))
             elif action in ("new", "pending"):
                 sale = b.sales_store.open_order(uid)
                 if sale and sale[1]["status"] == "receipt":
                     return await q.message.reply_text(b.tr(uid, "renew_submit_failed"))
                 data = await self.request("manualCreate", UID=uid, ClientID=int(args[0]), Index=int(args[1]), Revision=args[2], Language=b.user_language(uid)) if action=="new" else await self.request("manualPending", UID=uid)
                 i = data["Pending"]
+                if i.get("Method", "manual") != "manual":
+                    raise ValueError("Expected a manual payment")
                 suffix = i["ID"] + (f":{i['ClientID']}" if i["Renew"] else "")
                 rows = [[Button(b.tr(uid, "cancel"), callback_data="mp:cancel:" + suffix)]]
                 if i["Renew"]:

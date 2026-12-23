@@ -11,7 +11,7 @@ import (
 )
 
 type BotPayment struct {
-	Claim, Language, Receipt               string
+	Method, Claim, Language, Receipt       string
 	Approve                                bool
 	Mini                                   bool `json:"-"`
 	Action, ID, Charge, Currency, Revision string
@@ -45,7 +45,7 @@ func BotPayments(r BotPayment) (any, error) {
 	switch r.Action {
 	case "schedule", "options", "synced", "job", "contact", "preferences":
 		return workerRequest(r)
-	case "manualMenu", "manualPending", "manualSubmit", "manualCancel", "manualCreate", "release", "review", "receipt", "history":
+	case "gatewayCreate", "manualMenu", "manualPending", "manualSubmit", "manualCancel", "manualCreate", "release", "review", "receipt", "history":
 		return manualTelegram(r)
 	case "sales":
 		p, _, e := paymentConfig(db)

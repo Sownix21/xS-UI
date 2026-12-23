@@ -227,6 +227,22 @@ type Choice struct {
 func choices(p PaymentConfig, c *model.Client, credit int64) []Choice {
 	return eligibleOffers(p, c, credit, false)
 }
+
+// gatewayMethods applies the same provider limits and health checks to
+// dashboard and Telegram orders. Direct wallet transfers have no hosted URL.
+func (p PaymentConfig) gatewayMethods(o Offer, hostedOnly bool) []string {
+	var methods []string
+	for _, name := range webMethods {
+		if hostedOnly && (name == "ton" || name == "trx") {
+			continue
+		}
+		if allows(o.Allowed, name) && p.Gateways[name].Enabled && available(name) && (name != "kartik" || o.Amount >= 1000 && o.Amount <= 100000000) {
+			methods = append(methods, name)
+		}
+	}
+	return methods
+}
+
 func eligibleOffers(p PaymentConfig, c *model.Client, credit int64, stars bool) []Choice {
 	// A top-up must never bypass an administrative suspension.
 	if !c.Enable && !c.Depleted {
@@ -257,11 +273,7 @@ func eligibleOffers(p PaymentConfig, c *model.Client, credit int64, stars bool) 
 		if !stars && p.CardEnabled && len(p.Cards) > 0 {
 			choice.Methods = append(choice.Methods, "card")
 		}
-		for _, name := range webMethods {
-			if available(name) && p.Gateways[name].Enabled && (name != "kartik" || o.Amount >= 1000 && o.Amount <= 100000000) {
-				choice.Methods = append(choice.Methods, name)
-			}
-		}
+		choice.Methods = append(choice.Methods, p.gatewayMethods(o, false)...)
 		if c.Id != 0 && !o.TopUp && o.Amount >= p.Minimum {
 			choice.Reward = o.Amount * p.Cashback / 100
 		}

@@ -6,6 +6,7 @@ import (
 	"github.com/Sownix21/xS-UI/database"
 	"github.com/Sownix21/xS-UI/database/model"
 	"github.com/Sownix21/xS-UI/internal/testutil"
+	"net/http"
 	"os"
 	"path/filepath"
 	"testing"
@@ -301,5 +302,90 @@ func TestManualInstructions(t *testing.T) {
 	m.Instructions["fa"] = "  "
 	if m.instructionsFor("fa") != "English" {
 		t.Fatal("empty instruction blocked fallback")
+	}
+}
+
+func TestTelegramGatewayOffer(t *testing.T) {
+	must := func(e error) {
+		t.Helper()
+		if e != nil {
+			t.Fatal(e)
+		}
+	}
+	dir := t.TempDir()
+	t.Setenv("XSUI_DB_FOLDER", dir)
+	must(database.InitDB(filepath.Join(dir, "gateway.db")))
+	db := database.GetDB()
+	testutil.CloseDB(t, db)
+	c := model.Client{Name: "buyer", Enable: true, Expiry: time.Now().Unix() + 3600}
+	must(db.Create(&c).Error)
+	must(os.MkdirAll(assignmentDir(), 0700))
+	must(os.WriteFile(filepath.Join(assignmentDir(), "assignments.json"), []byte(fmt.Sprintf(`{"42":[%d]}`, c.Id)), 0600))
+	m := &ManualSettings{Enabled: true, Preferred: true, Card: "test", Hours: 12, Currency: "TOMAN", Proof: "image", Channels: []string{"telegram"}, Kinds: []string{"renew"}}
+	o := Offer{Title: "renew", Amount: 450000, Days: 30, Renew: true, Channels: []string{"telegram", "dashboard"}}
+	p := PaymentConfig{Base: "https://shop.example/sub/", Minutes: 30, Manual: m, Offers: []Offer{o}, Gateways: map[string]Gateway{"kartik": {Enabled: true, Key: "kartik_live_fixture"}}}
+	must(SavePaymentConfig(p, "initial"))
+	req := BotPayment{Action: "manualMenu", UID: 42, ClientID: c.Id}
+	menu := func() manualMenu { v, e := BotPayments(req); must(e); return v.(manualMenu) }
+	q := menu()
+	if len(q.Offers) != 2 || q.Offers[0].Method != "manual" || q.Offers[1].Method != "kartik" || q.Offers[1].Card != "" {
+		t.Fatal("missing or mixed methods")
+	}
+	pay := req
+	pay.Revision = q.Revision
+	pay.Index = 1
+	pay.Action = "manualCreate"
+	if _, err := BotPayments(pay); err == nil {
+		t.Fatal("manual callback accepted gateway index")
+	}
+	pay.Method = "kartik"
+	pay.Action = "gatewayCreate"
+	pay.UID = 43
+	if _, err := BotPayments(pay); err == nil {
+		t.Fatal("unauthorized buyer")
+	}
+	pay.UID = 42
+	old := providerHTTP
+	defer func() { providerHTTP = old }()
+	calls := 0
+	providerHTTP = &http.Client{Transport: testPaymentTransport(func(r *http.Request) string {
+		calls++
+		var data struct{ OrderID string }
+		if json.NewDecoder(r.Body).Decode(&data) != nil || data.OrderID == "" {
+			return "{}"
+		}
+		return fmt.Sprintf(`{"payment":{"id":"42","status":"pending","orderId":"%s","test":false,"priceToman":450000,"amountToman":450123,"expiresAt":"2099-01-01T00:00:00Z","payUrl":"https://panel.kartik.club/p/example"}}`, data.OrderID)
+	})}
+	v, e := BotPayments(pay)
+	must(e)
+	i := v.(manualMenu).Pending
+	if i == nil || i.PaymentURL != "https://panel.kartik.club/p/example" || i.Units != 450123 || i.Card != "" || i.TelegramID != 42 || i.Method != "kartik" {
+		t.Fatal("incorrect gateway invoice")
+	}
+	if _, err := BotPayments(pay); err == nil || calls != 1 {
+		t.Fatal("duplicate gateway request")
+	}
+	if pending := menu().Pending; pending == nil || pending.ID != i.ID {
+		t.Fatal("could not resume gateway")
+	}
+	v, e = BotPayments(BotPayment{Action: "manualPending", UID: 42})
+	must(e)
+	if v.(manualMenu).Pending != nil {
+		t.Fatal("gateway treated as manual")
+	}
+	must(db.Model(i).Update("state", "expired").Error)
+	a, e := PaymentOverview()
+	must(e)
+	p.Manual.Enabled = false
+	must(SavePaymentConfig(p, a.Revision))
+	if q := menu(); len(q.Offers) != 1 || q.Offers[0].Method != "kartik" {
+		t.Fatal("disabled manual hides gateway")
+	}
+	a, e = PaymentOverview()
+	must(e)
+	p.Offers[0].Channels = []string{"dashboard"}
+	must(SavePaymentConfig(p, a.Revision))
+	if len(menu().Offers) != 0 {
+		t.Fatal("dashboard-only offer in Telegram")
 	}
 }

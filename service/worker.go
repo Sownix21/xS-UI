@@ -278,7 +278,7 @@ func workerRequest(r BotPayment) (any, error) {
 		}
 		buy := false
 		for _, offer := range p.Offers {
-			if p.Base != "" && offer.InboundIDs != "" && p.Manual.available(offer, "telegram") && p.PublicSales != nil && p.PublicSales.Enabled && p.PublicSales.Telegram && !salesPaused() {
+			if p.Base != "" && offer.InboundIDs != "" && allows(offer.Channels, "telegram") && (p.Manual.available(offer, "telegram") || len(p.gatewayMethods(offer, true)) > 0) && p.PublicSales != nil && p.PublicSales.Enabled && p.PublicSales.Telegram && !salesPaused() {
 				buy = true
 			}
 		}

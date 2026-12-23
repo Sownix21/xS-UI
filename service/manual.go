@@ -250,6 +250,7 @@ func manualTelegram(r BotPayment) (any, error) {
 		return rows, e
 	}
 	var result manualMenu
+	var gatewayConfig PaymentConfig
 	now := time.Now().Unix()
 	e = db.Transaction(func(tx *gorm.DB) error {
 		var inv model.Invoice
@@ -277,7 +278,7 @@ func manualTelegram(r BotPayment) (any, error) {
 			}
 			return manualProof(tx, &inv, r.Claim, r.Receipt, now)
 		}
-		if r.Action != "manualMenu" && r.Action != "manualCreate" {
+		if r.Action != "manualMenu" && r.Action != "manualCreate" && r.Action != "gatewayCreate" {
 			return errCheckout
 		}
 		p, v, e := paymentConfig(tx)
@@ -288,12 +289,6 @@ func manualTelegram(r BotPayment) (any, error) {
 		if m == nil {
 			m = legacyManual()
 		}
-		if !m.Enabled || !slices.Contains(m.Channels, "telegram") {
-			if r.Action == "manualCreate" {
-				return errCheckout
-			}
-			return nil
-		}
 		result.Preferred = m.Preferred
 		var c model.Client
 		if r.ClientID != 0 {
@@ -301,18 +296,33 @@ func manualTelegram(r BotPayment) (any, error) {
 				return errCheckout
 			}
 			if !c.Enable && !c.Depleted {
-				if r.Action == "manualCreate" {
+				if r.Action != "manualMenu" {
 					return errCheckout
 				}
 				return nil
 			}
 		} else if p.Base == "" || p.PublicSales == nil || !p.PublicSales.Enabled || !p.PublicSales.Telegram || salesPaused() {
+			if r.Action != "manualMenu" {
+				return errCheckout
+			}
 			return nil
+		}
+		// Only the linked buyer can resume a hosted checkout. Never give a
+		// gateway invoice to the manual proof or cancellation handlers.
+		if r.Action == "manualMenu" && result.Pending == nil {
+			var pending model.Invoice
+			q := tx.Omit("receipt").Where("origin='telegram' AND telegram_id=? AND client_id=? AND client_created=? AND state='open' AND expires>? AND payment_url<>''", r.UID, c.Id, c.CreatedAt, now).Take(&pending)
+			if q.Error == nil {
+				result.Pending = &pending
+				return nil
+			}
+			if !errors.Is(q.Error, gorm.ErrRecordNotFound) {
+				return q.Error
+			}
 		}
 		// An entitlement change can reorder the eligible offers. Bind the button
 		// index to the client state that determined those choices.
 		raw, _ := json.Marshal([]any{v, m, c.Id, c.CreatedAt, c.Name, c.Enable, c.Depleted, c.Volume, c.Expiry, c.DelayStart})
-		result.Revision = fmt.Sprintf("%x", sha256.Sum256(raw))[:16]
 		add := func(o Offer, keep bool) {
 			if !m.available(o, "telegram") {
 				return
@@ -340,8 +350,29 @@ func manualTelegram(r BotPayment) (any, error) {
 			if !o.Renew && !o.TopUp && c.Id != 0 && (o.GiB > 0 && c.Volume <= 0 || o.Days > 0 && (c.Expiry <= 0 || c.DelayStart)) {
 				continue
 			}
-			add(o, false)
+			if !allows(o.Channels, "telegram") {
+				continue
+			}
+			if m.Preferred {
+				add(o, false)
+			}
+			for _, method := range p.gatewayMethods(o, true) {
+				item := model.Invoice{HoldDelivery: o.HoldDelivery, Origin: "telegram", Name: c.Name, ClientID: c.Id, ClientCreated: c.CreatedAt, Method: method, CreatedAt: now, Expires: now + p.Minutes*60, TelegramID: r.UID, Title: o.Title, Days: o.Days, GiB: o.GiB, Plan: encodePolicy(o.Policy), Renew: o.Renew, TopUp: o.TopUp, InboundIDs: o.InboundIDs, Amount: o.Amount}
+				if c.Id != 0 && !o.TopUp && o.Amount >= p.Minimum {
+					item.Reward = o.Amount * p.Cashback / 100
+				}
+				result.Offers = append(result.Offers, item)
+			}
+			if !m.Preferred {
+				add(o, false)
+			}
 		}
+		// Health changes can remove choices without a settings revision.
+		for _, offer := range result.Offers {
+			raw = append(raw, 0)
+			raw = append(raw, offer.Method...)
+		}
+		result.Revision = fmt.Sprintf("%x", sha256.Sum256(raw))[:16]
 		if r.Action == "manualMenu" {
 			return nil
 		}
@@ -349,6 +380,13 @@ func manualTelegram(r BotPayment) (any, error) {
 			return errCheckout
 		}
 		i := result.Offers[r.Index]
+		if i.Method == "manual" {
+			if r.Action != "manualCreate" || r.Method != "" && r.Method != "manual" {
+				return errCheckout
+			}
+		} else if r.Action != "gatewayCreate" || i.Method != r.Method {
+			return errCheckout
+		}
 		i.ID = model.NewAccessToken()
 		if i.InboundIDs != "" {
 			if _, e := saleInbounds(tx, i.InboundIDs); e != nil {
@@ -356,13 +394,33 @@ func manualTelegram(r BotPayment) (any, error) {
 			}
 		}
 		var count int64
-		if tx.Model(&model.Invoice{}).Where("method='manual' AND (telegram_id=? OR (client_id<>0 AND client_id=? AND client_created=?)) AND (state='review' OR (state='open' AND expires>?))", r.UID, c.Id, c.CreatedAt, now).Count(&count).Error != nil || count != 0 {
+		if tx.Model(&model.Invoice{}).Where("method<>'stars' AND ((telegram_id=? AND (method='manual' OR client_id=0)) OR (client_id<>0 AND client_id=? AND client_created=?)) AND (state IN ('paid','review') OR (state IN ('creating','open') AND expires>?))", r.UID, c.Id, c.CreatedAt, now).Count(&count).Error != nil || count != 0 {
 			return errCheckout
+		}
+		if i.Method != "manual" {
+			if err := prepareExternal(&i, p); err != nil {
+				return err
+			}
+			gatewayConfig = p
 		}
 		result.Pending = &i
 		result.Offers = nil
 		return tx.Create(&i).Error
 	})
+	// Release the SQLite transaction before contacting the provider.
+	if e == nil && r.Action == "gatewayCreate" {
+		if result.Pending == nil || result.Pending.State != "creating" {
+			return nil, errCheckout
+		}
+		if err := openGateway(*result.Pending, gatewayConfig); err != nil {
+			return nil, err
+		}
+		var opened model.Invoice
+		if err := db.Omit("receipt").Where("id=? AND state='open' AND payment_url<>''", result.Pending.ID).Take(&opened).Error; err != nil {
+			return nil, err
+		}
+		result.Pending = &opened
+	}
 	if e == nil && r.Action == "manualSubmit" {
 		wakeCommerce()
 	}

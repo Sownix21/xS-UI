@@ -156,3 +156,24 @@ async def test_old_membership_button_cannot_change_panel_preferences():
     with pytest.raises(ApplicationHandlerStop):
         await c.observe(u, SimpleNamespace(user_data={}))
     c.request.assert_not_awaited()
+
+
+async def test_gateway_button_and_manual_offer_are_distinct():
+    c = worker()
+    offer = dict(Title="Renew", Currency="TOMAN", Amount=450000)
+    c.request.return_value = {"Revision": "v", "Offers": [
+        dict(offer, Method="manual"), dict(offer, Method="kartik")]}
+    rows = await c.plans(7, 9)
+    assert rows[0][0].callback_data == "mp:new:9:0:v"
+    assert rows[1][0].text.startswith("Kartik")
+    gateway = dict(offer, Method="kartik", Units=450123, PaymentURL="https://panel.kartik.club/p/example")
+    c.request.return_value = {"Pending": gateway}
+    q = SimpleNamespace(data=rows[1][0].callback_data, answer=AsyncMock(), edit_message_text=AsyncMock())
+    await c.callback(SimpleNamespace(effective_user=SimpleNamespace(id=7),
+                     effective_chat=SimpleNamespace(type="private"), callback_query=q), None)
+    c.request.assert_awaited_with("gatewayCreate", Method="kartik", UID=7, ClientID=9,
+                                  Index=1, Revision="v", Language="en")
+    call = q.edit_message_text.await_args
+    assert "450,123" in call.args[0]
+    assert call.kwargs["reply_markup"].inline_keyboard[0][0].url == gateway["PaymentURL"]
+    assert (await c.plans(7, 9))[0][0].url == gateway["PaymentURL"]
