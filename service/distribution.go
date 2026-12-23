@@ -47,7 +47,7 @@ func DefaultDistribution() Distribution {
 	}
 	all := []string{"Android", "iOS", "Windows", "macOS", "Linux"}
 	add("links", "Universal", "links", false, "")
-	add("json", "sing-box JSON", "json", false, "")
+	add("json", "JSON", "json", false, "")
 	add("clash", "Clash Meta", "clash", false, "https://github.com/clash-verge-rev/clash-verge-rev/releases", "Windows", "macOS", "Linux")
 	add("singbox", "sing-box", "json", true, "https://sing-box.sagernet.org/clients/", "Android", "iOS", "macOS")
 	add("happ", "Happ", "happ", true, "https://www.happ.su/", all...)
@@ -95,6 +95,11 @@ func validateDistribution(d Distribution) error {
 	}
 	for i, a := range d.Apps {
 		b := base.Apps[i]
+		// Accept the display name stored by earlier panels without losing policy.
+		if a.ID == "json" && a.Name == "sing-box JSON" {
+			a.Name = b.Name
+			d.Apps[i].Name = b.Name
+		}
 		if a.ID != b.ID || a.Format != b.Format || a.Name != b.Name || a.Rank < 0 || a.Rank > 999 || a.Downloads == nil || utf8.RuneCountInString(a.Guide) > 4096 || utf8.RuneCountInString(a.Minimum) > 64 || len(a.Protocols) > 48 {
 			return invalid
 		}
@@ -167,6 +172,10 @@ func (d Distribution) Imports(c *model.Client, address string, rows []model.Inbo
 		u := address + "?format=" + a.Format
 		if len(a.Protocols) > 0 {
 			u += "&app=" + a.ID
+		} else if a.Format == "links" {
+			// A bare URL supports auto-detection. Scoped subscriptions still
+			// need the explicit format to enforce the app's protocol list.
+			u = address
 		}
 		launch := u
 		name := url.PathEscape(c.Name)

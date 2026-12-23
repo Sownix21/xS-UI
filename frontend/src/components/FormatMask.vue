@@ -13,7 +13,7 @@
         @update:model-value="on => change(i,!!on)"
       >
         <template #append>
-          <HelpTip :text="name+' · '+$t(global ? 'release.globalFormatHelp' : 'release.maskHint')" />
+          <HelpTip :text="$t('release.format'+i)+' · '+$t(global ? 'release.globalFormatHelp' : 'release.maskHint')" />
         </template>
       </v-switch>
     </div>
@@ -22,7 +22,7 @@
 <script setup lang="ts">
 import { ref,onMounted } from 'vue'
 import { operation } from '@/plugins/operations'
-const names=['Links','sing-box JSON','Clash','Hiddify','Happ','GhostLane']
+const names=['Links','JSON','Clash','Hiddify','Happ','GhostLane']
 const props=defineProps<{modelValue?: number, global?: boolean}>()
 const emit=defineEmits<{ 'update:modelValue':[number] }>()
 const locked=ref(0)

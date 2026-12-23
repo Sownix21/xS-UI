@@ -57,6 +57,25 @@ func TestCatalogValidationAndRotation(t *testing.T) {
 		t.Fatal("non-catalog URL")
 	}
 }
+func TestAutomaticAndScopedLinkImports(t *testing.T) {
+	d := DefaultDistribution()
+	d.Apps[1].Name = "sing-box JSON"
+	if validateDistribution(d) != nil || d.Apps[1].Name != "JSON" {
+		t.Fatal("old JSON label rejected")
+	}
+	const base = "https://example.com/t/test"
+	c := &model.Client{}
+	for _, item := range d.Imports(c, base, nil) {
+		if item.Format == "links" && item.URL != base {
+			t.Fatal(item.URL)
+		}
+	}
+	d.Apps[0].Protocols = []string{"vless"}
+	if got := d.Imports(c, base, []model.Inbound{{Type: "vless", Enable: true}})[0].URL; got != base+"?format=links&app=links" {
+		t.Fatal(got)
+	}
+}
+
 func TestImportActionsAndAlertSelection(t *testing.T) {
 	policy := DefaultDistribution()
 	c := &model.Client{Name: "a #b"}
