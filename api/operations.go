@@ -35,13 +35,15 @@ func operations(c *gin.Context, user string) {
 	var out any
 	var err error
 	switch r.Action {
-	case "botInfo", "botSave", "botJob", "clientCommerce":
+	case "botInfo", "botSave", "botJob", "clientCommerce", "clearDashboardHistory":
 		if !stepUp(c, user) {
 			return
 		}
 		switch r.Action {
 		case "botInfo":
 			out, err = service.WorkerOverview()
+		case "clearDashboardHistory":
+			out, err = service.ClearDashboardHistory(&client, user)
 		case "clientCommerce":
 			out, err = service.ClientCommerce(client)
 		case "botSave":

@@ -9,6 +9,9 @@ type PaymentSettings struct {
 // Invoice records the offer at checkout. WalletDelta is posted once, in the
 // same transaction as delivery. Wallet entries are always integer toman. Manual invoices snapshot their currency.
 type Invoice struct {
+	// Remember only the state dismissed by the admin. A later refund or
+	// settlement becomes visible again without altering the ledger.
+	DashboardHiddenState                                   string `gorm:"default:'';not null" json:"-"`
 	AssignmentDone                                         bool   `gorm:"default:false;not null"`
 	HoldDelivery                                           bool   `gorm:"default:false;not null"`
 	ReleasedBy                                             string `gorm:"default:'';not null"`

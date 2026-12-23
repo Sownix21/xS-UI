@@ -364,6 +364,29 @@ func walletQuote(db *gorm.DB, c *model.Client, revision string, credit int64) (s
 	return fmt.Sprintf("%x", sha256.Sum256([]byte(fmt.Sprintf("%d/%d/%d/%d/%s", c.Id, c.CreatedAt, n, credit, revision)))), nil
 }
 
+// ClearDashboardHistory hides completed rows only for this client incarnation.
+// Pending payments, undelivered orders and wallet accounting remain intact.
+func ClearDashboardHistory(c *model.Client, actor string) (int64, error) {
+	if c.Id == 0 || actor == "" {
+		return 0, errCheckout
+	}
+	var count int64
+	err := database.GetDB().Transaction(func(tx *gorm.DB) error {
+		q := buyer(tx, c).Where("dashboard_hidden_state<>state AND refund_pending='' AND sync=false").
+			Where("state IN ('delivered','refunded','cancelled','rejected','expired','failed') OR (state='open' AND expires<=?)", time.Now().Unix()).
+			UpdateColumn("dashboard_hidden_state", gorm.Expr("state"))
+		if q.Error != nil {
+			return q.Error
+		}
+		count = q.RowsAffected
+		if count > 0 {
+			RecordEvent(tx, "payment.history.cleared", fmt.Sprintf("%s · %s · %d", actor, c.Name, count))
+		}
+		return nil
+	})
+	return count, err
+}
+
 func SubscriberShop(db *gorm.DB, c *model.Client) (*Shop, error) {
 	p, v, e := paymentConfig(db)
 	if e != nil || c.Id != 0 && !p.CardEnabled && !p.WalletEnabled && !p.hasExternal() && p.Manual == nil {
@@ -393,7 +416,7 @@ func SubscriberShop(db *gorm.DB, c *model.Client) (*Shop, error) {
 		}
 	}
 	now := time.Now().Unix()
-	e = buyer(db, c).Select("id,title,amount,method,currency,proof,instructions,iban,state,expires,created_at,wallet_delta,card,holder,reward,issued_id,issued_at,payment_url,address,units,tx_hash,renew,inbound_ids").Order("CASE WHEN state IN ('open','review','creating','paid') THEN 0 ELSE 1 END, created_at DESC, rowid DESC").Limit(30).Find(&s.History).Error
+	e = buyer(db, c).Where("dashboard_hidden_state<>state OR refund_pending<>''").Select("id,title,amount,method,currency,proof,instructions,iban,state,expires,created_at,wallet_delta,card,holder,reward,issued_id,issued_at,payment_url,address,units,tx_hash,renew,inbound_ids").Order("CASE WHEN state IN ('open','review','creating','paid') THEN 0 ELSE 1 END, created_at DESC, rowid DESC").Limit(30).Find(&s.History).Error
 	if e != nil {
 		return nil, e
 	}

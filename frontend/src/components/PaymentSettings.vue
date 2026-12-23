@@ -472,6 +472,7 @@
           </v-switch>
           <v-select
             v-model="o.Channels"
+            class="channel-picker"
             :items="items(channels)"
             :label="cm('channels')"
             multiple
@@ -484,6 +485,7 @@
           </v-select>
           <v-select
             v-model="o.Allowed"
+            class="method-picker"
             :items="[...items(['manual','card','wallet']),...Object.entries(methods).map(([value,title])=>({value,title}))]"
             :label="cm('allowed')"
             multiple
@@ -1000,13 +1002,18 @@ onBeforeUnmount(()=>clearInterval(refreshTimer))
 .checkout > .v-btn { justify-self:start; }
 .checkout h3 { font-size:1rem; }
 .checkout summary { cursor:pointer; padding-block:6px; font-weight:600; }
-.offer > .v-input { flex-basis:190px; }
+/* Let the help icon and the selected chips wrap as one field. */
+.xs-pay .offer > .v-input { flex:1 0 min(100%,max(12rem, 30%)); max-width:100%; }
+.xs-pay .offer > .channel-picker { flex-basis:min(100%,17rem); }
+.xs-pay .offer > .method-picker { flex-basis:min(100%,17rem); }
+.offer :deep(.v-field-label) { overflow-wrap:normal; white-space:nowrap; }
+.offer :deep(.v-select__selection) { max-width:100%; }
 .xs-pay .v-switch { min-width:min(100%,190px); }
 .xs-pay .methods .v-switch { min-width:0; }
 .xs-pay .line > span { min-width:0; overflow-wrap:anywhere; }
 @media (max-width:600px) {
   .checkout { padding:12px; }
-  .checkout .line > .v-input { flex-basis:100%; }
+  .checkout .line > .v-input, .xs-pay .checkout .offer > .v-input { flex-basis:100%; }
 }
 .xs-pay { display:grid; grid-template-columns:minmax(0,1fr); gap:14px; padding-block:16px; }
 .line { display:flex; flex-wrap:wrap; gap:14px; align-items:center; }

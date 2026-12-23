@@ -45,7 +45,23 @@
         <span>{{ cm('plan') }} · {{ data.Invoices.find(i=>i.State==='delivered'&&(i.Renew||i.IssuedID))?.Title||'—' }}</span>
         <span>{{ cm('last') }} · {{ date(data.Invoices.find(i=>i.Renew&&i.State==='delivered')?.Closed) }}</span>
       </div>
-      <strong>{{ cm('history') }}</strong>
+      <div class="row">
+        <strong>{{ cm('history') }}</strong>
+        <v-btn
+          v-if="data.Invoices.length"
+          :disabled="busy"
+          variant="tonal"
+          class="clear-history"
+          @click="clearHistory"
+        >
+          {{ cm('clearHistory') }}
+        </v-btn>
+        <HelpTip :text="cm('clearHelp')" />
+        <span
+          v-if="hiddenCount!==undefined"
+          role="status"
+        >{{ cm('hiddenCount') }} · {{ hiddenCount }}</span>
+      </div>
       <p
         v-for="i in data.Invoices"
         :key="i.ID"
@@ -68,6 +84,14 @@ interface View {
 const uid=ref(''),data=ref<View>(),busy=ref(false)
 const date=(v?:number)=>v?new Date(v*1000).toLocaleString():'—'
 async function load(){data.value=await operation<View>('clientCommerce',{Client:props.id})}
+const hiddenCount=ref<number>()
+async function clearHistory(){
+ if(busy.value||!confirm(cm('clearHelp')))return
+ busy.value=true
+ try{
+   hiddenCount.value=await operation<number>('clearDashboardHistory',{Client:props.id})
+ }finally{busy.value=false}
+}
 async function job(Mode:string,Amount:number){
  if(!confirm(cm(Mode)+' · '+Amount+'?'))return
  busy.value=true
@@ -84,5 +108,6 @@ onMounted(load)
 <style scoped>
 .commerce{padding:16px;display:grid;gap:14px;overflow-wrap:anywhere}
 .row{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.clear-history {white-space:normal;height:auto;min-height:40px;padding-block:6px;max-width:100%}
 article{background:rgba(var(--v-theme-on-surface),.06);border-radius:14px;padding:12px}
 </style>

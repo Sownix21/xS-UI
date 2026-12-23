@@ -1,6 +1,9 @@
 import { i18n } from '@/locales'
 
 const phrases:Record<string,string[]> = {
+  clearHistory:["Clear dashboard history","پاک کردن تاریخچه داشبورد","Очистить историю в кабинете","Xóa lịch sử trên bảng điều khiển","清除用户中心历史记录","清除用戶中心歷史記錄"],
+  clearHelp:["Hide past invoices on this subscriber’s dashboard? Active orders, wallet balance, payment records and future invoices stay intact.","فاکتورهای قبلی در داشبورد این مشترک پنهان شوند؟ سفارش‌های فعال، موجودی کیف پول، سوابق مالی و فاکتورهای آینده حفظ می‌شوند.","Скрыть прошлые счета в кабинете этого клиента? Активные заказы, баланс, платёжные записи и будущие счета сохранятся.","Ẩn hóa đơn cũ trên bảng điều khiển của thuê bao này? Đơn đang xử lý, số dư, dữ liệu thanh toán và hóa đơn mới được giữ nguyên.","要在此用户的面板中隐藏历史账单吗？进行中的订单、钱包余额、支付记录和后续账单不受影响。","要在此用戶的面板中隱藏過往帳單嗎？處理中的訂單、錢包餘額、付款記錄和後續帳單不受影響。"],
+  hiddenCount:["Invoices hidden","فاکتورهای پنهان‌شده","Скрыто счетов","Hóa đơn đã ẩn","已隐藏账单","已隱藏帳單"],
   price:['Pricing','قیمت‌گذاری','Цены','Giá','价格','價格'],
   hold:['Manual delivery','تحویل دستی','Ручная выдача','Cấp thủ công','手动交付','手動交付'],
   release:['Deliver','تحویل','Выдать','Cấp gói','交付','交付'],
@@ -48,7 +51,7 @@ const phrases:Record<string,string[]> = {
   days: ["Days", "روزها", "Дни", "Ngày", "天", "天"],
   terms: ["Set the Telegram price for 30 days. Enter up to 24 durations separated by commas (1–120 months or 1–3650 days). The total rounds up. Approval resets usage and keeps the quota. Set price to 0 to offer plans only.", "قیمت ۳۰ روز تلگرام را تعیین کنید. تا ۲۴ مدت را با ویرگول جدا کنید (۱ تا ۱۲۰ ماه یا ۱ تا ۳۶۵۰ روز). مبلغ کل رو به بالا گرد می‌شود. تأیید، مصرف را صفر و سقف حجم را حفظ می‌کند. قیمت صفر فقط طرح‌ها را نمایش می‌دهد.", "Укажите цену за 30 дней в Telegram и до 24 сроков через запятую (1–120 месяцев или 1–3650 дней). Сумма округляется вверх. После подтверждения расход сбросится, лимит сохранится. Цена 0 оставляет только тарифы.", "Đặt giá 30 ngày trên Telegram. Nhập tối đa 24 kỳ hạn cách nhau bằng dấu phẩy (1–120 tháng hoặc 1–3650 ngày). Tổng làm tròn lên. Duyệt sẽ đặt lại mức sử dụng và giữ hạn mức. Giá 0 chỉ hiển thị gói.", "设置 Telegram 的 30 天价格。用逗号分隔最多 24 个期限（1–120 个月或 1–3650 天）。总价向上取整。批准后用量清零，保留原配额。价格设为 0 则仅提供套餐。", "設定 Telegram 的 30 天價格。用逗號分隔最多 24 個期限（1–120 個月或 1–3650 天）。總價向上取整。核准後用量歸零，保留原配額。價格設為 0 則僅提供方案。"],
   explain: ["Verify each deposit before approving. Non-toman plans require a manual price. Wallet credits are in toman only.", "پیش از تأیید واریز را بررسی کنید. برای ارز دیگر قیمت دستی لازم است. کیف پول فقط تومانی است.", "Сверяйте зачисление. Для других валют задайте цену вручную. Кошелёк только в томанах.", "Kiểm tra tiền trước khi duyệt. Đặt giá riêng cho ngoại tệ. Ví chỉ dùng toman.", "请核实到账。非土曼需填写人工价格，钱包仅限土曼。", "請核實入帳。非土曼需填寫人工價格，錢包僅限土曼。"],
-  allowed: ["Allowed methods · blank for all", "روش‌های مجاز · خالی یعنی همه", "Способы оплаты · пусто для всех", "Phương thức · trống cho tất cả", "支付方式 · 留空全部", "付款方式 · 留空全部"],
+  allowed: ["Allowed methods", "روش‌های مجاز", "Способы оплаты", "Phương thức", "支付方式", "付款方式"],
   health: ["Bot health", "وضعیت ربات", "Состояние бота", "Tình trạng bot", "机器人状态", "機器人狀態"],
   synced: ["Last sync", "آخرین همگام‌سازی", "Синхронизация", "Đồng bộ cuối", "上次同步", "上次同步"],
   sync: ["Sync now", "همگام‌سازی", "Синхронизировать", "Đồng bộ", "同步", "同步"],

@@ -389,3 +389,61 @@ func TestTelegramGatewayOffer(t *testing.T) {
 		t.Fatal("dashboard-only offer in Telegram")
 	}
 }
+
+func TestClearDashboardHistoryOnlyHidesClosedInvoices(t *testing.T) {
+	must := func(e error) {
+		t.Helper()
+		if e != nil {
+			t.Fatal(e)
+		}
+	}
+	must(database.InitDB(filepath.Join(t.TempDir(), "history.db")))
+	db := database.GetDB()
+	testutil.CloseDB(t, db)
+	c := model.Client{Name: "buyer", Enable: true}
+	must(db.Create(&c).Error)
+	must(SavePaymentConfig(PaymentConfig{Minutes: 20, WalletEnabled: true}, "initial"))
+	now := time.Now().Unix()
+	inv := model.Invoice{ID: "closed", ClientID: c.Id, ClientCreated: c.CreatedAt, State: "delivered", CreatedAt: now, WalletDelta: 90}
+	must(db.Create(&inv).Error)
+	for _, state := range []string{"paid", "review", "open", "creating"} {
+		must(db.Create(&model.Invoice{ID: state, ClientID: c.Id, ClientCreated: c.CreatedAt, State: state, CreatedAt: now, Expires: now + 60}).Error)
+	}
+	if _, err := ClearDashboardHistory(&model.Client{}, "admin"); err == nil {
+		t.Fatal("guest cleared")
+	}
+	other := c
+	other.CreatedAt--
+	n, err := ClearDashboardHistory(&other, "admin")
+	must(err)
+	if n != 0 {
+		t.Fatal("cleared another subscription")
+	}
+	n, err = ClearDashboardHistory(&c, "admin")
+	must(err)
+	if n != 1 {
+		t.Fatal(n)
+	}
+	shop, err := SubscriberShop(db, &c)
+	must(err)
+	if shop == nil || len(shop.History) != 4 || shop.Balance != 90 {
+		t.Fatal("active invoices or balance lost")
+	}
+	for _, row := range shop.History {
+		if row.ID == "closed" {
+			t.Fatal("still visible")
+		}
+	}
+	var count int64
+	must(buyer(db, &c).Count(&count).Error)
+	if count != 5 {
+		t.Fatal("ledger modified")
+	}
+	must(db.Model(&inv).Update("state", "refunded").Error)
+	must(db.Create(&model.Invoice{ID: "later", ClientID: c.Id, ClientCreated: c.CreatedAt, State: "delivered", CreatedAt: now}).Error)
+	shop, err = SubscriberShop(db, &c)
+	must(err)
+	if len(shop.History) != 6 {
+		t.Fatal("later activity hidden")
+	}
+}

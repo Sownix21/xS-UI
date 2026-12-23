@@ -239,8 +239,10 @@
     #shop .shop-heading a {display:inline-flex;align-items:center;min-height:44px;padding:.5rem 1rem;border-radius:2rem;color:var(--mint);border:1px solid var(--edge);text-decoration:none}
     #shop .shop-heading a:hover {background:var(--tint)}
     #shop {margin-block:1.4rem; overflow-wrap:anywhere; grid-column:1/-1}
-    #shop>div {display:flex;flex-wrap:wrap;align-items:center;gap:.8rem;margin-block:.6rem;padding:1rem;background:var(--pane);border:1px solid var(--edge);border-radius:1.1rem}
-    #shop>div>b {flex:1 1 190px}
+    #shop .order-history summary {cursor:pointer;font-weight:650;padding-block:1rem}
+    #shop .order-history {margin-block-start:1rem;border-block-start:1px solid var(--edge)}
+    #shop>div, #shop .order-history>div {display:flex;flex-wrap:wrap;align-items:center;gap:.8rem;margin-block:.6rem;padding:1rem;background:var(--pane);border:1px solid var(--edge);border-radius:1.1rem}
+    #shop>div>b, #shop .order-history>div>b {flex:1 1 190px}
     #shop, #shop>div>* { min-inline-size:0; max-inline-size:100%; overflow-wrap:anywhere }
     #shop label {flex:1 1 100%;display:block}
     #shop label[hidden]{display:none}
@@ -672,7 +674,11 @@
         }
         if(box.childElementCount>1)root.append(box)
       }
-      if(history.length)root.append(el('h3',t[3]));
+      if(!history.length)return;
+      const orders=el('details','');
+      orders.className='order-history';
+      orders.append(el('summary',t[3]+' · '+history.length.toLocaleString(language)));
+      root.append(orders);
       for(const i of history){
         const status=w[i.State]||i.State;
         const row=el('div','');
@@ -681,7 +687,7 @@
         if(shop.Issued?.[i.ID]){
           const issued=el('a',w.new);issued.href='./'+encodeURIComponent(shop.Issued[i.ID]);row.append(issued)
         }
-        root.append(row);
+        orders.append(row);
       }
     }
     render();
