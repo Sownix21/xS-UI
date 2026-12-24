@@ -109,6 +109,17 @@ func TestConfigCompat(t *testing.T) {
 				t.Fatalf("parse: %v", err)
 			}
 
+			// This test starts listeners but never dials them. Ask the OS for
+			// free ports after parsing the original fixtures, since Windows
+			// may reserve the example ports for virtual networks.
+			for _, inbound := range opts.Inbounds {
+				if wrapper, ok := inbound.Options.(option.ListenOptionsWrapper); ok {
+					listen := wrapper.TakeListenOptions()
+					listen.ListenPort = 0
+					wrapper.ReplaceListenOptions(listen)
+				}
+			}
+
 			instance, err := NewBox(Options{Context: ctx, Options: opts})
 			skipIfFeatureMissing(t, err)
 			if err != nil {

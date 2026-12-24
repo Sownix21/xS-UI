@@ -53,6 +53,8 @@ Happ, sing-box and GhostLane start with QR only. Hiddify, v2rayNG, Streisand and
 
 ## 5. Routing maintenance
 
+In **Rules** or **DNS**, turn off a rule to skip it without deleting it. It keeps its position and still protects referenced outbounds and DNS servers from deletion. Drag the handle or use the arrows to change priority. Each change saves immediately. Re-enabling validates the rule first. Existing rules stay enabled on upgrade. API edits can send `enable: false` or `enable: true`. Omitting `enable` preserves the current state on edit and enables a new rule.
+
 In **Rules**, add an existing catalog preset, reference its tag in a route or DNS rule and save. Expand Geographic rule sets, reload status and check the reference counts. Refresh now downloads and validates a bounded binary file. After the first successful refresh restart the core once to load the local file. Later replacements use the core's local file watcher. Monitor size, last success and error. Automatic scheduling takes an interval of 1–720 hours. Saving a schedule and refreshing are separate actions.
 
 Only recognized catalog sources without a custom transport are eligible. Rules sharing one URL use the same cache. A failed download preserves the current file. Roll back restores the previous valid version and pauses automatic refreshes. A paused schedule keeps the installed file. After moving servers refresh again. The saved route and exported configuration retain their portable remote source.

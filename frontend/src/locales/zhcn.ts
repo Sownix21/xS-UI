@@ -664,6 +664,7 @@ export default {
   },
   rule: {
     name: "规则名称（可选）",
+    conditions: "条件",
     add: "添加规则",
     simple: "简单",
     logical: "逻辑",

@@ -664,6 +664,7 @@ export default {
   },
   rule: {
     name: "Rule name (optional)",
+    conditions: "Conditions",
     add: "Add Rule",
     simple: "Simple",
     logical: "Logical",

@@ -44,6 +44,7 @@ xS-UI is a sing-box administration panel forked from [alireza0’s original pane
 | --- | :---: |
 | Application Center with per-system downloads, protocol filters, installation guides and import actions | :heavy_check_mark: |
 | Global and per-client subscription formats, app detection and a restricted browser page | :heavy_check_mark: |
+| Route and DNS rule switches, condition summaries and drag or arrow reordering | :heavy_check_mark: |
 | Geographic rule-set validation, scheduled refresh and rollback | :heavy_check_mark: |
 | Localized help on hover, focus or tap | :heavy_check_mark: |
 | Telegram administrator alerts by category | :heavy_check_mark: |

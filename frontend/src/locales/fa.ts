@@ -664,6 +664,7 @@ export default {
   },
   rule: {
     name: "نام قانون (اختیاری)",
+    conditions: "شرط‌ها",
     add: "ایجاد قانون",
     simple: "ساده",
     logical: "منطقی",

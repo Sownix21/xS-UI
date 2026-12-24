@@ -15,6 +15,8 @@ Open `/app/` on the development server. Vite proxies API requests to the local p
 
 ## Interface and deployment
 
+The Rules and DNS pages share `RuleTable.vue`. Drag the handle or use the arrows to reorder. Edits and deletions carry the revision shown to the operator. Sort requests include both the original and the proposed ID order. Keep the table in sync with the stored rows, including disabled ones.
+
 Use the toolbar palette to switch between Classic and Liquid Glass. Change language and brightness separately. Open the sidebar by hovering at the edge on desktop or using the menu button on touch screens.
 
 The Application Center, delivery formats, alert preferences and geographic schedules are server settings. Configure them as an authenticated administrator. Use the Save button in each section. The subscription service renders all 14 subscriber themes from the shared templates in `sub/`. Deploy the Go binary built with the matching Vue bundle to update both interfaces. Copying only the static files leaves the subscriber pages and access checks unchanged.

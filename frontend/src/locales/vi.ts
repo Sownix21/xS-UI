@@ -664,6 +664,7 @@ export default {
   },
   rule: {
     name: "Tên quy tắc (tùy chọn)",
+    conditions: "Điều kiện",
     add: "Thêm Quy tắc",
     simple: "Đơn giản",
     logical: "Logic",
