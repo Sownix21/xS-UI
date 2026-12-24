@@ -27,6 +27,6 @@ When changing subscription, checkout or admin behavior, update the root README, 
 
 Run `npm run lint -- --max-warnings=0`, `npm test` and `npm run build`. In the repository root run `go test ./...`. Check a private dashboard and its separate restricted page in a clean browser. Verify the selected language, QR actions, long labels at narrow widths and the Persian right-to-left view. Use a test account to verify imports in each supported app version before enabling Open app.
 
-## xS-UI 1.3.4 guides
+## xS-UI 1.3.5 guides
 
 [English](../docs/en/README.md) · [فارسی](../docs/fa/README.md) · [Русский](../docs/ru/README.md) · [Tiếng Việt](../docs/vi/README.md) · [简体中文](../docs/zh-Hans/README.md) · [繁體中文](../docs/zh-Hant/README.md)

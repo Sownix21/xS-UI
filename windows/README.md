@@ -34,6 +34,6 @@ For recovery, use Backup & Restore to preview the SQLite file, inspect certifica
 
 After updating the panel and its bundled worker, check the [subscription formats](../docs/en/README.md#2-distribute-the-correct-link) and [Telegram checkout](../frontend/payments.md#offer-checkout-in-telegram). Explicit Hiddify profiles now use `?format=json`.
 
-## xS-UI 1.3.4 guides
+## xS-UI 1.3.5 guides
 
 [English](../docs/en/README.md) · [فارسی](../docs/fa/README.md) · [Русский](../docs/ru/README.md) · [Tiếng Việt](../docs/vi/README.md) · [简体中文](../docs/zh-Hans/README.md) · [繁體中文](../docs/zh-Hant/README.md)
