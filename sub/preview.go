@@ -20,7 +20,7 @@ func Preview(c *model.Client, app service.App, rows []model.Inbound) map[string]
 			reason = "inactive"
 		case !service.Matches(app, r):
 			reason = "unsupported"
-		case app.Format == "json" || app.Format == "hiddify" || app.Format == "clash":
+		case app.Format == "json" || app.Format == "clash":
 			var outbound map[string]any
 			if json.Unmarshal(r.OutJson, &outbound) != nil || outbound["type"] == nil {
 				reason = "missing"

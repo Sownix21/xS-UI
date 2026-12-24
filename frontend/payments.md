@@ -34,13 +34,24 @@ In **Settings → xS-Pay → Public sales**, turn on new sales, choose the chann
 
 - **Web storefront** uses **New** offers. Accept every enabled web method or select a subset. An empty selection accepts none.
 - **Telegram Mini App** has its own switch and uses Stars. Set the Stars rate and connect the bot.
-- **Telegram bot** can sell **New** offers with Stars and separate receipt-based plans by card transfer. Choose the existing bot card or an enabled xS-Pay destination card. Changing the sales card leaves the bot’s renewal card alone.
+- **Telegram bot** can sell **New** offers through eligible hosted gateways, manual payment, Stars and separate receipt-based plans by card transfer. Choose the existing bot card or an enabled xS-Pay destination card. Changing the sales card leaves the bot’s renewal card alone.
 
 Existing bot plans and custom rates appear automatically. The first save makes xS-Pay the source of these settings. Existing orders retain their terms. The bot refreshes its menu settings every 30 seconds and checks again at checkout.
 
 For bot transfers, add a fixed plan with a price, currency, duration and quota, or enable **Custom package** to replace the fixed menu. Enter a rate and upper limit for each variable quantity. A zero rate fixes that quantity at the configured days or quota. Keep at least one rate positive. Expand **Plan limits and activation** to set client limits. In automatic mode, select active inbounds. The bot creates the account after you verify and approve the receipt. In manual mode, enter the account details after approval.
 
-Open **Telegram orders** to see pending receipts and delivery status. Review the actual receipt, approve or reject it and retry delivery in the bot. Web and Stars transactions remain in **Invoices**.
+Open **Telegram orders** to see pending receipts and delivery status. Review the actual receipt, approve or reject it and retry delivery in the bot. Web, Telegram gateway and Stars transactions remain in **Invoices**.
+
+### Offer checkout in Telegram
+
+1. Save a public HTTPS subscription base and enable the provider. For Kartik enter the live website key. Keep it private.
+2. On the offer, include **Telegram** in **Sales channels**. Add **Subscriber dashboard** for the same offer on the private page. In **Allowed methods**, choose Kartik and optionally Manual payment, or leave this list empty for all eligible methods. Save. Manual payment must also allow Telegram and the order type.
+3. For renewal, open the linked subscription in the bot and choose **Renew**. Select the button with the offer and provider name. A manual monthly renewal without a matching catalog offer remains manual. For new subscriptions, also enable Telegram public sales and assign inbounds.
+4. **Pay via Kartik** opens the invoice-specific provider URL. Use the exact amount shown by Kartik. Reopening the menu resumes an outstanding checkout. An unavailable gateway may disappear until it recovers. A gateway failure never asks for a manual receipt. The Mini App uses its separate Stars flow.
+
+### Subscriber history
+
+Expand the order summary on the private dashboard to view invoices. The current payment remains accessible outside the collapsed list. Under **Clients → Edit → Telegram · xS-Pay**, select **Clear dashboard history** and confirm. This hides past invoices for this subscriber only. It preserves the administrative ledger, Telegram history, wallet balance, pending orders and subsequent activity. A later change such as a refund can make an invoice visible again.
 
 ### Store links
 

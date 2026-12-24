@@ -149,3 +149,41 @@ func TestDistributionValidation(t *testing.T) {
 		t.Fatal("accepted non-HTTPS download")
 	}
 }
+
+func TestSharedFormatAndAppScope(t *testing.T) {
+	d := DefaultDistribution()
+	d.Apps[6].Format = "hiddify" // saved by earlier panels
+	d.Apps[6].Guide = "Install"
+	d.Apps[6].Open = true
+	if err := validateDistribution(d); err != nil {
+		t.Fatal(err)
+	}
+	const base = "https://example.test/t/test"
+	c := &model.Client{}
+	items := d.Imports(c, base, nil)
+	if items[6].Format != "json" || items[6].Group != "json" || items[6].Guide != "Install" || items[6].URL != items[1].URL || items[6].URL != base+"?format=json" || !strings.HasPrefix(items[6].Launch, "hiddify://import/"+items[1].URL) {
+		t.Fatal("Hiddify should use JSON")
+	}
+	if items[3].URL != "" || items[3].Code == "" || items[3].Group != "json" {
+		t.Fatal("sing-box must remain scan-only")
+	}
+	for _, i := range []int{0, 7, 8} {
+		if items[i].Group != "links" || items[i].URL != base {
+			t.Fatal("expected plain links", i)
+		}
+	}
+	d.Apps[6].Protocols = []string{"vless"}
+	current := d.Imports(c, base, []model.Inbound{{Type: "vless", Enable: true}})
+	if current[6].Group == current[1].Group || current[6].URL != base+"?format=json&app=hiddify" {
+		t.Fatal("lost filter")
+	}
+	c.DisabledFormats = 2
+	for _, item := range d.Imports(c, base, nil) {
+		if item.Format == "json" {
+			t.Fatal("JSON block bypassed")
+		}
+	}
+	if d.Allows(c, "hiddify") || !d.Allows(c, "happ") || !d.Allows(c, "ghostlane") {
+		t.Fatal("unexpected mask")
+	}
+}

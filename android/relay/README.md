@@ -41,6 +41,8 @@ In **Settings → Bot & Sub Dashboard → Telegram admin notifications**, enable
 
 The linked guides cover the six panel languages. Relay itself uses the phone languages described above.
 
+Relay is for matching bank deposits on the card-transfer workflow. Telegram hosted payments such as Kartik use the provider’s confirmation. They require no SMS relay or manual receipt. See [Telegram checkout](../../frontend/payments.md#offer-checkout-in-telegram).
+
 ## xS-UI 1.3.4 guides
 
 [English](../../docs/en/README.md) · [فارسی](../../docs/fa/README.md) · [Русский](../../docs/ru/README.md) · [Tiếng Việt](../../docs/vi/README.md) · [简体中文](../../docs/zh-Hans/README.md) · [繁體中文](../../docs/zh-Hant/README.md)

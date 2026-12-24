@@ -3,11 +3,11 @@
     <h4>{{ $t('release.formats') }}</h4>
     <div class="format-grid">
       <v-switch
-        v-for="(name,i) in names"
-        :key="name"
+        v-for="i in [0,1,2,4,5]"
+        :key="i"
         hide-details
         color="primary"
-        :label="name"
+        :label="i===0 ? $t('release.plainLinks') : names[i]"
         :disabled="Boolean(locked & (1 << i))"
         :model-value="!((locked | (modelValue ?? 0)) & (1 << i))"
         @update:model-value="on => change(i,!!on)"
@@ -22,7 +22,7 @@
 <script setup lang="ts">
 import { ref,onMounted } from 'vue'
 import { operation } from '@/plugins/operations'
-const names=['Links','JSON','Clash','Hiddify','Happ','GhostLane']
+const names:Record<number,string>={1:'JSON',2:'Clash',4:'Happ',5:'GhostLane'}
 const props=defineProps<{modelValue?: number, global?: boolean}>()
 const emit=defineEmits<{ 'update:modelValue':[number] }>()
 const locked=ref(0)

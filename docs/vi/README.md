@@ -23,16 +23,19 @@ Trong Cài đặt → Trung tâm ứng dụng, lưu riêng nhận diện trình 
 
 | format | Nội dung | Bit tắt |
 | --- | --- | --- |
-| links | Liên kết thường theo cài đặt mã hóa | 1 |
-| json | JSON sing-box | 2 |
+| links | Liên kết thường theo cài đặt mã hóa · v2rayNG, Streisand | 1 |
+| json | JSON sing-box · Hiddify, HiddifyNext | 2 |
 | clash | YAML Mihomo | 4 |
-| hiddify | JSON cho Hiddify và HiddifyNext | 8 |
 | happ | Chuẩn hóa SOCKS và bỏ proxy HTTP | 16 |
 | ghostlane | Liên kết thường cho GhostLane | 32 |
 
 Ứng dụng chưa nhận diện nhận liên kết thường. Thêm `?format=links` nếu Hiddify cũ cần dạng này. Chặn toàn cục luôn ưu tiên. Vào sửa khách để giới hạn thêm. Khi sửa hàng loạt trong mục giới hạn kết nối, chỉ đánh dấu thay định dạng nếu muốn thay toàn bộ lựa chọn cho nhóm. API v2 dùng tổng các bit trong `disabledFormats`. Ví dụ `setLimits` với `{"ids":[12,17],"disabledFormats":20}` chặn Clash và Happ. Số 0 kế thừa thiết lập chung. Bỏ qua trường này khi sửa sẽ giữ nguyên giá trị. Quy tắc áp dụng cho GET và HEAD.
 
 ## Thiết lập ứng dụng
+
+Bot và trang thuê bao hiển thị danh sách ứng dụng tương thích cùng một liên kết để sao chép cho mỗi định dạng. Dùng địa chỉ đăng ký gốc cho v2rayNG và Streisand. Hiddify và sing-box dùng chung JSON. Mỗi ứng dụng vẫn có thể có mã QR và nút mở riêng. Bộ lọc giao thức tạo liên kết riêng.
+
+**Khi nâng cấp**, thay `?format=hiddify` bằng `?format=json`, giữ nguyên mã truy cập và bộ lọc `&app=…` nếu có. Địa chỉ gốc tự nhận diện Hiddify. Bit 8 đã ngừng sử dụng. Bit 2 chặn JSON với mọi ứng dụng. Ẩn ứng dụng chỉ loại bỏ lối tắt.
 
 Mở từng hàng và chọn riêng Sao chép, QR hoặc Mở ứng dụng. Ứng dụng đề xuất lên đầu. Số nhỏ đứng trước trong nhóm. Nhập URL HTTPS chính thức cho Android, iOS, Windows, macOS, Linux. Nếu có URL thì chỉ hiện cho hệ điều hành đã khai báo. Để trống tất cả để hiện mọi nơi. Ghi phiên bản tối thiểu và hướng dẫn cài đặt. Chỉ đánh dấu hỗ trợ ID sau khi kiểm tra lần cập nhật trong danh sách thiết bị.
 
@@ -59,6 +62,8 @@ Tạo bot qua BotFather, bắt đầu trò chuyện riêng. Trong cài đặt bo
 Trong Cài đặt → xS-Pay, đặt giá toman, số ngày, lưu lượng, đầu vào và giới hạn. Gói mới cấp tài khoản, gia hạn đặt lại mức dùng và bổ sung giữ nguyên mức dùng. Hóa đơn lưu điều kiện lúc mua. Chỉ bật phương thức đã có thông tin người bán và tỷ giá phù hợp. Thử mua và cấp dịch vụ. Kiểm tra khoản tiền và mã tham chiếu duy nhất tại ngân hàng. So ảnh biên lai và khớp SMS qua Relay chỉ hỗ trợ xét duyệt. Kiểm tra hóa đơn trước khi cấp lại. Ghi lý do hoàn tiền và kiểm tra riêng khoản chuyển ngoài cùng quyền truy cập đã cấp.
 
 Trong **Cài đặt → xS-Pay → Bán công khai**, bật riêng từng kênh web, Mini App hoặc bot Telegram. Cấu hình gói chuyển khoản, giá và cách tạo tài khoản của bot tại đây. Duyệt biên lai trong Telegram. Nhập địa chỉ HTTPS của đăng ký cho web và Mini App. Nếu đường dẫn là `/sub/`, cửa hàng ở `/sub/store/`, Mini App ở `/sub/store/mini`. Bật Stars, liên kết người dùng Telegram rồi mở `/pay`. Chọn tài khoản để xem gói và trung tâm ứng dụng. Sau mười phút hãy mở lại nếu xác thực hết hạn. URL ngắn cho BotFather là `https://example.org/m/` trên máy chủ đăng ký. Chuyển cả `/m/` và `/m/stars` qua proxy ngược. Dùng URL đầy đủ nếu chỉ chuyển đường dẫn đăng ký. Kartik tạo liên kết `/p/` riêng cho từng hóa đơn. Nhập khóa bí mật của trang web vào xS-Pay và chỉ gửi liên kết thanh toán tương ứng cho khách.
+
+Trong ưu đãi, cho phép bán qua Telegram và trang thuê bao, rồi thêm Kartik vào các phương thức thanh toán được phép. Chọn Kartik trong bot để mở cổng thanh toán. Khi chuyển khoản thủ công, bot yêu cầu bằng chứng. Lịch sử hóa đơn trên trang riêng mặc định được thu gọn. **Khách hàng → Sửa → Telegram · xS-Pay → Xóa lịch sử trang thuê bao** chỉ ẩn hóa đơn cũ đối với thuê bao đó. Đơn đang xử lý, số dư ví, hóa đơn mới và hồ sơ quản trị vẫn được giữ lại.
 
 ## Giao diện và phục hồi
 

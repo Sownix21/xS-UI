@@ -102,3 +102,21 @@ def test_web_panel_url_uses_configured_owner_route():
 def test_invalid_load_metadata_is_rejected(payload):
     with pytest.raises(ValueError):
         extract_load_metadata(payload)
+
+
+def test_subscription_groups_preserve_scoped_links_and_scan_only_actions():
+    from xsui_bot.sui_metadata import subscription_groups
+
+    def app(name, key, index, url=None, scope=""):
+        return dict(ID=name, Name=name, Format=key, Rank=index, Group=key+scope,
+                    Index=index, URL=url, QR=True)
+    data = [app("links", "links", 0, "base"), app("json", "json", 1, "json-url"),
+            app("sing-box", "json", 3), app("Happ", "happ", 4),
+            app("Hiddify", "json", 6, "json-url"), app("v2rayNG", "links", 7, "base"),
+            app("Streisand", "links", 8, "base")]
+    rows = list(subscription_groups(data, "en"))
+    assert [r[:2] for r in rows] == [("Plain links · v2rayNG, Streisand", "base"),
+                                    ("JSON · sing-box, Hiddify", "json-url"), ("Happ", None)]
+    assert ("sing-box", 3) in rows[1][2]
+    data[-1] = app("Streisand", "links", 8, "filtered", ":streisand")
+    assert list(subscription_groups(data, "fa"))[-1][:2] == ("لینک‌های ساده · Streisand", "filtered")

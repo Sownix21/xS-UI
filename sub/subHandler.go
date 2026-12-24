@@ -78,8 +78,8 @@ func (s *SubHandler) subs(c *gin.Context) {
 		scope = v.([]string)
 	}
 	switch {
-	case format == "json" || format == "hiddify":
-		result, headers, err = s.JsonService.GetJson(subId, format, scope...)
+	case format == "json":
+		result, headers, err = s.JsonService.GetJson(subId, scope...)
 	case format == "clash":
 		result, headers, err = s.ClashService.GetClash(subId, scope...)
 	case format == "happ":

@@ -17,7 +17,11 @@ Open `/app/` on the development server. Vite proxies API requests to the local p
 
 Use the toolbar palette to switch between Classic and Liquid Glass. Change language and brightness separately. Open the sidebar by hovering at the edge on desktop or using the menu button on touch screens.
 
-The Application Center, delivery formats, alert preferences and geographic schedules are server settings. Configure them as an authenticated administrator. Use the Save button in each section. The subscription service renders all eight subscriber themes from the shared templates in `sub/`. Deploy the Go binary built with the matching Vue bundle to update both interfaces. Copying only the static files leaves the subscriber pages and access checks unchanged.
+The Application Center, delivery formats, alert preferences and geographic schedules are server settings. Configure them as an authenticated administrator. Use the Save button in each section. The subscription service renders all 14 subscriber themes from the shared templates in `sub/`. Deploy the Go binary built with the matching Vue bundle to update both interfaces. Copying only the static files leaves the subscriber pages and access checks unchanged.
+
+The API returns one import entry per eligible app. Use `Group` to collect equivalent links and `Index` for the specific app QR. A protocol-filtered export has its own group. Hiddify uses JSON. v2rayNG and Streisand share Plain links. Never infer permission to copy from another app's QR code.
+
+When changing subscription, checkout or admin behavior, update the root README, the six translated guides under `docs/` and any relevant setup guides in the same change.
 
 ## Verification
 

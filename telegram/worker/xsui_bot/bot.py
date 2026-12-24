@@ -70,6 +70,7 @@ from .outgoing_localization import (
     preserve_dynamic_text,
 )
 from .sui_metadata import (
+    subscription_groups,
     build_subscription_urls,
     inbound_enabled,
     inbound_metadata,
@@ -4385,11 +4386,15 @@ async def button_callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
                 if center:
                     label = tr(user_id, "app_center")
                     keyboard.append([InlineKeyboardButton("📲 " + label, url=center)])
-                for entry in sorted(client["imports"], key=lambda row: row["Rank"]):
-                    if entry.get("URL"):
-                        lines.append(f'{html.escape(entry["Name"])}\n<code>{html.escape(entry["URL"])}</code>')
-                    if center and entry.get("QR"):
-                        keyboard.append([InlineKeyboardButton(entry["Name"] + " · QR", url=f'{center}&qr={entry["Index"]}')])
+                for title, url, codes in subscription_groups(client["imports"], user_language(user_id)):
+                    text = html.escape(title)
+                    if url:
+                        text += f"\n<code>{html.escape(url)}</code>"
+                    lines.append(text)
+                    if center:
+                        buttons = [InlineKeyboardButton(label + " · QR", url=f"{center}&qr={idx}") for label, idx in codes]
+                        for start in range(0, len(buttons), 2):
+                            keyboard.append(buttons[start:start + 2])
             else:
                 url = client.get("subscriptionURL")
                 urls = (url, url+"?format=json", url+"?format=clash") if url else build_subscription_urls(await get_subscription_base_url(), name)

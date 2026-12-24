@@ -83,6 +83,22 @@ Start with the [full xS-UI guide](docs/en/README.md). Each translation above cov
 
 Choose your operating system in Application Center. Install the recommended client and use its Open button, paste a copied URL into Add subscription or scan a QR from a second screen. Refresh the profile, select a node and connect. When a profile cannot refresh, check expiration, remaining traffic, allowed formats and device slots. Never post a subscription link in a public support request.
 
+| Subscriber choice | Compatible apps and behavior |
+| --- | --- |
+| Plain links | Use the base URL in v2rayNG or Streisand. Explicit `?format=links` forces a list of links. |
+| JSON | Hiddify, HiddifyNext and sing-box use `?format=json`. The sing-box shortcut starts in scan-only mode. |
+| Clash | Clash Meta and Mihomo use YAML. |
+| Happ | Links with SOCKS normalization and HTTP proxies omitted. |
+| GhostLane | Link data with a dedicated import shortcut. |
+
+The bot and dashboard list compatible apps under the same format. The dashboard filters downloads by operating system. App-specific QR codes, installation notes and protocol filters remain available. **Upgrading Hiddify profiles** — replace the retired `?format=hiddify` with `?format=json`, keeping the same token and any `&app=…` filter. A bare URL already detects Hiddify.
+
+### Sales and invoices
+
+Under **Settings → xS-Pay**, enable the gateway, then allow **Telegram** and **Subscriber dashboard** on the offer. Include Kartik in its allowed methods or leave the list empty for all eligible methods. Subscribers choose the provider in the bot. Kartik opens its hosted payment page, while manual transfers use the configured proof instructions. See the [payment guide](frontend/payments.md).
+
+The private dashboard keeps invoice history collapsed. In **Clients → Edit → Telegram · xS-Pay → Clear dashboard history**, an administrator can hide that client's past invoices while preserving balances, open orders and the payment ledger.
+
 ### Shared upstream references
 
 The following upstream pages describe the original base. Use the xS-UI guides above for current formats, paths and settings.

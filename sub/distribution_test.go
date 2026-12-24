@@ -54,12 +54,12 @@ func TestRestrictedViewAndFormatGate(t *testing.T) {
 	policy := service.DefaultDistribution()
 	policy.Browser = false
 	policy.Profile = false
-	policy.Disabled = 8
+	policy.Disabled = 2
 	if e := service.SaveDistribution(policy); e != nil {
 		t.Fatal(e)
 	}
 	for _, method := range []string{"GET", "HEAD"} {
-		for suffix, ua := range map[string]string{"?format=clash": "Unknown", "": "HiddifyNext/1", "?format=hiddify": "Mozilla/5.0", "?format=unknown": "Unknown"} {
+		for suffix, ua := range map[string]string{"?format=clash": "Unknown", "": "HiddifyNext/1", "?format=json": "HiddifyNext/1", "?format=json&app=hiddify": "Mozilla/5.0", "?format=unknown": "Unknown"} {
 			if r = request(method, suffix, ua); r.Code == 200 {
 				t.Fatalf("allowed %s %s", method, suffix)
 			}

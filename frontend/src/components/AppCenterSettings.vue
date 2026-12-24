@@ -47,7 +47,10 @@
               :color="app.Enabled ? 'primary' : undefined"
               :icon="app.Enabled ? 'mdi-circle' : 'mdi-circle-outline'"
             />
-            {{ app.ID==='json' ? 'JSON · URL' : app.Name }}
+            {{ app.ID==='links' ? $t('release.plainLinks') : app.Name }}
+            <small v-if="app.ID!==app.Format && ['json','links'].includes(app.Format)">
+              · {{ app.Format==='json' ? 'JSON' : $t('release.plainLinks') }}
+            </small>
           </span>
           <v-chip
             v-if="app.QR && !app.Copy && !app.Open"

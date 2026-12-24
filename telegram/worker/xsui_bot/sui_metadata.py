@@ -127,3 +127,20 @@ def build_subscription_urls(
     encoded_name = quote(username, safe="")
     main = f"{base}/{encoded_name}/"
     return main, f"{main}?format=json", f"{main}?format=clash"
+
+
+def subscription_groups(entries: list[dict], language: str):
+    """One copy target per export. QR shortcuts still launch specific apps."""
+    plain = {"fa": "لینک‌های ساده", "ru": "Обычные ссылки", "zh": "普通链接"}.get(language, "Plain links")
+    groups = {}
+    for entry in sorted(entries, key=lambda a: (not a.get("Recommended"), a["Rank"])):
+        groups.setdefault(entry.get("Group") or entry["ID"], []).append(entry)
+
+    for apps in groups.values():
+        fmt = apps[0]["Format"]
+        label = {"links": plain, "json": "JSON"}.get(fmt, apps[0]["Name"])
+        compatible = [a["Name"] for a in apps if fmt in ("links", "json") and a["ID"] != fmt]
+        title = label + (" · " + ", ".join(compatible) if compatible else "")
+        url = next((a["URL"] for a in apps if a.get("URL")), None)
+        codes = [(label if a["ID"] == fmt else a["Name"], a["Index"]) for a in apps if a.get("QR")]
+        yield title, url, codes

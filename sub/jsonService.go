@@ -48,7 +48,7 @@ type JsonService struct {
 	LinkService
 }
 
-func (j *JsonService) GetJson(subId string, format string, scope ...string) (*string, []string, error) {
+func (j *JsonService) GetJson(subId string, scope ...string) (*string, []string, error) {
 	var jsonConfig map[string]interface{}
 
 	client, inDatas, err := j.getData(subId)

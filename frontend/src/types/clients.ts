@@ -24,7 +24,7 @@ export interface Client {
   connectionLimit?: number
   disabledFormats?: number
   appCenter?: string
-  imports?: {ID:string,Name:string,Rank:number,Code?:string,URL?:string,Launch?:string}[]
+  imports?: {ID:string,Name:string,Format:string,Group:string,Rank:number,Code?:string,URL?:string,Launch?:string}[]
   deviceLimit?: number
   deviceStrict?: boolean
   uploadMbps?: number

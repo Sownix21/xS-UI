@@ -23,16 +23,19 @@
 
 | Query | Output | API disable bit |
 | --- | --- | --- |
-| `?format=links` | Universal links, using the subscription encoding setting | 1 |
-| `?format=json` | Native sing-box JSON | 2 |
+| `?format=links` | Universal links, using the subscription encoding setting · v2rayNG, Streisand | 1 |
+| `?format=json` | Native sing-box JSON · Hiddify, HiddifyNext | 2 |
 | `?format=clash` | Clash Meta / Mihomo YAML | 4 |
-| `?format=hiddify` | JSON for Hiddify and HiddifyNext | 8 |
 | `?format=happ` | Happ links with SOCKS normalization and HTTP proxies excluded | 16 |
 | `?format=ghostlane` | Universal link data used by GhostLane | 32 |
 
 Without a query the service inspects the product token. An unknown app gets ordinary links. Hiddify now selects JSON. If an old profile needs plain links, append `?format=links`. A global format block wins over a client's switches. **Clients → Edit → Subscription formats** narrows the selection. In bulk edit select the connection limits action and check **Replace format settings** only if every selected account should receive the same mask. The API v2 client field `disabledFormats` is the sum of the bits, e.g. 20 disables Clash and Happ. Zero follows the panel. Omitting it on an edit preserves the previous value. The `setLimits` payload accepts `{"ids":[12,17],"disabledFormats":20}`. Global and client rules apply to GET and HEAD.
 
 ## 3. Set up and test applications
+
+The bot and dashboard list compatible apps together and offer one copy link per shared format. Use the base URL for v2rayNG and Streisand. Hiddify and sing-box share JSON. An app can still have its own QR code or launch action. Protocol filters create separate links.
+
+**Upgrading** — Replace `?format=hiddify` with `?format=json`. Keep the token and any `&app=…` filter. Bare URLs already detect Hiddify. Bit 8 is retired. Bit 2 blocks JSON for all apps. Hiding an app only removes its shortcut.
 
 Expand a row, enable it and select Copy, QR or Open app independently. Enable Recommended to pin it above ordinary choices, then order each group by ascending rank. Set official HTTPS downloads for Android, iOS, Windows, macOS and Linux as appropriate. With at least one download URL, the entry appears on the systems listed. With none it can serve as a universal import. Minimum version and installation notes are guidance. Mark device ID support only after verifying a refresh in **Clients → Devices**.
 
@@ -60,6 +63,8 @@ Only recognized catalog sources without a custom transport are eligible. Rules s
 2. In **Settings → xS-Pay → Subscriber offers**, configure a priced offer in toman, days, quota and enabled inbounds. New creates credentials, Renew resets usage and Add-on preserves it. Set plan limits before saving. Existing invoices retain the policy at purchase. Configure only the payment methods you accept. Test one purchase, delivery and refresh on a disposable account.
 3. Use the [payment guide](../../frontend/payments.md) to set gateway credentials, exchange rates, callbacks, wallet credit and renewal. For manual transfers verify the actual bank deposit and unique reference. Similar-image and [Android Relay](../../android/relay/README.md) matches assist review. A match alone never establishes payment. Check **Invoices** for pending delivery before retrying. Record a refund reason and verify external payouts independently. Review issued access separately.
 4. In **Settings → xS-Pay → Public sales**, enable web, Mini App and Telegram bot sales independently. Configure bot transfer plans, pricing and delivery there. Review receipts in Telegram. Set an HTTPS subscription base for the web store and Mini App. For `https://example.org/sub/` use `/sub/store/` for web checkout and `/sub/store/mini` for the Telegram Mini App. Enable Stars, link a client to the Telegram user and open `/pay` in the bot. Select the linked account to see eligible offers and Application Center. Reopen after ten minutes if launch verification expires. For a shorter BotFather URL use `https://example.org/m/` on the subscription host. Forward both `/m/` and `/m/stars` if using a reverse proxy. Keep the full URL if only the subscription path is forwarded. Kartik creates a separate public `/p/` URL per invoice. Configure the private website key in xS-Pay and send only the individual payment URL to the buyer.
+
+Allow Telegram and Subscriber dashboard on the offer and include Kartik in its allowed payment methods. In the bot, Kartik opens the gateway and manual payment requests proof. The private dashboard keeps invoice history collapsed. **Clients → Edit → Telegram · xS-Pay → Clear dashboard history** hides previous invoices from that subscriber. Open orders, wallet balances, new invoices and admin records remain available.
 
 ## 7. Appearance and recovery
 

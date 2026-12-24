@@ -1,6 +1,7 @@
 {
   "en": {
     "storefront": "Storefront · New subscriptions",
+    "plainLinks": "Plain links",
     "scanOnly": "Scan only",
     "choose": "Choose your subscription",
     "new": "New subscription",
@@ -82,6 +83,7 @@
   },
   "fa": {
     "storefront": "فروشگاه · اشتراک جدید",
+    "plainLinks": "لینک‌های ساده",
     "scanOnly": "فقط اسکن",
     "choose": "انتخاب اشتراک",
     "new": "اشتراک جدید",
@@ -163,6 +165,7 @@
   },
   "vi": {
     "storefront": "Cửa hàng · Đăng ký mới",
+    "plainLinks": "Liên kết thường",
     "scanOnly": "Chỉ quét",
     "choose": "Chọn gói",
     "new": "Gói mới",
@@ -244,6 +247,7 @@
   },
   "zh": {
     "storefront": "商店 · 新订阅",
+    "plainLinks": "普通链接",
     "scanOnly": "仅扫描",
     "choose": "选择订阅",
     "new": "新订阅",
@@ -325,6 +329,7 @@
   },
   "zh-Hant": {
     "storefront": "商店 · 新訂閱",
+    "plainLinks": "一般連結",
     "scanOnly": "僅掃描",
     "choose": "選擇訂閱",
     "new": "新訂閱",
@@ -406,6 +411,7 @@
   },
   "ru": {
     "storefront": "Магазин · Новая подписка",
+    "plainLinks": "Обычные ссылки",
     "scanOnly": "Только сканирование",
     "choose": "Выберите подписку",
     "new": "Новая подписка",

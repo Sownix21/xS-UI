@@ -266,13 +266,13 @@
     }
     #groups {grid-template-columns:minmax(0,1fr);overflow-wrap:anywhere}
     .center {container-type:inline-size}
-    .center .app-heading, .center article, .center .app-name {
+    .center .app-heading, .center .app-row, .center .app-name {
       display:flex;
       flex-wrap:wrap;
       align-items:center;
       gap:.625rem;
     }
-    .center .app-heading, .center article {justify-content:space-between}
+    .center .app-heading, .center .app-row {justify-content:space-between}
     .center h2 {margin:0}
     .center select {
       max-width:100%;
@@ -290,6 +290,8 @@
     .center p {font-size:.94rem;line-height:1.55;white-space:pre-line;margin:.5rem 0 0}
     .center .app-guide {color:var(--muted);margin:.8rem 0 1.2rem}
     .center article {padding:1rem 0;border-top:1px solid var(--edge)}
+    .center .app-row + .app-row {margin-top:.65rem;padding-inline-start:.85rem;border-inline-start:2px solid var(--edge)}
+    .center .format-heading .app-name {font-weight:700;font-size:1.04rem}
     .center article:last-child {padding-bottom:0}
     .center .app-info {flex:1 1 12rem;min-width:0}
     .center .install-text {white-space:pre-wrap;overflow-wrap:anywhere;unicode-bidi:plaintext;text-align:start}
@@ -429,43 +431,69 @@
       const apps=[...(data.imports||[])].sort((a,b)=>Number(b.Recommended)-Number(a.Recommended)||a.Rank-b.Rank);
       function showApps(){
         list.replaceChildren();
+        const groups=new Map();
         for(const app of apps){
-          const download=app.Downloads?.[platform];
-          if(!download&&Object.keys(app.Downloads||{}).length)continue;
+          if(!app.Downloads?.[platform]&&Object.keys(app.Downloads||{}).length)continue;
+          const key=app.Group||app.ID;
+          if(!groups.has(key))groups.set(key,[]);
+          groups.get(key).push(app)
+        }
+        for(const group of groups.values()){
           const card=el('article','');
-          const info=el('div','');
-          info.className='app-info';
-          const name=el('div','');
-          name.className='app-name';
-          const title=el('b',(app.Recommended?'★ ':'')+(app.ID==='json'?'JSON · URL':app.Name)+(app.Minimum?' ≥ '+app.Minimum:''));
-          title.dir='auto';
-          name.append(title);
-          if(app.QR&&!app.URL&&!app.Launch){
-            const badge=el('span',t.scanOnly);
-            badge.className='scan-only';
-            name.append(badge)
+          const format=group[0].Format;
+          const shared=format==='links'||format==='json';
+          const base=group.find(a=>a.ID===format);
+          const copyable=group.find(a=>a.URL);
+          const heading=shared?(format==='links'?t.plainLinks:'JSON'):group[0].Name;
+          function addRow(app,label,copyURL,primary){
+            const row=el('div','');
+            row.className='app-row';
+            const info=el('div','');
+            info.className='app-info';
+            const name=el('div','');
+            name.className='app-name';
+            const title=el('bdi',(app?.Recommended?'★ ':'')+label+(app?.Minimum?' ≥ '+app.Minimum:''));
+            name.append(title);
+            if(app?.QR&&!app.URL&&!app.Launch&&!copyURL){
+              const badge=el('span',t.scanOnly);
+              badge.className='scan-only';
+              name.append(badge)
+            }
+            info.append(name);
+            if(app?.Protocols?.length)info.append(el('small',app.Protocols.join(' · ')));
+            if(app?.Guide){
+              const instructions=el('p',app.Guide);
+              instructions.dir='auto';
+              instructions.className='install-text';
+              info.append(instructions)
+            }
+            if(data.stats.strict&&data.stats.deviceLimit&&app&&!app.HWID)info.append(el('p','⚠ '+t.hwidHint));
+            const actions=el('div','');
+            actions.className='actions';
+            const download=app?.Downloads?.[platform];
+            if(download){
+              const link=el('a',t.downloadApp);
+              link.href=download;link.rel="noopener noreferrer";link.target="_blank";actions.append(link)
+            }
+            for(const [text,handler] of [
+              [t.copy,copyURL&&(()=>copy(copyURL))],
+              ['QR',app?.QR&&(()=>qr(app.Index))],
+              [t.launch,app?.Launch&&(()=>location.assign(app.Launch))]
+            ])if(handler){
+              const button=el('button',text);
+              button.setAttribute('aria-label',text+' · '+label);
+              button.onclick=handler;
+              actions.append(button)
+            }
+            row.append(info);
+            if(actions.childElementCount)row.append(actions);
+            if(primary)row.classList.add('format-heading');
+            card.append(row)
           }
-          info.append(name);
-          if(app.Protocols?.length)info.append(el('small',app.Protocols.join(' · ')));
-          if(app.Guide){
-            const instructions=el('p',app.Guide);
-            instructions.dir='auto';
-            instructions.className='install-text';
-            info.append(instructions)
-          }
-          if(data.stats.strict&&data.stats.deviceLimit&&!app.HWID)info.append(el('p','⚠ '+t.hwidHint));
-          const actions=el('div','');
-          actions.className='actions';
-          if(download){
-            const link=el('a',t.downloadApp);
-            link.href=download;link.rel="noopener noreferrer";link.target="_blank";actions.append(link)
-          }
-          for(const [label,handler] of [
-            [t.copy,app.URL&&(()=>copy(app.URL))],
-            ['QR',app.QR&&(()=>qr(app.Index))],
-            [t.launch,app.Launch&&(()=>location.assign(app.Launch))]
-          ])if(handler){const button=el('button',label);button.onclick=handler;actions.append(button)}
-          card.append(info,actions);
+          if(shared){
+            addRow(base,heading,copyable?.URL,true);
+            for(const app of group)if(app!==base)addRow(app,app.Name,null,false)
+          }else addRow(group[0],heading,copyable?.URL,true);
           list.append(card)
         }
         if(!list.childElementCount)list.append(el('p',t.noneEligible))

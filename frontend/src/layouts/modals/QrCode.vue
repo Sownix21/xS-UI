@@ -104,10 +104,25 @@
                   {{ $t('release.noneEligible') }}
                 </p>
                 <section
-                  v-for="app in client.imports"
-                  :key="app.ID"
+                  v-for="{group,choices,app} in importGroups"
+                  :key="group"
                   class="my-6"
                 >
+                  <div
+                    v-if="choices.length>1"
+                    class="d-flex flex-wrap justify-center ga-2 mb-3"
+                  >
+                    <v-btn
+                      v-for="choice in choices"
+                      :key="choice.ID"
+                      :aria-pressed="app.ID===choice.ID"
+                      size="small"
+                      :variant="app.ID===choice.ID?'tonal':'text'"
+                      @click="targets[group]=choice.ID"
+                    >
+                      {{ choice.ID==='links' ? $t('release.plainLinks') : choice.Name }}
+                    </v-btn>
+                  </div>
                   <component
                     :is="app.URL ? 'button' : 'div'"
                     :type="app.URL ? 'button' : undefined"
@@ -115,7 +130,7 @@
                     :aria-label="app.URL ? $t('release.Copy')+' · '+app.Name : undefined"
                     @click="app.URL && copyToClipboard(app.URL)"
                   >
-                    <strong>{{ app.ID==='json' ? 'JSON · URL' : app.Name }}</strong>
+                    <strong>{{ app.ID==='links' ? $t('release.plainLinks') : app.Name }}</strong>
                     <v-chip
                       v-if="app.Code && !app.URL && !app.Launch"
                       size="small"
@@ -206,11 +221,23 @@ export default {
     return {
       tab: "sub",
       client: <Client>{},
+      targets: {} as Record<string,string>,
       loading: false,
       loadSequence: 0,selected:"",report:undefined as Record<string,string>|undefined,
     }
   },
   computed: {
+    importGroups() {
+      const byGroup = new Map<string, NonNullable<Client['imports']>>()
+      for (const app of this.client.imports ?? []) {
+        const key = app.Group || app.ID
+        if (!byGroup.has(key)) byGroup.set(key, [])
+        byGroup.get(key)!.push(app)
+      }
+      return Array.from(byGroup, ([group, choices]) => ({
+        group, choices, app: choices.find(item => item.ID === this.targets[group]) ?? choices[0],
+      }))
+    },
     canCopyLinks() {
       return !!this.client.imports?.find(app => app.ID === 'links')?.URL
     },
@@ -246,6 +273,7 @@ export default {
     async load() {
       this.loading = true
       const sequence = ++this.loadSequence
+      this.targets={}
       this.selected=""
       this.client = <Client>{}
       try {

@@ -12,8 +12,9 @@ import (
 	"unicode/utf8"
 )
 
-// These positions are persisted in the clients table. Append only.
-var Formats = []string{"links", "json", "clash", "hiddify", "happ", "ghostlane"}
+// These bits are persisted in the clients table. Bit 8 is retired. Accept
+// older masks without shifting the assignments for Happ and GhostLane.
+var formatBits = map[string]uint32{"links": 1, "json": 2, "clash": 4, "happ": 16, "ghostlane": 32}
 
 const AllFormats = 63
 
@@ -32,7 +33,9 @@ type Distribution struct {
 }
 type Import struct {
 	App
-	Index             int
+	Index int
+	// Group only equivalent subscriptions. Filtered URLs have a separate scope.
+	Group             string
 	URL, Launch, Code string `json:",omitempty"`
 }
 
@@ -52,7 +55,7 @@ func DefaultDistribution() Distribution {
 	add("singbox", "sing-box", "json", true, "https://sing-box.sagernet.org/clients/", "Android", "iOS", "macOS")
 	add("happ", "Happ", "happ", true, "https://www.happ.su/", all...)
 	add("ghostlane", "GhostLane", "ghostlane", true, "")
-	add("hiddify", "Hiddify", "hiddify", false, "https://hiddify.com/app/", all...)
+	add("hiddify", "Hiddify", "json", false, "https://hiddify.com/app/", all...)
 	add("v2rayng", "v2rayNG", "links", false, "https://github.com/2dust/v2rayNG/releases", "Android")
 	add("streisand", "Streisand", "links", false, "https://apps.apple.com/app/id6450534064", "iOS")
 	return d
@@ -100,6 +103,10 @@ func validateDistribution(d Distribution) error {
 			a.Name = b.Name
 			d.Apps[i].Name = b.Name
 		}
+		if a.ID == "hiddify" && a.Format == "hiddify" {
+			a.Format = "json"
+			d.Apps[i].Format = a.Format
+		}
 		if a.ID != b.ID || a.Format != b.Format || a.Name != b.Name || a.Rank < 0 || a.Rank > 999 || a.Downloads == nil || utf8.RuneCountInString(a.Guide) > 4096 || utf8.RuneCountInString(a.Minimum) > 64 || len(a.Protocols) > 48 {
 			return invalid
 		}
@@ -129,15 +136,15 @@ func SaveDistribution(d Distribution) error {
 	return writeDistribution("apps", d)
 }
 func (d Distribution) Allows(c *model.Client, format string) bool {
-	i := slices.Index(Formats, format)
-	return i >= 0 && (d.Disabled|c.DisabledFormats)&(1<<i) == 0
+	bit := formatBits[format]
+	return bit != 0 && (d.Disabled|c.DisabledFormats)&bit == 0
 }
 
 func Supports(format, proto string) bool {
 	switch format {
 	case "clash":
 		return proto == "mixed" || slices.Contains([]string{"vless", "vmess", "tuic", "trojan", "socks", "http", "hysteria", "hysteria2", "anytls", "shadowsocks"}, proto)
-	case "json", "hiddify":
+	case "json":
 		return proto != "" && proto != "direct" && proto != "tun" && proto != "redirect" && proto != "tproxy"
 	}
 	return proto != ""
@@ -169,9 +176,11 @@ func (d Distribution) Imports(c *model.Client, address string, rows []model.Inbo
 		if len(a.Protocols) > 0 && !slices.ContainsFunc(rows, func(r model.Inbound) bool { return Matches(a, r) }) {
 			continue
 		}
+		group := a.Format
 		u := address + "?format=" + a.Format
 		if len(a.Protocols) > 0 {
 			u += "&app=" + a.ID
+			group += ":" + a.ID
 		} else if a.Format == "links" {
 			// A bare URL supports auto-detection. Scoped subscriptions still
 			// need the explicit format to enforce the app's protocol list.
@@ -189,7 +198,7 @@ func (d Distribution) Imports(c *model.Client, address string, rows []model.Inbo
 		case "v2rayng", "clash":
 			launch = a.ID + "://install-config?url=" + url.QueryEscape(u) + "&name=" + url.QueryEscape(c.Name)
 		}
-		entry := Import{App: a, Index: i}
+		entry := Import{App: a, Index: i, Group: group}
 		if a.Copy {
 			entry.URL = u
 		}

@@ -14,7 +14,7 @@ func formatForUserAgent(userAgent string) string {
 	}
 	switch {
 	case product == "hiddify" || product == "hiddifynext":
-		return "hiddify"
+		return "json"
 	case product == "ghostlane":
 		return "ghostlane"
 	case product == "happ":

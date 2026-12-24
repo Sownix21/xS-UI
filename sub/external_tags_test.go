@@ -80,7 +80,7 @@ rules:
 		t.Fatal(err)
 	}
 
-	result, _, err := (&JsonService{}).GetJson("alice", "json")
+	result, _, err := (&JsonService{}).GetJson("alice")
 	if err != nil {
 		t.Fatal(err)
 	}

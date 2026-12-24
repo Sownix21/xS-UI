@@ -101,7 +101,7 @@ func TestClashPinsSelfSignedCertificate(t *testing.T) {
 	}
 
 	// A certificate beside the pin is an error to sing-box: none may show up here.
-	result, _, err = (&JsonService{}).GetJson("alice", "")
+	result, _, err = (&JsonService{}).GetJson("alice")
 	if err != nil {
 		t.Fatal(err)
 	}
