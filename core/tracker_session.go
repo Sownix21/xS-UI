@@ -49,7 +49,6 @@ type Session struct {
 	closer                 io.Closer
 	protocol               string
 	sampledUp, sampledDown int64
-	tcp                    Diagnostics
 }
 
 // SessionInfo is the snapshot handed to the API; the live atomics stay inside.
@@ -237,18 +236,18 @@ func (t *SessionTracker) enter(session *Session, closer io.Closer) bool {
 	h := t.health[session.Inbound]
 	h.Opened++
 	t.health[session.Inbound] = h
-	t.observe(session, true, false, false)
+	t.observe(session, true, nil, false)
 	return true
 }
 
-func (t *SessionTracker) leave(session *Session) {
+func (t *SessionTracker) leave(session *Session, sample Diagnostics) {
 	t.access.Lock()
 	defer t.access.Unlock()
 	if _, active := t.sessions[session.ID]; active {
 		h := t.health[session.Inbound]
 		h.Closed++
 		early := time.Since(session.CreatedAt) < 10*time.Second && session.Download.Load() == 0
-		t.observe(session, false, true, early)
+		t.observe(session, false, &sample, early)
 		if early {
 			h.Early++
 		}
@@ -450,7 +449,7 @@ func (t *SessionTracker) takeSessions(match func(*Session) bool) []io.Closer {
 			continue
 		}
 		// Administrative closes contribute traffic but are not network failures.
-		t.observe(session, false, false, false)
+		t.observe(session, false, nil, false)
 		delete(t.sessions, id)
 		closers = append(closers, session.closer)
 	}
@@ -519,8 +518,10 @@ type sessionConn struct {
 
 func (c *sessionConn) Close() error {
 	c.closeOnce.Do(func() {
-		c.session.tcp = tcpMetrics(c.ExtendedConn, c.session.Source.Addr)
-		c.tracker.leave(c.session)
+		// Sessions copies the entire live record under the tracker lock.
+		// Keep the socket sample local until leave accounts for it under that lock.
+		sample := tcpMetrics(c.ExtendedConn, c.session.Source.Addr)
+		c.tracker.leave(c.session, sample)
 	})
 	return c.ExtendedConn.Close()
 }
@@ -551,7 +552,7 @@ type sessionPacketConn struct {
 
 func (c *sessionPacketConn) Close() error {
 	c.closeOnce.Do(func() {
-		c.tracker.leave(c.session)
+		c.tracker.leave(c.session, Diagnostics{})
 	})
 	return c.PacketConn.Close()
 }

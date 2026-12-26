@@ -35,7 +35,7 @@ type PathMetrics struct {
 
 // Caller holds t.access. Sample deltas separately from billing counters so a
 // connection closing between ticks contributes exactly its remaining bytes.
-func (t *SessionTracker) observe(s *Session, opened, closed, early bool) {
+func (t *SessionTracker) observe(s *Session, opened bool, closed *Diagnostics, early bool) {
 	k, v := t.path(PathKey{s.Source.Addr.Unmap().WithZone(""), s.Inbound, s.protocol, s.Network})
 	t.record(k, v, s, opened, closed, early)
 }
@@ -68,7 +68,7 @@ func (t *SessionTracker) path(k PathKey) (PathKey, PathMetrics) {
 	}
 	return k, v
 }
-func (t *SessionTracker) record(k PathKey, v PathMetrics, s *Session, opened, closed, early bool) {
+func (t *SessionTracker) record(k PathKey, v PathMetrics, s *Session, opened bool, closed *Diagnostics, early bool) {
 	if opened {
 		v.Opened++
 	} else {
@@ -76,9 +76,9 @@ func (t *SessionTracker) record(k PathKey, v PathMetrics, s *Session, opened, cl
 		v.Up += up - s.sampledUp
 		v.Down += down - s.sampledDown
 		s.sampledUp, s.sampledDown = up, down
-		if closed {
+		if closed != nil {
 			v.Closed++
-			v.Add(s.tcp)
+			v.Add(*closed)
 			if early {
 				v.Early++
 			}
@@ -94,7 +94,7 @@ func (t *SessionTracker) DrainPaths() map[PathKey]PathMetrics {
 	t.access.Lock()
 	defer t.access.Unlock()
 	for _, s := range t.sessions {
-		t.observe(s, false, false, false)
+		t.observe(s, false, nil, false)
 	}
 	paths := t.paths
 	t.paths = nil

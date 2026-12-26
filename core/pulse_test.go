@@ -25,17 +25,17 @@ func TestPulsePathAccounting(t *testing.T) {
 	}
 	s.Upload.Add(4)
 	s.Download.Add(7)
-	tr.leave(s)
-	tr.leave(s)
-	tr.leave(open())
-	if m := tr.DrainPaths()[key]; m.Opened != 1 || m.Up != 4 || m.Down != 7 || m.Replied != 1 || m.Early != 1 || m.Closed != 2 {
+	tr.leave(s, Diagnostics{TCPSamples: 1, RTTMicros: 450})
+	tr.leave(s, Diagnostics{TCPSamples: 1, RTTMicros: 450})
+	tr.leave(open(), Diagnostics{})
+	if m := tr.DrainPaths()[key]; m.Opened != 1 || m.Up != 4 || m.Down != 7 || m.Replied != 1 || m.Early != 1 || m.Closed != 2 || m.TCPSamples != 1 || m.RTTMicros != 450 {
 		t.Fatal(m)
 	}
 	s = open()
 	s.Upload.Add(9)
 	tr.CloseByInbound("in")
-	tr.leave(s)
-	if m := tr.DrainPaths()[key]; m.Up != 9 || m.Closed != 0 || m.Early != 0 {
+	tr.leave(s, Diagnostics{TCPSamples: 1, RTTMicros: 450})
+	if m := tr.DrainPaths()[key]; m.TCPSamples != 0 || m.Up != 9 || m.Closed != 0 || m.Early != 0 {
 		t.Fatal(m)
 	}
 	if len(tr.DrainPaths()) != 0 {
