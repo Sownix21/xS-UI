@@ -74,6 +74,7 @@
       >
         <template #append>
           <v-switch
+            data-help="access"
             :model-value="item.enable !== false"
             :loading="toggling[item.id]"
             :disabled="toggling[item.id]"

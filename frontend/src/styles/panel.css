@@ -122,6 +122,12 @@
 @media (max-width: 640px) {
   .page-content { padding: 12px; }
   .bar-host { display: none; }
+  .panel-bar.v-toolbar .v-toolbar__content > .v-btn--icon {
+    width: 40px;
+    min-width: 40px;
+    margin-inline: 0;
+  }
+  .panel-bar.v-toolbar .bar-title { margin-inline: 4px; font-size: 1.05rem; }
   .server-banner { min-height: 144px; padding: 18px; }
   .metric-grid { gap: 8px; }
   .metric-card .metric-heading { font-size: .82rem; }

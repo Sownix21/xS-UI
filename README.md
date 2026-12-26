@@ -1,6 +1,6 @@
 # xS-UI
 
-**1.3.5 · Administrator and subscriber guides** · [Changes and upgrade notes](docs/1.3.5.md)
+**1.3.6 · Administrator and subscriber guides** · [Changes and upgrade notes](docs/1.3.6.md)
 
 [English](docs/en/README.md) · [فارسی](docs/fa/README.md) · [Русский](docs/ru/README.md) · [Tiếng Việt](docs/vi/README.md) · [简体中文](docs/zh-Hans/README.md) · [繁體中文](docs/zh-Hant/README.md)
 
@@ -93,6 +93,10 @@ Choose your operating system in Application Center. Install the recommended clie
 | GhostLane | Link data with a dedicated import shortcut. |
 
 The bot and dashboard list compatible apps under the same format. The dashboard filters downloads by operating system. App-specific QR codes, installation notes and protocol filters remain available. **Upgrading Hiddify profiles** — replace the retired `?format=hiddify` with `?format=json`, keeping the same token and any `&app=…` filter. A bare URL already detects Hiddify.
+
+### Panel help
+
+Hover over a control or focus it with the keyboard. For touch, select **?** or press **F1**, then select a control to read its explanation without activating it. Choose **Exit help** or press **Escape** before making changes. Detailed help icons in forms remain available.
 
 ### Subscription delivery and Pulse diagnostics
 

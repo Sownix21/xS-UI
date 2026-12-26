@@ -16,6 +16,7 @@
         v-bind="props"
         type="button"
         class="option-help"
+        :data-help-text="text"
         :aria-label="$t('release.helpLabel')"
         @click.stop.prevent
       >

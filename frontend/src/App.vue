@@ -14,12 +14,14 @@
   </v-overlay>
   <LiquidMaterial v-if="appearance === 'liquid'" />
   <Message />
+  <PanelHelp />
   <router-view />
 </template>
 
 <script lang="ts" setup>
 import { defineAsyncComponent, inject, ref, type Ref } from 'vue'
 import { appearance } from '@/components/liquid/appearance'
+import PanelHelp from '@/components/PanelHelp.vue'
 import Message from '@/components/message.vue'
 const LiquidMaterial = defineAsyncComponent(() => import('@/components/liquid/LiquidMaterial.vue'))
 

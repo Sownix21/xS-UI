@@ -1,8 +1,10 @@
-# xS-UI 1.3.5 · Operator and subscriber guide
+# xS-UI 1.3.6 · Operator and subscriber guide
 
 **Routing in 1.3.4.** Back up the database before upgrading. Route rules, DNS rules and DNS servers now save individually. Reordering takes effect immediately. Use the page Save button for general settings and rule sets. Compatible edits reload without restarting the core. API clients should use `rules`, `dnsrules` and `dnsservers` separately from `config`.
 
 [English](../en/README.md) · [فارسی](../fa/README.md) · [Русский](../ru/README.md) · [Tiếng Việt](../vi/README.md) · [简体中文](../zh-Hans/README.md) · [繁體中文](../zh-Hant/README.md)
+
+Hover over a control or focus it with the keyboard. For touch, select **?** or press **F1**, then select a control to read its explanation without activating it. Choose **Exit help** or press **Escape** before making changes. Detailed help icons in forms remain available.
 
 ## 1. Upgrade and protect access
 

@@ -285,6 +285,8 @@
         </template>
         <template #item.enable="{ item }">
           <v-switch
+            data-help="access"
+            :aria-label="$t('enable')"
             :model-value="item.enable"
             :loading="toggling[item.id]"
             :disabled="toggling[item.id]"

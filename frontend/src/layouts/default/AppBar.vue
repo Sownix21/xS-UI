@@ -44,6 +44,15 @@
     >
       {{ $t('update.available', { version: update.latest }) }}
     </v-chip>
+    <v-btn
+      data-guide-ui
+      icon="mdi-help-circle-outline"
+      :aria-label="helpText(i18nLocale, 'inspect')"
+      :title="helpText(i18nLocale, 'inspect')"
+      :aria-pressed="inspecting"
+      aria-keyshortcuts="F1"
+      @click="inspecting=!inspecting"
+    />
     <v-menu location="bottom end">
       <template #activator="{ props }">
         <v-btn
@@ -113,6 +122,8 @@
 </template>
 
 <script lang="ts" setup>
+import { inspecting } from '@/components/panelHelp'
+import { helpText } from '@/locales/panelHelp'
 import { appearance, setAppearance } from '@/components/liquid/appearance'
 import { useLocale } from 'vuetify'
 import { useRoute } from 'vue-router'
