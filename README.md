@@ -45,13 +45,13 @@ xS-UI is a sing-box administration panel forked from [alireza0’s original pane
 | Application Center with per-system downloads, protocol filters, installation guides and import actions | :heavy_check_mark: |
 | Global and per-client subscription formats, app detection and a restricted browser page | :heavy_check_mark: |
 | Route and DNS rule switches, condition summaries and drag or arrow reordering | :heavy_check_mark: |
-| Geographic rule-set validation, scheduled refresh and rollback | :heavy_check_mark: |
+| Mixed JSON and SRS rule-set imports, geographic rule-set validation, scheduled refresh and rollback | :heavy_check_mark: |
 | Localized help on hover, focus or tap | :heavy_check_mark: |
 | Telegram administrator alerts by category | :heavy_check_mark: |
 | Responsive glass interface with traffic history and live speed charts | :heavy_check_mark: |
 | Per-client IP and connection limits with an indicator for recent IP rejections | :heavy_check_mark: |
 | Integrated Telegram subscription, sales and administration bot | :heavy_check_mark: |
-| Eight subscriber dashboard themes with usage, expiry, import links and QR codes | :heavy_check_mark: |
+| Fourteen subscriber dashboard themes with usage, expiry, import links and QR codes | :heavy_check_mark: |
 | [Pulse, per-client speed and device limits, account security and encrypted backups](frontend/operations.md) | :heavy_check_mark: |
 | [xS-Pay](frontend/payments.md) with configurable checkout, wallets, receipt review and Telegram Stars | :heavy_check_mark: |
 | Rotatable subscription links with individual migration for existing clients | :heavy_check_mark: |
@@ -102,7 +102,7 @@ The private dashboard keeps invoice history collapsed. In **Clients → Edit →
 
 ### Shared upstream references
 
-The following upstream pages describe the original base. Use the xS-UI guides above for current formats, paths and settings.
+For concepts shared with s-ui, see the original [English guide](https://docs.alireza0.dev/docs/s-ui/) or [راهنمای فارسی](https://docs.alireza0.dev/fa/docs/s-ui/). Use the xS-UI guides above for installation, subscription formats, paths and settings specific to this fork.
 
 | Page | Contents |
 |------|----------|

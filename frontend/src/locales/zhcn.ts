@@ -704,8 +704,10 @@ export default {
     import: {
       title: "批量导入规则集",
       rulesTitle: "导入规则",
-      urlsHint: "每行一个 URL。标签由文件名（不含扩展名）决定。",
-      fileHint: "上传包含 URL 的 .txt 文件，每行一个。",
+      fallbackFormat: "备用格式",
+      urlsHint: "每行输入一个网址。标签取自文件名。",
+      fileHint: "上传每行包含一个网址的 .txt 文件。",
+      formatHelp: "系统将 .srs 识别为二进制格式，将 .json 识别为源格式。为其他网址选择备用格式，然后检查预览。每个新标签只导入第一条记录。",
       jsonHint: "粘贴包含 rules 和/或 rule_set 数组的 JSON 对象。可粘贴整个 \"route\" 块：{'{'}...{'}'} 或仅其内容。",
       fileJsonHint: "上传包含 route 块的 .json 文件。",
       urlHint: "填写 JSON 文件的直链（例如 GitHub raw 链接）。",

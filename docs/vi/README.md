@@ -55,6 +55,8 @@ Pulse so sánh phiên và chỗ giữ mỗi 30 giây. Phiên yên lặng vẫn c
 
 Trong **Quy tắc** hoặc **DNS**, tắt một quy tắc để bỏ qua mà vẫn giữ vị trí của nó. Bạn vẫn không thể xóa kết nối đầu ra hay máy chủ DNS mà quy tắc tham chiếu. Kéo tay nắm hoặc dùng mũi tên để đổi thứ tự ưu tiên. Mỗi thay đổi được lưu ngay. Hệ thống kiểm tra quy tắc trước khi bật lại. Các quy tắc cũ vẫn bật sau khi nâng cấp. API nhận `enable: false` hoặc `enable: true`. Nếu bỏ qua `enable`, trạng thái cũ được giữ khi sửa và quy tắc mới mặc định bật.
 
+Để nhập nhiều bộ quy tắc, dán mỗi URL HTTP hoặc HTTPS trên một dòng hoặc tải tệp văn bản lên. Bảng điều khiển nhận diện tệp nhị phân `.srs` và tệp nguồn `.json` theo tên tệp. Các URL khác dùng định dạng mặc định. Kiểm tra bản xem trước trước khi lưu. Với các thẻ trùng nhau, hệ thống nhập mục mới đầu tiên. Xóa mục đó để chọn mục kế tiếp.
+
 Trong Quy tắc thêm bộ từ danh mục, tham chiếu thẻ trong định tuyến hoặc DNS rồi lưu. Mở bộ quy tắc địa lý, tải lại và kiểm tra số tham chiếu. Cập nhật ngay để tải và kiểm tra tệp nhị phân. Sau lần thành công đầu tiên khởi động lại lõi một lần để đọc tệp cục bộ. Lõi theo dõi các lần thay tệp tiếp theo. Lưu riêng lịch 1–720 giờ. Theo dõi kích thước, thời gian và lỗi. Nguồn tùy chỉnh giữ nguyên. Cùng URL dùng chung bộ nhớ đệm. Tải lỗi giữ tệp tốt. Khôi phục phiên bản trước sẽ dừng tự cập nhật. Tải lại khi chuyển máy chủ.
 
 ## Telegram và bán hàng

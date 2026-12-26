@@ -704,8 +704,10 @@ export default {
     import: {
       title: "Nhập hàng loạt bộ quy tắc",
       rulesTitle: "Nhập quy tắc",
-      urlsHint: "Một URL mỗi dòng. Thẻ được lấy từ tên tệp (không gồm phần mở rộng).",
-      fileHint: "Tải lên tệp .txt chứa URL, mỗi dòng một URL.",
+      fallbackFormat: "Định dạng mặc định",
+      urlsHint: "Nhập mỗi dòng một URL. Tên tệp được dùng làm thẻ.",
+      fileHint: "Tải lên tệp .txt có một URL trên mỗi dòng.",
+      formatHelp: "Tệp .srs dùng định dạng nhị phân, tệp .json dùng dạng nguồn. Chọn định dạng mặc định cho các URL khác rồi kiểm tra bản xem trước. Mỗi thẻ mới chỉ nhập mục đầu tiên.",
       jsonHint: "Dán đối tượng JSON có mảng rules và/hoặc rule_set. Có thể dán cả khối \"route\": {'{'}...{'}'} hoặc chỉ nội dung bên trong.",
       fileJsonHint: "Tải lên tệp .json có khối route.",
       urlHint: "Nhập liên kết trực tiếp tới tệp JSON (ví dụ liên kết raw GitHub).",

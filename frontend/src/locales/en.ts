@@ -704,8 +704,10 @@ export default {
     import: {
       title: "Mass import of rulesets",
       rulesTitle: "Importing rules",
-      urlsHint: "One URL per line. The tag is determined from the file name without the extension.",
-      fileHint: "Upload it .a txt file with URLs, one per line.",
+      fallbackFormat: "Fallback format",
+      urlsHint: "Use one URL per line. The file name sets the tag.",
+      fileHint: "Upload a .txt file with one URL per line.",
+      formatHelp: "The panel reads .srs as binary and .json as source. Choose the fallback for other URLs, then check the preview. Only the first new entry for each tag is imported.",
       jsonHint: "Insert a JSON object with the rules and/or rule_set arrays. You can insert the entire \"route\" block: {'{'}...{'}'} or just its contents.",
       fileJsonHint: "Upload it .a json file with the route block.",
       urlHint: "Specify a direct link to the JSON file (for example, a raw GitHub link).",

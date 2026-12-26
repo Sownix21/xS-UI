@@ -79,12 +79,15 @@
             sm="6"
             md="4"
           >
-            <v-select
-              v-model="importFormat"
-              hide-details
-              :label="$t('ruleset.format')"
-              :items="['source', 'binary']"
-            />
+            <div class="d-flex align-center ga-2">
+              <v-select
+                v-model="importFormat"
+                hide-details
+                :label="$t('rule.import.fallbackFormat')"
+                :items="['source', 'binary']"
+              />
+              <HelpTip :text="$t('rule.import.formatHelp')" />
+            </div>
           </v-col>
           <v-col
             cols="12"
@@ -163,7 +166,7 @@
                     :aria-label="$t('actions.del')"
                     icon="mdi-delete"
                     color="error"
-                    @click="importPreview.splice(i, 1)"
+                    @click="parsedItems.splice(i, 1)"
                   />
                 </td>
               </tr>
@@ -208,7 +211,8 @@
 import { downloadHttpClient } from '@/plugins/httpClient'
 import { ruleset } from '@/types/rules'
 import type { PropType } from 'vue'
-interface ImportItem { tag: string; url: string; format: ruleset['format']; exists: boolean }
+interface ParsedItem { tag: string; url: string; format?: ruleset['format'] }
+interface ImportItem extends ParsedItem { format: ruleset['format']; exists: boolean }
 
 export default {
   props: {
@@ -226,10 +230,21 @@ export default {
       importFormat: <ruleset['format']>'binary',
       importDetour: '',
       importInterval: 1,
-      importPreview: [] as ImportItem[],
+      parsedText: '',
+      parsedItems: [] as ParsedItem[],
     }
   },
   computed: {
+    importPreview(): ImportItem[] {
+      // Re-evaluate the fallback and duplicate tags after edits or removals.
+      if (this.parsedText !== this.importRawText) return []
+      const tags = new Set(this.rsTags)
+      return this.parsedItems.map(item => {
+        const exists = tags.has(item.tag)
+        tags.add(item.tag)
+        return { ...item, format: item.format ?? this.importFormat, exists }
+      })
+    },
     importSkipped(): number {
       return this.importPreview.filter(i => i.exists).length
     },
@@ -247,28 +262,32 @@ export default {
   },
   methods: {
     tabChanged() {
-      this.importPreview = []
+      this.parsedItems = []
       this.importRawText = ''
-    },
-    urlToTag(url: string): string {
-      try {
-        const filename = new URL(url).pathname.split('/').pop() ?? ''
-        return filename.replace(/\.[^.]+$/, '')
-      } catch {
-        const parts = url.split('/')
-        return parts[parts.length - 1].replace(/\.[^.]+$/, '') || url
-      }
     },
     close() {
       this.$emit('close')
     },
     parseImport() {
-      const existingTags = new Set(this.rsTags)
-      const seen = new Set<string>()
-      this.importPreview = this.importRawText
-        .split('\n').map(l => l.trim()).filter(l => l.length > 0 && l.startsWith('http'))
-        .filter(url => { if (seen.has(url)) return false; seen.add(url); return true })
-        .map(url => ({ tag: this.urlToTag(url), url, format: this.importFormat, exists: existingTags.has(this.urlToTag(url)) }))
+      const items: ParsedItem[] = []
+      const urls = new Set(this.importRawText.split('\n').map(line => line.trim()))
+      for (const url of urls) {
+        if (!/^https?:\/\//i.test(url)) continue
+        // Only the path determines the format. Keep signed URLs intact.
+        let parsed: URL
+        try {
+          parsed = new URL(url)
+        } catch {
+          continue
+        }
+        const filename = parsed.pathname.split('/').pop() ?? ''
+        const tag = filename.replace(/\.[^.]+$/, '') || parsed.hostname
+        const lower = filename.toLowerCase()
+        const format = lower.endsWith('.srs') ? 'binary' : lower.endsWith('.json') ? 'source' : undefined
+        items.push({ tag, url, format })
+      }
+      this.parsedText = this.importRawText
+      this.parsedItems = items
     },
     save() {
       const toAdd = this.importPreview.filter(i => !i.exists).map(item => {
@@ -278,7 +297,7 @@ export default {
         if (this.importInterval > 0) rs.update_interval = this.importInterval + 'd'
         return rs
       })
-      this.$emit('save', toAdd)
+      if (toAdd.length) this.$emit('save', toAdd)
     },
     async onFileUpload(event: Event) {
       const file = (event.target as HTMLInputElement).files?.[0]

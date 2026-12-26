@@ -704,8 +704,10 @@ export default {
     import: {
       title: "批次匯入規則集",
       rulesTitle: "匯入規則",
-      urlsHint: "每行一個網址。標籤會依檔名（不含副檔名）決定。",
-      fileHint: "上傳含網址的 .txt 檔案，每行一個。",
+      fallbackFormat: "備用格式",
+      urlsHint: "每行輸入一個網址。標籤取自檔名。",
+      fileHint: "上傳每行包含一個網址的 .txt 檔案。",
+      formatHelp: "系統將 .srs 識別為二進位格式，將 .json 識別為原始格式。請為其他網址選擇備用格式，再檢查預覽。每個新標籤只匯入第一筆記錄。",
       jsonHint: "貼上含 rules 及／或 rule_set 陣列的 JSON 物件。可貼上整個 \"route\" 區塊：{'{'}...{'}'} 或僅其內容。",
       fileJsonHint: "上傳含 route 區塊的 .json 檔案。",
       urlHint: "填入 JSON 檔案的直接連結（例如 GitHub raw 連結）。",
