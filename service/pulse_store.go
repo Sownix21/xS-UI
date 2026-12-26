@@ -53,6 +53,7 @@ type pulseStore struct {
 	geo        geoFiles
 	write      sync.Mutex
 	lastBucket int64
+	ranking    pulseRanking
 }
 
 var localPulse struct {
@@ -93,6 +94,12 @@ func openPulseStore(dir string) (*pulseStore, error) {
  CREATE TABLE IF NOT EXISTS paths (
  bucket INTEGER,asn INTEGER,isp TEXT,org TEXT,country TEXT,region TEXT,lat INTEGER,lon INTEGER,located INTEGER,
  inbound TEXT,protocol TEXT,transport TEXT,opened INTEGER,closed INTEGER,early INTEGER,replied INTEGER,up INTEGER,down INTEGER,duration INTEGER,
+ PRIMARY KEY(bucket,asn,isp,org,country,region,lat,lon,located,inbound,protocol,transport)) WITHOUT ROWID;
+ CREATE INDEX IF NOT EXISTS pulse_asn_bucket ON paths(asn,bucket);
+ CREATE TABLE IF NOT EXISTS diagnostics (
+ bucket INTEGER,asn INTEGER,isp TEXT,org TEXT,country TEXT,region TEXT,lat INTEGER,lon INTEGER,located INTEGER,
+ inbound TEXT,protocol TEXT,transport TEXT,auth INTEGER,failed INTEGER,handshakes INTEGER,tls_us INTEGER,
+ sockets INTEGER,rtt_us INTEGER,retrans INTEGER,segments INTEGER,
  PRIMARY KEY(bucket,asn,isp,org,country,region,lat,lon,located,inbound,protocol,transport)) WITHOUT ROWID;
  CREATE TABLE IF NOT EXISTS incidents (bucket INTEGER,asn INTEGER,isp TEXT,inbound TEXT,protocol TEXT,kind TEXT,opened INTEGER,closed INTEGER,early INTEGER,baseline INTEGER,
  PRIMARY KEY(bucket,asn,inbound,protocol,kind)) WITHOUT ROWID;`)
@@ -144,7 +151,7 @@ func ConfigurePulse(days int, monthly bool, download bool) error {
 	return s.configure(days, monthly)
 }
 func prunePulse(tx *sql.Tx, cutoff int64) error {
-	for _, statement := range []string{"DELETE FROM samples WHERE at<?", "DELETE FROM paths WHERE bucket<?", "DELETE FROM incidents WHERE bucket<?", "DELETE FROM episodes WHERE bucket<?"} {
+	for _, statement := range []string{"DELETE FROM samples WHERE at<?", "DELETE FROM paths WHERE bucket<?", "DELETE FROM diagnostics WHERE bucket<?", "DELETE FROM incidents WHERE bucket<?", "DELETE FROM episodes WHERE bucket<?"} {
 		if _, err := tx.Exec(statement, cutoff); err != nil {
 			return err
 		}
@@ -158,7 +165,7 @@ func (s *pulseStore) aggregate(paths map[core.PathKey]core.PathMetrics) map[path
 	s.geo.RLock()
 	defer s.geo.RUnlock()
 	for k, v := range paths {
-		if v.Opened == 0 && v.Closed == 0 && v.Up == 0 && v.Down == 0 {
+		if v.Opened == 0 && v.Closed == 0 && v.Up == 0 && v.Down == 0 && v.Diagnostics == (core.Diagnostics{}) {
 			continue
 		}
 		l, ok := labels[k.Source]
@@ -175,6 +182,7 @@ func (s *pulseStore) aggregate(paths map[core.PathKey]core.PathMetrics) map[path
 		m.Up += v.Up
 		m.Down += v.Down
 		m.DurationMS += v.DurationMS
+		m.Add(v.Diagnostics)
 		groups[key] = m
 	}
 	return groups
@@ -208,7 +216,23 @@ func (s *pulseStore) save(p Sample, running bool, paths map[core.PathKey]core.Pa
 			return err
 		}
 		defer stmt.Close()
+		diag, err := tx.Prepare(`INSERT INTO diagnostics VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+ ON CONFLICT DO UPDATE SET auth=auth+excluded.auth,failed=failed+excluded.failed,handshakes=handshakes+excluded.handshakes,
+ tls_us=tls_us+excluded.tls_us,sockets=sockets+excluded.sockets,rtt_us=rtt_us+excluded.rtt_us,
+ retrans=retrans+excluded.retrans,segments=segments+excluded.segments`)
+		if err != nil {
+			return err
+		}
+		defer diag.Close()
 		for k, m := range groups {
+			if m.Diagnostics != (core.Diagnostics{}) {
+				if _, err = diag.Exec(bucket, k.ASN, k.ISP, k.Organization, k.Country, k.Region, k.Lat, k.Lon, k.Located, k.Inbound, k.Protocol, k.Transport, m.AuthFailures, m.TLSFailures, m.TLSCount, m.TLSMicros, m.TCPSamples, m.RTTMicros, m.Retransmits, m.Segments); err != nil {
+					return err
+				}
+			}
+			if m.Opened == 0 && m.Closed == 0 && m.Up == 0 && m.Down == 0 {
+				continue
+			}
 			if _, err = stmt.Exec(bucket, k.ASN, k.ISP, k.Organization, k.Country, k.Region, k.Lat, k.Lon, k.Located, k.Inbound, k.Protocol, k.Transport, m.Opened, m.Closed, m.Early, m.Replied, m.Up, m.Down, m.DurationMS); err != nil {
 				return err
 			}
@@ -299,15 +323,21 @@ func (s *pulseStore) report(hours int, now int64) (v networkView, err error) {
 	}
 	v.Since = (now - int64(min(max(hours, 1), v.Days*24))*3600) / pulseStep * pulseStep
 	rows, err := s.db.Query(`SELECT asn,isp,org,country,region,lat,lon,located,inbound,protocol,transport,
- SUM(opened),SUM(closed),SUM(early),SUM(replied),SUM(up),SUM(down),SUM(duration)
- FROM paths WHERE bucket>=? GROUP BY asn,isp,org,country,region,lat,lon,located,inbound,protocol,transport ORDER BY SUM(opened) DESC`, v.Since)
+ SUM(opened),SUM(closed),SUM(early),SUM(replied),SUM(up),SUM(down),SUM(duration),
+ SUM(auth),SUM(failed),SUM(handshakes),SUM(tls_us),SUM(sockets),SUM(rtt_us),SUM(retrans),SUM(segments)
+ FROM (
+ SELECT *,0 auth,0 failed,0 handshakes,0 tls_us,0 sockets,0 rtt_us,0 retrans,0 segments FROM paths WHERE bucket>=?1
+ UNION ALL
+ SELECT bucket,asn,isp,org,country,region,lat,lon,located,inbound,protocol,transport,0,0,0,0,0,0,0,
+ auth,failed,handshakes,tls_us,sockets,rtt_us,retrans,segments FROM diagnostics WHERE bucket>=?1
+ ) GROUP BY asn,isp,org,country,region,lat,lon,located,inbound,protocol,transport ORDER BY SUM(opened) DESC`, v.Since)
 	if err != nil {
 		return v, err
 	}
 	defer rows.Close()
 	for rows.Next() {
 		var r pathReport
-		if err := rows.Scan(&r.ASN, &r.ISP, &r.Organization, &r.Country, &r.Region, &r.Lat, &r.Lon, &r.Located, &r.Inbound, &r.Protocol, &r.Transport, &r.Opened, &r.Closed, &r.Early, &r.Replied, &r.Up, &r.Down, &r.DurationMS); err != nil {
+		if err := rows.Scan(&r.ASN, &r.ISP, &r.Organization, &r.Country, &r.Region, &r.Lat, &r.Lon, &r.Located, &r.Inbound, &r.Protocol, &r.Transport, &r.Opened, &r.Closed, &r.Early, &r.Replied, &r.Up, &r.Down, &r.DurationMS, &r.AuthFailures, &r.TLSFailures, &r.TLSCount, &r.TLSMicros, &r.TCPSamples, &r.RTTMicros, &r.Retransmits, &r.Segments); err != nil {
 			return v, err
 		}
 		v.Paths = append(v.Paths, r)

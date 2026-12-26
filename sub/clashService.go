@@ -86,7 +86,7 @@ func scalar(v interface{}) interface{} {
 	return nil
 }
 
-func (s *ClashService) GetClash(subId string, scope ...string) (*string, []string, error) {
+func (s ClashService) GetClash(subId string, scope ...string) (*string, []string, error) {
 
 	client, inDatas, err := s.getData(subId)
 	if err != nil {
@@ -537,6 +537,11 @@ func (s *ClashService) ConvertToClashMeta(outbounds *[]map[string]interface{}, b
 		return "", err
 	}
 
+	reserved := clashKnownNames(output["proxies"], proxyGroupList(output["proxy-groups"]))
+	for _, tag := range []string{"DIRECT", "REJECT", "PASS", "REJECT-DROP", "GLOBAL", "Proxy", "Auto"} {
+		reserved[tag] = true
+	}
+	renameClash(output, s.names.resolve(reserved))
 	result, err := yaml.Marshal(output)
 	if err != nil {
 		return "", err

@@ -196,6 +196,14 @@
       </div>
       <div class="tools">
         <h3>{{ t('compare') }}</h3>
+        <v-switch
+          v-model="diagnostics"
+          :label="t('pathDiagnostics')"
+          color="primary"
+          hide-details
+          class="flex-grow-0"
+        />
+        <HelpTip :text="t('diagnosticsHelp')" />
         <v-spacer />
         <v-select
           v-model="dimension"
@@ -206,7 +214,53 @@
         />
       </div>
       <small>{{ t('since',{time:time(report.Since)}) }}</small>
-      <v-table density="comfortable">
+      <v-table
+        v-if="diagnostics"
+        density="comfortable"
+        class="diagnostics"
+      >
+        <thead>
+          <tr>
+            <th>{{ t(dimension) }}</th><th>{{ t('quality') }}</th><th>{{ t('signals') }}</th>
+            <th>{{ t('authFailures') }}</th><th>{{ t('tlsFailed') }}</th><th>{{ t('handshake') }}</th>
+            <th>TCP RTT</th><th>{{ t('retrans') }}</th><th>{{ t('Early') }}</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr
+            v-for="r in pageRows"
+            :key="r.label"
+          >
+            <td><bdi>{{ r.label }}</bdi></td>
+            <td><bdi>{{ quality(r)===null?'—':quality(r)+'/100' }}</bdi></td>
+            <td>
+              <div v-if="!signals(r).length">
+                {{ r.Closed>=20?t('normal'):t('limited') }}
+              </div>
+              <div
+                v-for="signal in signals(r)"
+                :key="signal"
+                class="text-warning"
+              >
+                {{ t(signal) }}
+              </div>
+            </td>
+            <td>{{ r.AuthFailures || '—' }}</td>
+            <td><bdi>{{ r.TLSFailures+r.TLSCount ? r.TLSFailures+'/'+(r.TLSFailures+r.TLSCount) : '—' }}</bdi></td>
+            <td><bdi>{{ meanMS(r.TLSMicros,r.TLSCount) }}</bdi></td>
+            <td>
+              <bdi>{{ meanMS(r.RTTMicros,r.TCPSamples) }}</bdi>
+              <small v-if="r.TCPSamples"> ({{ r.TCPSamples }})</small>
+            </td>
+            <td><bdi>{{ r.Segments ? r.Retransmits+'/'+r.Segments : '—' }}</bdi></td>
+            <td><bdi>{{ percent(r.Early,r.Closed) }}</bdi></td>
+          </tr>
+        </tbody>
+      </v-table>
+      <v-table
+        v-else
+        density="comfortable"
+      >
         <thead><tr><th>{{ t(dimension) }}</th><th>{{ t('Opened') }}</th><th>{{ t('Closed') }}</th><th>{{ t('download') }}</th><th>{{ t('Early') }}</th><th>{{ t('average') }}</th><th>↑ MiB</th><th>↓ MiB</th></tr></thead>
         <tbody>
           <tr
@@ -242,7 +296,7 @@ import Http from '@/plugins/httputil'
 import {operation} from '@/plugins/operations'
 import HealthTrend from './HealthTrend.vue'
 import HeatMap from './HeatMap.vue'
-import {percent,point,provider as rawProvider,summarize,assessment,issueKey,type PathRow,type Health} from './metrics'
+import {quality,signals,meanMS,percent,point,provider as rawProvider,summarize,assessment,issueKey,type PathRow,type Health} from './metrics'
 
 interface Incident extends Pick<PathRow,'ASN'|'ISP'|'Inbound'|'Protocol'|'Closed'|'Early'> {
   Time:number
@@ -295,6 +349,7 @@ const groups={
   byProtocol:(r:PathRow)=>provider(r)+' · '+protocol(r),
   owner:(r:PathRow)=>r.Organization||provider(r),
 }
+const diagnostics=ref(false)
 const dimension=ref<keyof typeof groups>('isp')
 const selected=ref('')
 const expanded=ref(false)
@@ -368,4 +423,6 @@ article{padding-block:12px;border-top:1px solid rgba(var(--v-theme-on-surface),.
 small,p{opacity:.83;line-height:1.55}
 th,td{white-space:nowrap;font-variant-numeric:tabular-nums}
 @media(max-width:850px){.analysis{grid-template-columns:minmax(0,1fr)}}
+ .diagnostics :deep(th), .diagnostics bdi {white-space:nowrap}
+.diagnostics td:nth-child(3){min-width:13rem;white-space:normal;padding-block:8px}
 </style>

@@ -4,6 +4,7 @@ import (
 	"context"
 	"net"
 	"os"
+	"time"
 
 	"github.com/Sownix21/xS-UI/core/usersession"
 
@@ -35,6 +36,7 @@ var (
 )
 
 type Inbound struct {
+	probe usersession.Probe
 	inbound.Adapter
 	router                   adapter.ConnectionRouterEx
 	logger                   log.ContextLogger
@@ -52,6 +54,7 @@ type Inbound struct {
 
 func NewInbound(ctx context.Context, router adapter.Router, logger log.ContextLogger, tag string, options option.TrojanInboundOptions) (adapter.Inbound, error) {
 	inbound := &Inbound{
+		probe:   usersession.NewProbe(router, tag, "trojan"),
 		Adapter: inbound.NewAdapter(C.TypeTrojan, tag),
 		router:  router,
 		logger:  logger,
@@ -188,7 +191,9 @@ func (h *Inbound) NewConnection(ctx context.Context, conn net.Conn, metadata ada
 		return
 	}
 	if h.tlsConfig != nil && h.transport == nil {
+		started := time.Now()
 		tlsConn, err := tls.ServerHandshake(ctx, conn, h.tlsConfig)
+		h.probe.TLS(metadata.Source.Addr, started, err)
 		if err != nil {
 			N.CloseOnHandshakeFailure(conn, onClose, err)
 			h.logger.ErrorContext(ctx, E.Cause(err, "process connection from ", metadata.Source, ": TLS handshake"))
@@ -198,6 +203,9 @@ func (h *Inbound) NewConnection(ctx context.Context, conn net.Conn, metadata ada
 	}
 	err := h.service.NewConnection(adapter.WithContext(ctx, &metadata), conn, metadata.Source, onClose)
 	if err != nil {
+		if h.probe.Rejected(metadata.Source.Addr, err) {
+			err = E.New("authentication failed")
+		}
 		N.CloseOnHandshakeFailure(conn, onClose, err)
 		h.logger.ErrorContext(ctx, E.Cause(err, "process connection from ", metadata.Source))
 	}

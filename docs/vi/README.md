@@ -51,6 +51,14 @@ Khi có giới hạn thiết bị, mỗi lần tải đăng ký sẽ ghi giá tr
 
 Pulse so sánh phiên và chỗ giữ mỗi 30 giây. Phiên yên lặng vẫn có thể hoạt động. Trong mạng và bản đồ, cài DB-IP Lite cho ASN và thành phố. Chọn lưu 1–90 ngày và tùy chọn tải hằng tháng. So sánh nhà mạng theo đầu vào, giao thức và số lần ngắt sớm. Mẫu nhỏ hoặc máy chủ trung gian có thể làm lệch kết quả. Vị trí chỉ gần đúng.
 
+### Thứ tự, tương thích và tên nút đăng ký
+
+1. Cài cơ sở ASN trong **Pulse → Mạng và bản đồ** và chờ thu thập dữ liệu. Trong **Cài đặt → Đăng ký**, bật xếp theo chất lượng ISP và lưu. Mỗi lần cập nhật, IP yêu cầu xác định ISP. Với proxy ngược, chỉ khai báo proxy tin cậy và khởi động lại bảng điều khiển. Tải qua VPN có thể nhận diện mạng của lối ra.
+2. Mặc định tắt. Trong sáu giờ gần nhất, mỗi đầu vào cần 20 phiên đã đóng thuộc ít nhất hai khoảng năm phút hoàn chỉnh và hoạt động trong giờ qua. Chênh lệch từ 10 điểm sẽ nâng thứ hạng. Liên kết ngoài và nút thiếu mẫu giữ nguyên vị trí. Khi có sự cố, thiếu dữ liệu hoặc Pulse bận, thứ tự gốc được giữ. Ứng dụng vẫn chọn máy chủ.
+3. URL JSON không đổi. Ứng dụng sing-box chính thức từ 1.15 dùng tên phương thức phân mảnh TLS. Bản cũ dùng trường logic. Trước 1.14, đường tải đơn giản được chuyển đổi và nút không tương thích như Realm hoặc Gecko bị bỏ qua. Nếu không còn nút hoặc không giữ được tùy chọn HTTP bắt buộc, cập nhật ứng dụng. Hiddify và bản không xác định dùng JSON tiêu chuẩn. Kiểm tra mẫu tùy chỉnh riêng.
+4. Trong **Tên nút đăng ký**, chọn khách và đầu vào để xem trước. Ví dụ `{USERNAME} · {INBOUND} · {PROTOCOL}`. Ưu tiên đầu vào, nhóm rồi mặc định. Để trống để khôi phục tên gốc. Lưu và làm mới đăng ký. `{GROUP}` và `{REMARK}` có thể lộ nhãn nội bộ. `{INDEX}` bắt đầu từ 1, `{REMAINING}` dùng GiB và `{EXPIRY}` dùng ngày UTC. Đổi tên có thể làm mất lựa chọn đã lưu.
+5. Trong **Pulse → Mạng và bản đồ → Chẩn đoán**, chọn thời gian, lọc ISP và nhóm theo đầu vào hoặc giao thức. Điểm cần 20 phiên đóng, gồm phản hồi 60% và tránh ngắt trước 10 giây khi chưa tải xuống 40%. Linux hiển thị RTT và truyền lại trên socket TCP đo được. TLS trực tiếp đo VLESS, VMess, Trojan, AnyTLS và HTTP. Từ chối đăng nhập rõ ràng được đếm trên các giao thức này trừ VMess. Gạch ngang là chưa ghi nhận. Dấu hiệu chỉ để tham khảo. Lịch sử lưu riêng ngoài bản sao lưu.
+
 ## Quy tắc địa lý
 
 Trong **Quy tắc** hoặc **DNS**, tắt một quy tắc để bỏ qua mà vẫn giữ vị trí của nó. Bạn vẫn không thể xóa kết nối đầu ra hay máy chủ DNS mà quy tắc tham chiếu. Kéo tay nắm hoặc dùng mũi tên để đổi thứ tự ưu tiên. Mỗi thay đổi được lưu ngay. Hệ thống kiểm tra quy tắc trước khi bật lại. Các quy tắc cũ vẫn bật sau khi nâng cấp. API nhận `enable: false` hoặc `enable: true`. Nếu bỏ qua `enable`, trạng thái cũ được giữ khi sửa và quy tắc mới mặc định bật.

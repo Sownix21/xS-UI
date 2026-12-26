@@ -92,6 +92,8 @@ var defaultValueMap = map[string]string{
 	"subEncode":          "true",
 	"subShowInfo":        "false",
 	"subRemarkPrefix":    "true",
+	"subNames":           "",
+	"subPulseOrder":      "false",
 	"subURI":             "",
 	"subDashboardTheme":  "glass",
 	"subJsonExt":         "",
@@ -629,6 +631,14 @@ func (s *SettingService) Save(tx *gorm.DB, data json.RawMessage) error {
 		obj = normalizeSettingValue(obj)
 
 		switch key {
+		case "subNames":
+			if _, err := ParseNodeNames(obj); err != nil {
+				return err
+			}
+		case "subPulseOrder":
+			if obj != "true" && obj != "false" {
+				return common.NewError("invalid subPulseOrder")
+			}
 		case "trustedProxies":
 			normalized, err := normalizeTrustedProxies(obj)
 			if err != nil {

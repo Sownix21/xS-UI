@@ -44,11 +44,14 @@ const defaultJson = `
 `
 
 type JsonService struct {
+	names   naming
+	version int
+	scores  map[string]int
 	service.SettingService
 	LinkService
 }
 
-func (j *JsonService) GetJson(subId string, scope ...string) (*string, []string, error) {
+func (j JsonService) GetJson(subId string, scope ...string) (*string, []string, error) {
 	var jsonConfig map[string]interface{}
 
 	client, inDatas, err := j.getData(subId)
@@ -69,6 +72,9 @@ func (j *JsonService) GetJson(subId string, scope ...string) (*string, []string,
 	*outbounds = append(*outbounds, extOutbounds...)
 	*outTags = append(*outTags, extTags...)
 
+	if err := versionedNodes(j.version, outbounds, outTags); err != nil {
+		return nil, nil, err
+	}
 	j.addDefaultOutbounds(outbounds, outTags)
 
 	err = json.Unmarshal([]byte(defaultJson), &jsonConfig)
@@ -83,6 +89,12 @@ func (j *JsonService) GetJson(subId string, scope ...string) (*string, []string,
 		return nil, nil, err
 	}
 
+	if j.version > 0 && j.version < 14 {
+		if err := legacyDownloads(jsonConfig); err != nil {
+			return nil, nil, err
+		}
+	}
+	renameJSON(jsonConfig, *outbounds, j.names.resolve(outboundTagSet(*outbounds)))
 	result, _ := json.MarshalIndent(jsonConfig, "", "  ")
 	resultStr := string(result)
 
@@ -165,12 +177,14 @@ func (j *JsonService) subscriptionOutbounds(client *model.Client, inbounds []*mo
 	if err != nil {
 		return nil, nil, err
 	}
+	j.names = naming{patterns: j.NodeNames(), client: client, aliases: map[string]string{}}
 	return j.getOutbounds(client.Config, inbounds, nodeRemark(&j.SettingService, client), domain)
 }
 
 func (j *JsonService) getOutbounds(clientConfig json.RawMessage, inbounds []*model.Inbound, clientRemark, domain string) (*[]map[string]interface{}, *[]string, error) {
 	var outbounds []map[string]interface{}
 	var configs map[string]interface{}
+	var owners []string
 	var outTags []string
 	takenTags := make(map[string]bool)
 
@@ -182,6 +196,7 @@ func (j *JsonService) getOutbounds(clientConfig json.RawMessage, inbounds []*mod
 		if len(inData.OutJson) < 5 {
 			continue
 		}
+		start := len(outTags)
 		var outbound map[string]interface{}
 		err = json.Unmarshal(inData.OutJson, &outbound)
 		if err != nil {
@@ -313,6 +328,17 @@ func (j *JsonService) getOutbounds(clientConfig json.RawMessage, inbounds []*mod
 				}
 			}
 		}
+		j.names.record(inData.Tag, outbounds[start:])
+		if len(j.scores) > 1 {
+			for range len(outTags) - start {
+				owners = append(owners, inData.Tag)
+			}
+		}
+	}
+	if len(j.scores) > 1 {
+		order := rankedOrder(owners, j.scores)
+		outbounds = reorder(outbounds, order)
+		outTags = reorder(outTags, order)
 	}
 	return &outbounds, &outTags, nil
 }

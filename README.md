@@ -94,6 +94,10 @@ Choose your operating system in Application Center. Install the recommended clie
 
 The bot and dashboard list compatible apps under the same format. The dashboard filters downloads by operating system. App-specific QR codes, installation notes and protocol filters remain available. **Upgrading Hiddify profiles** — replace the retired `?format=hiddify` with `?format=json`, keeping the same token and any `&app=…` filter. A bare URL already detects Hiddify.
 
+### Subscription delivery and Pulse diagnostics
+
+Use **Settings → Subscription** to preview node names by client, group and inbound or enable ISP health ordering. Pulse needs a local ASN database and recent traffic. In **Pulse → Networks & map → Diagnostics**, compare replies, short sessions, TLS handshakes and available Linux TCP measurements. Recognized sing-box versions receive compatible JSON adjustments on the same URL. See [setup, version limits and scoring](docs/en/README.md#subscription-order-compatibility-and-names).
+
 ### Sales and invoices
 
 Under **Settings → xS-Pay**, enable the gateway, then allow **Telegram** and **Subscriber dashboard** on the offer. Include Kartik in its allowed methods or leave the list empty for all eligible methods. Subscribers choose the provider in the bot. Kartik opens its hosted payment page, while manual transfers use the configured proof instructions. See the [payment guide](frontend/payments.md).

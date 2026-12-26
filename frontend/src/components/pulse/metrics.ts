@@ -1,4 +1,6 @@
-export interface PathStats {
+const diagnosticKeys = ['AuthFailures','TLSFailures','TLSCount','TLSMicros','TCPSamples','RTTMicros','Retransmits','Segments'] as const
+type Counters = Record<typeof diagnosticKeys[number],number>
+export interface PathStats extends Partial<Counters> {
   Opened: number
   Closed: number
   Early: number
@@ -20,12 +22,27 @@ export interface PathRow extends PathStats {
   Protocol: string
   Transport: string
 }
-export type Summary = PathStats & { label: string }
+export type Summary = PathStats & Counters & { label: string }
+export function quality(row:PathStats) {
+  return row.Closed < 20 ? null : Math.round((60*row.Replied+40*(row.Closed-row.Early))/row.Closed)
+}
+export function signals(row:Summary) {
+  const hints:string[]=[]
+  if (row.AuthFailures) hints.push('authSignal')
+  if (row.TLSFailures>=5 && row.TLSFailures*5>=row.TLSCount+row.TLSFailures) hints.push('tlsSignal')
+  if (row.TCPSamples>=5 && row.Segments>=100 && row.Retransmits*20>=row.Segments) hints.push('lossSignal')
+  if (row.TCPSamples>=5 && row.RTTMicros/row.TCPSamples>=300000) hints.push('rttSignal')
+  if (row.Closed>=20 && row.Early*4>=row.Closed) hints.push('earlySignal')
+  return hints
+}
+export const meanMS=(us:number,n:number)=>n ? (us/n/1000).toFixed(1)+' ms' : '—'
+
 export function summarize(rows: PathRow[], key: (row:PathRow)=>string) {
   const sums = new Map<string, Summary>()
   for (const row of rows) {
     const label = key(row)
-    const group = sums.get(label) ?? { label, Opened:0, Closed:0, Early:0, Replied:0, Up:0, Down:0, DurationMS:0 }
+    const group = sums.get(label) ?? { label, Opened:0, Closed:0, Early:0, Replied:0, Up:0, Down:0, DurationMS:0, AuthFailures:0,TLSFailures:0,TLSCount:0,TLSMicros:0,TCPSamples:0,RTTMicros:0,Retransmits:0,Segments:0 }
+    for (const key of diagnosticKeys) group[key]+=row[key]??0
     group.Opened += row.Opened
     group.Closed += row.Closed
     group.Early += row.Early

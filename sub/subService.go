@@ -16,6 +16,7 @@ import (
 )
 
 type SubService struct {
+	scores map[string]int
 	service.SettingService
 	LinkService
 }
@@ -87,8 +88,10 @@ func (s *SubService) subscriptionLinks(client *model.Client) (json.RawMessage, e
 		return nil, err
 	}
 	remark := nodeRemark(&s.SettingService, client)
+	types := map[string]string{}
 	replacements := make(map[string][]string)
 	for _, inbound := range inbounds {
+		types[inbound.Tag] = inbound.Type
 		if !inbound.Enable {
 			replacements[inbound.Tag] = nil
 			continue
@@ -121,6 +124,16 @@ func (s *SubService) subscriptionLinks(client *model.Client) (json.RawMessage, e
 			result = append(result, Link{Type: "local", Remark: link.Remark, Uri: uri})
 		}
 		replacements[link.Remark] = nil
+	}
+	naming{patterns: s.NodeNames(), client: client}.links(result, types)
+	if len(s.scores) > 1 {
+		owners := make([]string, len(result))
+		for i, l := range result {
+			if l.Type == "local" {
+				owners[i] = l.Remark
+			}
+		}
+		result = reorder(result, rankedOrder(owners, s.scores))
 	}
 	return json.Marshal(result)
 }

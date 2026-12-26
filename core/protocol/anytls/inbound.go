@@ -4,6 +4,7 @@ import (
 	"context"
 	"net"
 	"strings"
+	"time"
 
 	"github.com/Sownix21/xS-UI/core/usersession"
 
@@ -31,6 +32,7 @@ func RegisterInbound(registry *inbound.Registry) {
 }
 
 type Inbound struct {
+	probe usersession.Probe
 	inbound.Adapter
 	tlsConfig tls.ServerConfig
 	router    adapter.ConnectionRouterEx
@@ -44,6 +46,7 @@ type Inbound struct {
 
 func NewInbound(ctx context.Context, router adapter.Router, logger log.ContextLogger, tag string, options option.AnyTLSInboundOptions) (adapter.Inbound, error) {
 	inbound := &Inbound{
+		probe:   usersession.NewProbe(router, tag, "anytls"),
 		Adapter: inbound.NewAdapter(C.TypeAnyTLS, tag),
 		router:  uot.NewRouter(router, logger),
 		logger:  logger,
@@ -117,7 +120,9 @@ func (h *Inbound) NewConnection(ctx context.Context, conn net.Conn, metadata ada
 		return
 	}
 	if h.tlsConfig != nil {
+		started := time.Now()
 		tlsConn, err := tls.ServerHandshake(ctx, conn, h.tlsConfig)
+		h.probe.TLS(metadata.Source.Addr, started, err)
 		if err != nil {
 			N.CloseOnHandshakeFailure(conn, onClose, err)
 			h.logger.ErrorContext(ctx, E.Cause(err, "process connection from ", metadata.Source, ": TLS handshake"))
@@ -137,6 +142,9 @@ func (h *Inbound) NewConnection(ctx context.Context, conn net.Conn, metadata ada
 	ctx = context.WithValue(ctx, sessionKey{}, session)
 	err := h.service.NewConnection(adapter.WithContext(ctx, &metadata), conn, metadata.Source, onClose)
 	if err != nil {
+		if h.probe.Rejected(metadata.Source.Addr, err) {
+			err = E.New("authentication failed")
+		}
 		N.CloseOnHandshakeFailure(conn, onClose, err)
 		h.logger.ErrorContext(ctx, E.Cause(err, "process connection from ", metadata.Source))
 	}

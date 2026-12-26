@@ -77,15 +77,20 @@ func (s *SubHandler) subs(c *gin.Context) {
 	if v, ok := c.Get("scope"); ok {
 		scope = v.([]string)
 	}
+	// These are request-local copies. Concurrent refreshes may come from different ISPs.
+	scores := s.SettingService.SubscriptionScores(c.Request.Context(), c.ClientIP())
+	links, native, clash := s.SubService, s.JsonService, s.ClashService
+	links.scores, native.scores, clash.JsonService.scores = scores, scores, scores
+	native.version = singVersion(c.Request.UserAgent())
 	switch {
 	case format == "json":
-		result, headers, err = s.JsonService.GetJson(subId, scope...)
+		result, headers, err = native.GetJson(subId, scope...)
 	case format == "clash":
-		result, headers, err = s.ClashService.GetClash(subId, scope...)
+		result, headers, err = clash.GetClash(subId, scope...)
 	case format == "happ":
-		result, headers, err = s.SubService.getSubs(subId, happLinks, scope...)
+		result, headers, err = links.getSubs(subId, happLinks, scope...)
 	case format == "links" || format == "ghostlane":
-		result, headers, err = s.SubService.getSubs(subId, nil, scope...)
+		result, headers, err = links.getSubs(subId, nil, scope...)
 	}
 	if err != nil || result == nil {
 		logger.Error(err)

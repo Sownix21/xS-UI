@@ -335,6 +335,29 @@
               />
             </v-col>
           </v-row>
+          <v-row align="center">
+            <v-col
+              cols="12"
+              md="4"
+              class="d-flex align-center ga-2"
+            >
+              <v-switch
+                v-model="settings.subPulseOrder"
+                true-value="true"
+                false-value="false"
+                color="primary"
+                :label="$t('setting.subPulseOrder')"
+                hide-details
+              />
+              <HelpTip :text="$t('setting.subPulseHelp')" />
+            </v-col>
+            <v-col cols="12">
+              <NodeNames
+                v-model="settings.subNames"
+                :prefix="subRemarkPrefix"
+              />
+            </v-col>
+          </v-row>
           <v-row>
             <v-col
               cols="12"
@@ -518,6 +541,7 @@
 </template>
 
 <script lang="ts" setup>
+import NodeNames from '@/components/NodeNames.vue'
 import AppCenterSettings from '@/components/AppCenterSettings.vue'
 import AlertSettings from '@/components/AlertSettings.vue'
 import router from '@/router'
@@ -566,6 +590,8 @@ const settings = ref({
 	subEncode: "true",
 	subShowInfo: "false",
 	subRemarkPrefix: "true",
+  subPulseOrder: "false",
+  subNames: "",
 	subURI: "",
 	subCustomHeaders: "",
   subDashboardTheme: "glass",

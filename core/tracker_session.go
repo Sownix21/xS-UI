@@ -49,6 +49,7 @@ type Session struct {
 	closer                 io.Closer
 	protocol               string
 	sampledUp, sampledDown int64
+	tcp                    Diagnostics
 }
 
 // SessionInfo is the snapshot handed to the API; the live atomics stay inside.
@@ -518,6 +519,7 @@ type sessionConn struct {
 
 func (c *sessionConn) Close() error {
 	c.closeOnce.Do(func() {
+		c.session.tcp = tcpMetrics(c.ExtendedConn, c.session.Source.Addr)
 		c.tracker.leave(c.session)
 	})
 	return c.ExtendedConn.Close()

@@ -50,6 +50,17 @@ func (s *Server) initRouter() (http.Handler, error) {
 	}
 
 	engine := gin.Default()
+	trusted, err := s.GetTrustedProxies()
+	if err != nil {
+		return nil, err
+	}
+	cidrs := make([]string, 0, len(trusted))
+	for _, network := range trusted {
+		cidrs = append(cidrs, network.String())
+	}
+	if err = engine.SetTrustedProxies(cidrs); err != nil {
+		return nil, err
+	}
 	engine.Use(middleware.BufferResponse, gzip.Gzip(gzip.DefaultCompression))
 
 	customHeadersStr, err := s.SettingService.GetSubCustomHeaders()

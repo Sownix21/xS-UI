@@ -1,6 +1,6 @@
 import { pulseMessages } from '@/locales/pulse'
 import { describe, expect, it } from 'vitest'
-import { assessment, heatCells, percent, provider, summarize, type PathRow } from './metrics'
+import { quality, signals, meanMS, assessment, heatCells, percent, provider, summarize, type PathRow } from './metrics'
 
 const row: PathRow = {
   ASN:197207, ISP:'MCI', Organization:'', Country:'IR', Region:'Tehran',
@@ -37,4 +37,13 @@ it('keeps all Pulse messages and placeholders available across locales', () => {
   for(const messages of Object.values(pulseMessages)){
     expect(shape(messages)).toEqual(shape(pulseMessages.en))
   }
+})
+
+it('reports weighted measurements and keeps missing telemetry distinct from zero',()=>{
+  const [sample]=summarize([row,{...row, TCPSamples:5, RTTMicros:1600000, AuthFailures:1, Segments:200, Retransmits:15}],provider)
+  expect(quality(row)).toBeNull()
+  expect(quality(sample)).toBe(74)
+  expect(meanMS(sample.RTTMicros,sample.TCPSamples)).toBe('320.0 ms')
+  expect(meanMS(0,0)).toBe('—')
+  expect(signals(sample)).toEqual(['authSignal','lossSignal','rttSignal'])
 })

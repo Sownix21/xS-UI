@@ -4,6 +4,7 @@ import (
 	"context"
 	"net"
 	"os"
+	"time"
 
 	"github.com/Sownix21/xS-UI/core/usersession"
 
@@ -37,6 +38,7 @@ func RegisterInbound(registry *inbound.Registry) {
 var _ adapter.TCPInjectableInbound = (*Inbound)(nil)
 
 type Inbound struct {
+	probe usersession.Probe
 	inbound.Adapter
 	ctx       context.Context
 	router    adapter.ConnectionRouterEx
@@ -52,6 +54,7 @@ type Inbound struct {
 
 func NewInbound(ctx context.Context, router adapter.Router, logger log.ContextLogger, tag string, options option.VMessInboundOptions) (adapter.Inbound, error) {
 	inbound := &Inbound{
+		probe:   usersession.NewProbe(router, tag, "vmess"),
 		Adapter: inbound.NewAdapter(C.TypeVMess, tag),
 		ctx:     ctx,
 		router:  uot.NewRouter(router, logger),
@@ -170,7 +173,9 @@ func (h *Inbound) NewConnection(ctx context.Context, conn net.Conn, metadata ada
 		return
 	}
 	if h.tlsConfig != nil && h.transport == nil {
+		started := time.Now()
 		tlsConn, err := tls.ServerHandshake(ctx, conn, h.tlsConfig)
+		h.probe.TLS(metadata.Source.Addr, started, err)
 		if err != nil {
 			N.CloseOnHandshakeFailure(conn, onClose, err)
 			h.logger.ErrorContext(ctx, E.Cause(err, "process connection from ", metadata.Source, ": TLS handshake"))
