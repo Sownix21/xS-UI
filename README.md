@@ -12,6 +12,8 @@ xS-UI is a sing-box administration panel forked from [alireza0’s original pane
 
 [Classic and Liquid Glass screenshots](frontend/screenshots.md)
 
+Set Tailscale exit-node advertisement separately from subnet routes. For DNS, configure optimistic caching with caching enabled. Manage DNS servers and routing rules in their own tabs. Startup logs identify embedded lists that would be ignored.
+
 ## Original panel features
 
 | Features                               |      Enable?       |

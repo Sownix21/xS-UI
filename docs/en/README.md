@@ -6,6 +6,8 @@
 
 Hover over a control or focus it with the keyboard. For touch, select **?** or press **F1**, then select a control to read its explanation without activating it. Choose **Exit help** or press **Escape** before making changes. Detailed help icons in forms remain available.
 
+Set Tailscale exit-node advertisement separately from subnet routes. For DNS, configure optimistic caching with caching enabled. Manage DNS servers and routing rules in their own tabs. Startup logs identify embedded lists that would be ignored.
+
 ## 1. Upgrade and protect access
 
 1. Download a database in **Overview → Backup & Restore**, keep a separate copy of the TLS files and make sure you have console access. Upgrade with the [platform instructions](../../README.md#install-or-upgrade). Sign in again. Verify the version in System Info.

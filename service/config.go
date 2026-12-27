@@ -84,6 +84,11 @@ func (s *ConfigService) GetConfig() (*[]byte, error) {
 	if err != nil {
 		return nil, err
 	}
+	// A legacy tool can bypass the API and write embedded lists after migration.
+	// Keep the dedicated rows authoritative, but never silently override rules.
+	if err := checkBaseConfigLists(json.RawMessage(routing.base)); err != nil {
+		logger.Warning("Ignoring embedded routing lists in stored config. ", err)
+	}
 	return s.buildConfig(db, routing, 0)
 }
 

@@ -576,3 +576,13 @@ func TestBoundDnsServerAsksForARestart(t *testing.T) {
 		t.Errorf("restart=%v err=%v", plan.restart, err)
 	}
 }
+
+func TestEmbeddedListWarningNamesOnly(t *testing.T) {
+	err := checkBaseConfigLists(json.RawMessage(`{"dns":{"servers":[{"tag":"private-name"}],"rules":[]},"route":{"rules":[]}}`))
+	if err == nil || !strings.Contains(err.Error(), "dns.servers, dns.rules, route.rules") || strings.Contains(err.Error(), "private-name") {
+		t.Fatalf("unexpected embedded list warning: %v", err)
+	}
+	if err := checkBaseConfigLists(json.RawMessage(`{"dns":{"final":"default"},"route":{"final":"direct"}}`)); err != nil {
+		t.Fatal(err)
+	}
+}

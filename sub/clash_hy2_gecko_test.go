@@ -175,3 +175,32 @@ func TestClashHysteria2ProviderDefaults(t *testing.T) {
 		})
 	}
 }
+
+func TestClashHysteria2EmptyPorts(t *testing.T) {
+	if err := database.InitDB(filepath.Join(t.TempDir(), "test.db")); err != nil {
+		t.Fatal(err)
+	}
+	testutil.CloseDB(t, database.GetDB())
+	for _, tc := range []struct {
+		ports []any
+		want  string
+	}{
+		{[]any{}, ""}, {[]any{"  ", nil}, ""}, {[]any{"", "2000:3000", "4000"}, "2000-3000,4000"},
+	} {
+		outbounds := []map[string]any{{"type": "hysteria2", "tag": "test", "server": "example.com", "server_port": float64(443), "password": "p", "server_ports": tc.ports}}
+		result, err := (&ClashService{}).ConvertToClashMeta(&outbounds, "mode: rule\n")
+		if err != nil {
+			t.Fatal(err)
+		}
+		var config struct {
+			Proxies []map[string]any `yaml:"proxies"`
+		}
+		if err := yaml.Unmarshal([]byte(result), &config); err != nil || len(config.Proxies) != 1 {
+			t.Fatalf("invalid config: %v", err)
+		}
+		got, exists := config.Proxies[0]["ports"]
+		if exists != (tc.want != "") || exists && got != tc.want {
+			t.Fatalf("ports %v yielded %v", tc.ports, config.Proxies[0])
+		}
+	}
+}

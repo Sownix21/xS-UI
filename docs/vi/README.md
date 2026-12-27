@@ -6,6 +6,8 @@
 
 Di chuột hoặc dùng bàn phím để xem gợi ý. Nhấn **?** hoặc **F1**, rồi chạm vào điều khiển để đọc hướng dẫn mà không chạy thao tác. Chọn **Thoát trợ giúp** hoặc nhấn **Escape** trước khi chỉnh sửa. Các biểu tượng trợ giúp riêng của biểu mẫu vẫn hoạt động.
 
+Có thể quảng bá nút thoát Tailscale riêng với các tuyến mạng con. Bật bộ nhớ đệm DNS trước khi dùng chế độ đệm lạc quan. Quản lý máy chủ DNS và quy tắc định tuyến trong các thẻ tương ứng. Nhật ký khởi động liệt kê các danh sách nhúng bị bỏ qua.
+
 ## Cập nhật và bảo vệ tài khoản
 
 1. Mở Tổng quan → Sao lưu và khôi phục, tải cơ sở dữ liệu và sao chép riêng khóa cùng chứng chỉ TLS. Giữ quyền vào dòng lệnh máy chủ. Làm theo [hướng dẫn cài đặt](../../README.md#install-or-upgrade). Đặt `XSUI_LANG=vi` để chạy trình cài đặt tiếng Việt. Đăng nhập lại và kiểm tra phiên bản trong thông tin hệ thống.

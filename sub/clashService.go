@@ -275,13 +275,16 @@ func (s *ClashService) ConvertToClashMeta(outbounds *[]map[string]interface{}, b
 				}
 			}
 
-			if portLists, ok := obMap["server_ports"].([]interface{}); ok {
+			if portLists, ok := obMap["server_ports"].([]interface{}); ok && len(portLists) > 0 {
 				var ports []string
 				for _, portList := range portLists {
-					portRange, _ := portList.(string)
-					ports = append(ports, strings.ReplaceAll(portRange, ":", "-"))
+					if portRange, ok := portList.(string); ok && strings.TrimSpace(portRange) != "" {
+						ports = append(ports, strings.ReplaceAll(strings.TrimSpace(portRange), ":", "-"))
+					}
 				}
-				proxy["ports"] = strings.Join(ports, ",")
+				if len(ports) > 0 {
+					proxy["ports"] = strings.Join(ports, ",")
+				}
 			}
 		case "anytls":
 			proxy["password"] = scalar(obMap["password"])
