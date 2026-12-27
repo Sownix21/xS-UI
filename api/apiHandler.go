@@ -191,6 +191,14 @@ func (a *APIHandler) getHandler(c *gin.Context) {
 		a.ApiService.GetStatus(c)
 	case "onlines":
 		a.ApiService.GetOnlines(c)
+	case "clientIPs":
+		c.Header("Cache-Control", "private, no-store")
+		user := c.Query("user")
+		if user == "" {
+			jsonObj(c, nil, errors.New("missing client name"))
+			return
+		}
+		jsonObj(c, a.ApiService.StatsService.ClientIPs(user), nil)
 	case "sessions":
 		a.ApiService.GetSessions(c)
 	case "logs":

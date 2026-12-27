@@ -751,6 +751,8 @@ func (s *Box) SessionTracker() *SessionTracker {
 	return s.sessionTracker
 }
 
+func (b *Box) ClientIPs(user string) manager.IPDetails { return b.inbound.ClientLimits.IPDetails(user) }
+
 func (b *Box) ActiveIPs() map[string]int { return b.inbound.ClientLimits.ActiveIPs() }
 
 func (b *Box) RecentIPRejections() map[string]int64 {

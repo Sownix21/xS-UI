@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/Sownix21/xS-UI/core"
+	"github.com/Sownix21/xS-UI/core/manager"
 	"github.com/Sownix21/xS-UI/database"
 	"github.com/Sownix21/xS-UI/database/model"
 	"github.com/Sownix21/xS-UI/util/common"
@@ -305,6 +306,15 @@ func (s *StatsService) Speed(resource, tag string) (*SpeedSample, error) {
 
 // GetSessions lists the live routed connections, narrowed to one user, inbound
 // or outbound. Sorted newest first so the panel shows fresh connections on top.
+func (s *StatsService) ClientIPs(user string) manager.IPDetails {
+	if corePtr != nil && corePtr.IsRunning() {
+		if box := corePtr.GetInstance(); box != nil {
+			return box.ClientIPs(user)
+		}
+	}
+	return manager.IPDetails{}
+}
+
 func (s *StatsService) GetSessions(resource string, tag string) ([]core.SessionInfo, error) {
 	if corePtr == nil || !corePtr.IsRunning() {
 		return []core.SessionInfo{}, nil

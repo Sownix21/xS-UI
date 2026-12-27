@@ -6,6 +6,7 @@ import (
 	"io"
 	"net"
 	"net/netip"
+	"slices"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -40,7 +41,7 @@ type ClientLimits struct {
 	mu       sync.Mutex
 	limits   map[string]ClientLimit
 	active   map[string]*clientUsage
-	rejected map[string]time.Time
+	rejected map[string][]IPRefusal
 }
 
 const rejectionWindow = 5 * time.Minute
@@ -54,11 +55,77 @@ func (l *ClientLimits) Replace(limits map[string]ClientLimit) {
 	}
 	cutoff := time.Now().Add(-rejectionWindow)
 	for name := range l.rejected {
-		if previous[name].IPs != limits[name].IPs || limits[name].IPs == 0 || l.rejected[name].Before(cutoff) {
+		if previous[name].IPs != limits[name].IPs || limits[name].IPs == 0 || l.rejected[name][0].At < cutoff.Unix() {
 			delete(l.rejected, name)
 		}
 	}
 	l.mu.Unlock()
+}
+
+// Only the authenticated panel requests the address list. Keep the online
+// broadcast aggregate-only and cap memory even under repeated refusals.
+type IPRefusal struct {
+	IP netip.Addr `json:"ip"`
+	At int64      `json:"at"`
+}
+type IPDetails struct {
+	Slots   int          `json:"slots"`
+	Active  []netip.Addr `json:"active"`
+	Refused []IPRefusal  `json:"refused"`
+}
+
+const maxRefusedIPs = 16
+
+func (l *ClientLimits) recentLocked(user string, cutoff int64) []IPRefusal {
+	entries := l.rejected[user]
+	for len(entries) > 0 && entries[len(entries)-1].At < cutoff {
+		entries[len(entries)-1] = IPRefusal{}
+		entries = entries[:len(entries)-1]
+	}
+	if len(entries) == 0 {
+		delete(l.rejected, user)
+	} else {
+		l.rejected[user] = entries
+	}
+	return entries
+}
+
+func (l *ClientLimits) refuseLocked(user string, source netip.Addr, now time.Time) {
+	if l.rejected == nil {
+		l.rejected = make(map[string][]IPRefusal)
+	}
+	entries := l.recentLocked(user, now.Add(-rejectionWindow).Unix())
+	idx := slices.IndexFunc(entries, func(r IPRefusal) bool { return r.IP == source })
+	if idx < 0 {
+		if len(entries) < maxRefusedIPs {
+			entries = append(entries, IPRefusal{})
+		}
+		idx = len(entries) - 1
+	}
+	copy(entries[1:idx+1], entries[:idx])
+	entries[0] = IPRefusal{IP: source, At: now.Unix()}
+	l.rejected[user] = entries
+}
+
+func (l *ClientLimits) IPDetails(user string) IPDetails {
+	unique := make(map[netip.Addr]struct{})
+	l.mu.Lock()
+	result := IPDetails{Refused: append([]IPRefusal{}, l.recentLocked(user, time.Now().Add(-rejectionWindow).Unix())...)}
+	if u := l.active[user]; u != nil {
+		result.Slots = len(u.ips)
+		for _, group := range u.ips {
+			for flow := range group.flows {
+				unique[flow.source] = struct{}{}
+			}
+		}
+	}
+	l.mu.Unlock()
+	result.Active = make([]netip.Addr, 0, len(unique))
+	for ip := range unique {
+		result.Active = append(result.Active, ip)
+	}
+	slices.SortFunc(result.Active, netip.Addr.Compare)
+	return result
 }
 
 // RecentIPRejections returns only authenticated users refused a new source IP.
@@ -67,15 +134,15 @@ func (l *ClientLimits) RecentIPRejections() map[string]int64 {
 	defer l.mu.Unlock()
 	var recent map[string]int64
 	cutoff := time.Now().Add(-rejectionWindow)
-	for user, at := range l.rejected {
-		if at.Before(cutoff) {
-			delete(l.rejected, user)
+	for user := range l.rejected {
+		entries := l.recentLocked(user, cutoff.Unix())
+		if len(entries) == 0 {
 			continue
 		}
 		if recent == nil {
 			recent = make(map[string]int64)
 		}
-		recent[user] = at.Unix()
+		recent[user] = entries[0].At
 	}
 	return recent
 }
@@ -163,6 +230,7 @@ func (l *ClientLimits) reserve(ctx context.Context, user string, ip netip.Addr, 
 	if user == "" {
 		return nil, nil, true
 	}
+	source := ip.Unmap().WithZone("")
 	ip = sourceGroup(ip)
 	l.mu.Lock()
 	defer l.mu.Unlock()
@@ -182,10 +250,7 @@ func (l *ClientLimits) reserve(ctx context.Context, user string, ip netip.Addr, 
 	if limit.IPs > 0 && u.ips[ip] == nil && uint32(len(u.ips)) >= limit.IPs {
 		u.reclaim(false)
 		if uint32(len(u.ips)) >= limit.IPs {
-			if l.rejected == nil {
-				l.rejected = make(map[string]time.Time)
-			}
-			l.rejected[user] = time.Now()
+			l.refuseLocked(user, source, time.Now())
 			if limit.Policy != nil && limit.Policy.Refused(ip) {
 				u.reclaim(true)
 				if u.total == 0 {
@@ -210,6 +275,7 @@ func (l *ClientLimits) reserve(ctx context.Context, user string, ip netip.Addr, 
 			u.ips[ip] = g
 		}
 		g.touch()
+		pace.source = source
 		pace.group = g
 		g.flows[pace] = conn
 	}

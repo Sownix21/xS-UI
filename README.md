@@ -14,6 +14,8 @@ xS-UI is a sing-box administration panel forked from [alireza0’s original pane
 
 Set Tailscale exit-node advertisement separately from subnet routes. For DNS, configure optimistic caching with caching enabled. Manage DNS servers and routing rules in their own tabs. Startup logs identify embedded lists that would be ignored.
 
+**Clients → IP indicator.** Hover, focus or tap the dot to see active IPs and the last 16 distinct IPs refused by the IP limit in the past five minutes. The list refreshes every five seconds while open. IPv6 addresses within one /64 share a slot. The history is held in memory and clears when the core restarts.
+
 ## Original panel features
 
 | Features                               |      Enable?       |

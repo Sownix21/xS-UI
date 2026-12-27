@@ -972,6 +972,8 @@ export default {
     liveSpeed: "Tốc độ trực tiếp",
     measuring: "Đang đo tốc độ…",
     offline: "Lõi đang dừng",
+    refusedAddresses: "IP bị từ chối trong 5 phút qua",
+    ipGrouping: "Các địa chỉ IPv6 cùng mạng /64 dùng chung một vị trí.",
     ipRejected: "Đã vượt giới hạn IP trong 5 phút qua",
     noRejection: "Gần đây không vượt giới hạn IP",
     autoRefresh: "Tự động làm mới",

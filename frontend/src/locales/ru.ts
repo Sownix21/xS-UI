@@ -972,6 +972,8 @@ export default {
     liveSpeed: "Скорость",
     measuring: "Измерение скорости…",
     offline: "Ядро остановлено",
+    refusedAddresses: "Отклонённые IP за 5 минут",
+    ipGrouping: "Адреса IPv6 в одной подсети /64 занимают одно место.",
     ipRejected: "Лимит IP превышен за последние 5 минут",
     noRejection: "Недавних отказов по лимиту IP нет",
     autoRefresh: "Автообновление",

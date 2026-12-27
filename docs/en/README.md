@@ -8,6 +8,8 @@ Hover over a control or focus it with the keyboard. For touch, select **?** or p
 
 Set Tailscale exit-node advertisement separately from subnet routes. For DNS, configure optimistic caching with caching enabled. Manage DNS servers and routing rules in their own tabs. Startup logs identify embedded lists that would be ignored.
 
+**Clients → IP indicator.** Hover, focus or tap the dot to see active IPs and the last 16 distinct IPs refused by the IP limit in the past five minutes. The list refreshes every five seconds while open. IPv6 addresses within one /64 share a slot. The history is held in memory and clears when the core restarts.
+
 ## 1. Upgrade and protect access
 
 1. Download a database in **Overview → Backup & Restore**, keep a separate copy of the TLS files and make sure you have console access. Upgrade with the [platform instructions](../../README.md#install-or-upgrade). Sign in again. Verify the version in System Info.

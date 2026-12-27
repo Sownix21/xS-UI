@@ -233,19 +233,16 @@
         @update:items-per-page="setItemPerPage($event)"
       >
         <template #item.name="{ item }">
-          <span
-            class="client-identity"
-            dir="ltr"
-          >
-            <span
-              v-tooltip:top="usageHint(item)"
-              tabindex="0"
-              role="img"
-              :aria-label="usageHint(item)"
-              :class="['limit-indicator', { 'limit-indicator--lit': rejections.has(item.name) }]"
+          <span class="client-identity">
+            <ClientIPs
+              :name="item.name"
+              :limit="item.ipLimit"
+              :lit="rejections.has(item.name)"
+              :label="usageHint(item)"
             />
             <button
               class="client-name"
+              dir="auto"
               :title="item.name"
               @click="showModal(item.id)"
             >
@@ -492,6 +489,7 @@ import { computed, ref } from 'vue'
 import { HumanReadable } from '@/plugins/utils'
 import { i18n, locale } from '@/locales'
 import { useDisplay } from 'vuetify'
+import ClientIPs from '@/components/ClientIPs.vue'
 import HttpUtils from '@/plugins/httputil'
 
 const { smAndDown } = useDisplay()

@@ -974,6 +974,8 @@ export default {
     liveSpeed: "Live speed",
     measuring: "Measuring speed…",
     offline: "Core offline",
+    refusedAddresses: "Recent refused IPs · 5 min",
+    ipGrouping: "IPv6 addresses on the same /64 share a slot.",
     ipRejected: "IP limit reached in the last 5 minutes",
     noRejection: "No recent IP limit rejection",
     autoRefresh: "Auto Refresh",

@@ -8,6 +8,8 @@ Di chuột hoặc dùng bàn phím để xem gợi ý. Nhấn **?** hoặc **F1*
 
 Có thể quảng bá nút thoát Tailscale riêng với các tuyến mạng con. Bật bộ nhớ đệm DNS trước khi dùng chế độ đệm lạc quan. Quản lý máy chủ DNS và quy tắc định tuyến trong các thẻ tương ứng. Nhật ký khởi động liệt kê các danh sách nhúng bị bỏ qua.
 
+**Khách hàng → chỉ báo IP.** Di chuột, dùng phím Tab hoặc chạm vào chấm để xem IP đang hoạt động và tối đa 16 IP riêng biệt bị từ chối do vượt giới hạn trong 5 phút qua. Danh sách cập nhật mỗi 5 giây khi mở. Các địa chỉ IPv6 cùng mạng /64 dùng chung một vị trí. Lịch sử trong bộ nhớ sẽ mất khi khởi động lại lõi.
+
 ## Cập nhật và bảo vệ tài khoản
 
 1. Mở Tổng quan → Sao lưu và khôi phục, tải cơ sở dữ liệu và sao chép riêng khóa cùng chứng chỉ TLS. Giữ quyền vào dòng lệnh máy chủ. Làm theo [hướng dẫn cài đặt](../../README.md#install-or-upgrade). Đặt `XSUI_LANG=vi` để chạy trình cài đặt tiếng Việt. Đăng nhập lại và kiểm tra phiên bản trong thông tin hệ thống.

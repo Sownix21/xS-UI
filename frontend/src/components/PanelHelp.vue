@@ -82,7 +82,7 @@ function schedule(e:Event) {
   const el=controlAt(e.target)
   if(el && target===el)return
   hide()
-  if(!el || el.closest('.option-help,.v-overlay__scrim') || el.matches('[aria-expanded=true]'))return
+  if(!el || el.closest('.option-help,.client-ip-trigger,.v-overlay__scrim') || el.matches('[aria-expanded=true]'))return
   if(e.type==='focusin' && !(e.target as Element).matches(':focus-visible'))return
   if(e.type==='pointerover' && ((e as PointerEvent).buttons || (e as PointerEvent).pointerType==='touch'))return
   target=el

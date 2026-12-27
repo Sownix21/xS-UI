@@ -254,3 +254,54 @@ func TestSuspensionRetiresActiveFlows(t *testing.T) {
 	}
 	next(nil)
 }
+
+func TestClientIPDetails(t *testing.T) {
+	var l ClientLimits
+	l.Replace(map[string]ClientLimit{"a": {IPs: 1, Connections: 3}})
+	var releases []N.CloseHandlerFunc
+	for _, host := range []string{"2001:db8::1", "2001:db8::2", "2001:db8::1"} {
+		close, ok := l.admit("a", netip.MustParseAddr(host), nil)
+		if !ok {
+			t.Fatal(host)
+		}
+		releases = append(releases, close)
+	}
+	if _, ok := l.admit("a", netip.MustParseAddr("2001:db8::3"), nil); ok || len(l.IPDetails("a").Refused) > 0 {
+		t.Fatal("connection refusal counted as an IP refusal")
+	}
+	for _, host := range []string{"::ffff:192.0.2.1", "2001:db8:0:1::9", "192.0.2.1"} {
+		if _, ok := l.admit("a", netip.MustParseAddr(host), nil); ok {
+			t.Fatal(host)
+		}
+	}
+	d := l.IPDetails("a")
+	if d.Slots != 1 || len(d.Active) != 2 || d.Active[1].String() != "2001:db8::2" || len(d.Refused) != 2 || d.Refused[0].IP.String() != "192.0.2.1" || d.Refused[1].IP.String() != "2001:db8:0:1::9" || d.Refused[0].At != l.RecentIPRejections()["a"] {
+		t.Fatal(d)
+	}
+	if other := l.IPDetails("b"); len(other.Active)+len(other.Refused) != 0 {
+		t.Fatal(other)
+	}
+	for _, release := range releases {
+		release(nil)
+	}
+	if len(l.IPDetails("a").Active) != 0 {
+		t.Fatal("stale live IP")
+	}
+	for i := range 32 {
+		l.refuseLocked("a", netip.AddrFrom4([4]byte{192, 0, 2, byte(i)}), time.Now())
+	}
+	if len(l.IPDetails("a").Refused) != maxRefusedIPs || d.Refused[0].IP.String() != "192.0.2.1" {
+		t.Fatal("unbounded list or mutable snapshot")
+	}
+	for i := range l.rejected["a"] {
+		l.rejected["a"][i].At = time.Now().Add(-6 * time.Minute).Unix()
+	}
+	if len(l.IPDetails("a").Refused) != 0 || len(l.RecentIPRejections()) != 0 {
+		t.Fatal("expired addresses")
+	}
+	l.refuseLocked("a", netip.MustParseAddr("192.0.2.3"), time.Now())
+	l.Replace(map[string]ClientLimit{"a": {IPs: 2}})
+	if len(l.IPDetails("a").Refused) != 0 {
+		t.Fatal("old policy")
+	}
+}

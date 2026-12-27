@@ -972,6 +972,8 @@ export default {
     liveSpeed: "实时速度",
     measuring: "正在测量速度…",
     offline: "核心已停止",
+    refusedAddresses: "最近 5 分钟被拒绝的 IP",
+    ipGrouping: "同一 /64 子网内的 IPv6 地址共用一个名额。",
     ipRejected: "最近 5 分钟内触发了 IP 限制",
     noRejection: "最近没有触发 IP 限制",
     autoRefresh: "自动刷新",

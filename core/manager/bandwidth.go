@@ -4,6 +4,7 @@ import (
 	"context"
 	"github.com/sagernet/sing/common/buf"
 	M "github.com/sagernet/sing/common/metadata"
+	"net/netip"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -34,6 +35,7 @@ func (c *clockBudget) set(rate uint32) {
 }
 
 type flowPacer struct {
+	source netip.Addr
 	*bandwidth
 	group *ipGroup
 	ctx   context.Context
