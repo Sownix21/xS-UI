@@ -26,6 +26,8 @@ export const i18n = createI18n({
 // only say "en". A locale change reloads the page, so setting it once is enough.
 document.documentElement.lang = ({ zhHans: 'zh-Hans', zhHant: 'zh-Hant' } as Record<string, string>)[i18n.global.locale.value] ?? i18n.global.locale.value
 
+document.documentElement.dir = i18n.global.locale.value === 'fa' ? 'rtl' : 'ltr'
+
 export const locale = (() => {
   const l = i18n.global.locale.value
   switch (l) {

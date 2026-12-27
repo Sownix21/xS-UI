@@ -32,8 +32,12 @@ document.title = "xS-UI " + document.location.hostname
 </script>
 
 <style>
-.v-overlay .v-list-item,
-.v-field__input {
+/* Let translated options inherit the active locale. Technical values keep
+   a stable reading order without forcing selection labels into LTR. */
+.v-field__input:is(input, textarea):not([dir]) {
+  unicode-bidi: plaintext;
+}
+.v-field__input:is(input[type=url],input[type=email],input[type=number],input[type=tel]) {
   direction: ltr;
 }
 </style>

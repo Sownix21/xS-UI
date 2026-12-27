@@ -36,6 +36,20 @@
 .drawer-brand, .login-brand { display: flex; align-items: center; gap: 12px; font-weight: 750; letter-spacing: -.065em; font-size: 1.6rem; }
 .drawer-brand { height: 64px; padding-inline: 20px; }
 .drawer-brand .v-btn { margin-inline-start: auto; }
+/* Keep the drawer scrollbar against the outer edge, clear of the page.
+   Only the scroll container needs this override, not its contents. */
+.v-navigation-drawer__content {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(var(--v-theme-on-surface), .28) transparent;
+  overscroll-behavior: contain;
+}
+html[dir=rtl] .v-navigation-drawer__content { direction: ltr; }
+html[dir=rtl] .v-navigation-drawer__content > * { direction: rtl; }
+.v-navigation-drawer__content::-webkit-scrollbar { width: 6px; }
+.v-navigation-drawer__content::-webkit-scrollbar-thumb {
+  border-radius: 6px;
+  background: rgba(var(--v-theme-on-surface), .28);
+}
 .v-navigation-drawer .v-list { padding: 14px 10px; background: transparent; }
 .v-navigation-drawer .v-list-item { border-radius: 13px; min-height: 38px; margin-bottom: 3px; }
 .v-navigation-drawer .v-list-item-title { font-size: .9rem; font-weight: 550; }
@@ -266,7 +280,7 @@
   padding-block-start: 4px;
 }
 .client-identity, .client-actions { display: inline-flex; align-items: center; }
-.client-identity { gap: 5px; max-width: 100%; }
+.client-identity { gap: 5px; vertical-align: middle; max-width: 100%; }
 .client-name {
   appearance: none; background: transparent; border: 0; padding: 4px 0; border-radius: 3px;
   cursor: pointer; white-space: nowrap; text-underline-offset: .23em;
@@ -335,8 +349,8 @@
 .clients-table tr:not(.v-data-table__tr--mobile) td .v-selection-control { justify-content:center; }
 .clients-table th .v-data-table-header__content { justify-content: center; position: relative; }
 .clients-table.v-table > .v-table__wrapper > table > tbody > tr:not(.v-data-table__tr--mobile) > td.client-name-column {
-  text-align: left;
-  padding-left: 18px;
+  text-align: start;
+  padding-inline-start: 18px;
 }
 .clients-table thead th:has(.v-data-table__td-sort-select) { padding: 8px 12px; border-bottom: 0; }
 .clients-table .v-data-table__td-sort-select .v-field {
@@ -481,3 +495,12 @@ html[data-panel-appearance="liquid"] .v-dialog.delete-confirm > .v-overlay__cont
 }
 .v-dialog.delete-confirm .v-card-actions { justify-content: flex-end; gap: 10px; }
 .v-dialog.delete-confirm .v-card-text { padding: 14px 8px !important; }
+
+/* The floating label's notch uses an absolute 100% height by default.
+   Anchor each stroke directly to its edge to avoid subpixel height rounding. */
+.v-field--variant-outlined .v-field__outline__notch::after {
+  top: auto;
+  bottom: 0;
+  height: 0;
+}
+.v-field--variant-outlined .v-field__outline__notch::before { height: 0; }

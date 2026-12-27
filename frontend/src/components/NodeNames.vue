@@ -170,12 +170,14 @@ const preview=computed(()=>{
 })
 </script>
 <style scoped>
-.node-names {border:1px solid rgba(var(--v-theme-on-surface),.14);border-radius:16px;padding:12px 16px}
+.node-names {margin-block-end:20px;border:1px solid rgba(var(--v-theme-on-surface),.14);border-radius:16px;padding:12px 16px}
 summary {cursor:pointer;font-weight:600;line-height:28px}
 summary :deep(.option-help) {float:inline-end}
 .name-editor {display:grid;gap:14px;padding-top:16px;grid-template-columns:minmax(0,1fr)}
 .tokens {display:flex;flex-wrap:wrap;gap:6px}
 .name-row,.sample {display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr) minmax(0,2fr) auto;gap:12px;align-items:center}
+.name-row {align-items:start}
+.name-row > .v-btn {margin-block-start:10px}
 .sample {grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,2fr);overflow-wrap:anywhere}
 @media(max-width:800px){.name-row,.sample {grid-template-columns:repeat(2,minmax(0,1fr))}.sample output,.name-row>:nth-child(3){grid-column:1/-1}.name-row{grid-template-columns:1fr 1fr auto}.name-row>:last-child{grid-area:1/3}}
 </style>
