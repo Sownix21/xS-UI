@@ -192,7 +192,9 @@ view_admin() {
 }
 
 reset_setting() {
-    confirm "Are you sure you want to reset settings to default ?" "n"
+    echo "Resets panel and subscription settings, including listener addresses, ports, paths and TLS paths."
+    echo "Keeps sing-box configuration, DNS servers, DNS rules and routing rules."
+    confirm "Reset panel and subscription settings to defaults?" "n"
     if [[ $? == 0 ]]; then
         /usr/local/xS-UI/xS-UI setting -reset
     fi

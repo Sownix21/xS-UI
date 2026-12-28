@@ -89,4 +89,6 @@ Trong ưu đãi, cho phép bán qua Telegram và trang thuê bao, rồi thêm Ka
 
 ## Giao diện và phục hồi
 
+**Đặt lại trên VPS.** `xS-UI setting -reset` khôi phục mặc định cho bảng điều khiển và đăng ký, gồm cổng, đường dẫn, tên miền và đường dẫn chứng chỉ. Thay đổi truy cập đang chờ xác nhận sẽ bị hủy. Cấu hình lõi, máy chủ DNS, quy tắc DNS và định tuyến được giữ nguyên. Với dữ liệu đã mất do phiên bản cũ, hãy dùng bản sao lưu trước lần đặt lại.
+
 Chọn Classic hoặc Liquid Glass trong bảng màu. Di chuột hoặc chạm vào dấu hỏi để xem hướng dẫn. Chạm mã QR của khách để sao chép URL, trừ mã chỉ cho phép quét. Bản SQLite chứa bí mật, định dạng, thông báo và lịch quy tắc. Xem trước khi khôi phục, kiểm tra quyền quản trị cùng đường dẫn chứng chỉ. Sao lưu riêng TLS, dữ liệu bot và lịch sử Pulse. Bản định kỳ thông thường không mã hóa. Giữ riêng khóa cho kho mã hóa tùy chọn.

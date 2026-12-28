@@ -50,3 +50,56 @@ func TestResetSettingsKeepsBookkeepingRows(t *testing.T) {
 		t.Error("reset kept an operator-facing setting it should have cleared")
 	}
 }
+
+func TestResetSettingsPreservesCoreAndInternalState(t *testing.T) {
+	db := routingTestDB(t)
+	settings := SettingService{}
+	setFullConfig(t, `{
+   "log":{"level":"warn"},
+   "dns":{"final":"mine","servers":[{"type":"udp","tag":"mine","server":"9.9.9.9"}],
+          "rules":[{"domain":"example.org","server":"mine"}]},
+   "route":{"default_domain_resolver":"mine","rules":[{"protocol":"dns","action":"hijack-dns"}]}
+ }`)
+	before, err := loadRouting(db)
+	if err != nil {
+		t.Fatal(err)
+	}
+	keep := map[string]string{"maintenance": "true", "secret": "test-only", "globalResetLast": "123", "migratedExample": "yes", "version": "sample"}
+	for k, v := range keep {
+		if err := settings.setString(k, v); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for k, v := range map[string]string{"webPort": "3200", "subPath": "/custom/", trialKey: "pending"} {
+		if err := settings.setString(k, v); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for i := 0; i < 2; i++ {
+		if err := settings.ResetSettings(); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := settings.getSetting(trialKey); !database.IsNotFound(err) {
+			t.Fatalf("listener rollback survived: %v", err)
+		}
+		// Reading settings on startup used to recreate the routing tables.
+		form, err := settings.GetAllSetting()
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, k := range []string{"webPort", "subPath"} {
+			if (*form)[k] != defaultValueMap[k] {
+				t.Fatalf("%s did not reset", k)
+			}
+		}
+		for k, want := range keep {
+			if row, err := settings.getSetting(k); err != nil || row.Value != want {
+				t.Fatalf("lost internal setting %s", k)
+			}
+		}
+		after, err := loadRouting(db)
+		if err != nil || !before.equal(after) {
+			t.Fatalf("core config changed across reset: %v", err)
+		}
+	}
+}

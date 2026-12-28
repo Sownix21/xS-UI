@@ -641,8 +641,8 @@ func TestRestartingSaveIsTriedOut(t *testing.T) {
 	}
 }
 
-// After a reset of the settings the defaults are stored once, and before a
-// save adds to them.
+// Repeated resets and concurrent reads must not duplicate the initial
+// defaults or remove subsequent rule changes.
 func TestSaveAfterASettingsReset(t *testing.T) {
 	s := lifecycleService(t)
 	settings := SettingService{}
@@ -663,7 +663,7 @@ func TestSaveAfterASettingsReset(t *testing.T) {
 	if err := settings.ResetSettings(); err != nil {
 		t.Fatal(err)
 	}
-	if err := database.GetDB().Create(&model.Setting{Key: "maintenance", Value: "true"}).Error; err != nil {
+	if err := settings.setString("maintenance", "true"); err != nil {
 		t.Fatal(err)
 	}
 	if err := routingSave(s, "rules", "new", `{"name":"mine","rule":{"port":[1],"action":"reject"}}`); err != nil {

@@ -160,10 +160,8 @@ func (s *SettingService) GetAllSetting() (*map[string]string, error) {
 	return &allSetting, nil
 }
 
-// ensureConfig stores the default base config when none is stored: on a new
-// installation and after the settings were reset. It names the default DNS
-// servers, so the routing tables go back to the defaults with it, in the same
-// transaction: of two callers at once only one finds it missing.
+// ensureConfig initializes the base config and its DNS and routing rows on
+// first use. A panel settings reset must never trigger this initialization.
 func (s *SettingService) ensureConfig() error {
 	return database.GetDB().Transaction(func(tx *gorm.DB) error {
 		_, stored, err := storedConfigRow(tx)
@@ -178,8 +176,17 @@ func (s *SettingService) ensureConfig() error {
 }
 
 func (s *SettingService) ResetSettings() error {
-	db := database.GetDB()
-	return db.Where("key <> ?", "version").Delete(model.Setting{}).Error
+	// Only reset keys exposed by GetAllSetting. This table also holds
+	// sing-box config, migration markers, maintenance state and secrets.
+	// Cancel pending listener rollback in the same statement so it cannot
+	// restore a previous address after the operator resets panel access.
+	keys := []string{trialKey}
+	for key := range defaultValueMap {
+		if !protectedSettings[key] {
+			keys = append(keys, key)
+		}
+	}
+	return database.GetDB().Where("key IN ?", keys).Delete(&model.Setting{}).Error
 }
 
 func (s *SettingService) getSetting(key string) (*model.Setting, error) {

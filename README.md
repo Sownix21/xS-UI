@@ -79,6 +79,8 @@ Start with the [full xS-UI guide](docs/en/README.md). Each translation above cov
 
 **DNS → Add DNS Server.** Search for a preset, select a transport under **Type**, review the tag and save. HTTPS is the default from a new form. Choosing another provider or transport reloads its fields. Clear the preset for manual editing. HaGeZi filters run through Control D. Choose the saved tag in a DNS rule or as the final resolver to use it. HTTPS presets dial the listed IP to avoid a bootstrap lookup. The TLS server name identifies the provider for certificate checks and the HTTPS request.
 
+**VPS settings reset.** `xS-UI setting -reset` restores panel and subscription preferences, including ports, paths, domains and certificate paths. It cancels pending listener changes and preserves the core configuration, DNS servers, DNS rules and routing rules. A reset cannot recover rows already removed by older versions. Restore a backup made before the loss if needed.
+
 **First-Use activation** starts the configured client period on first traffic.
 
 1. Install for your platform below. Change the default password, enable an authenticator in **Admins**, store recovery codes offline and verify a backup before inviting users. In **Settings**, configure separate panel and subscription listeners. Use a hostname in Domain and a local interface in the listen field. Confirm changed panel addresses before the rollback deadline.

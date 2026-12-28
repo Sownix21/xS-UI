@@ -90,6 +90,8 @@ Allow Telegram and Subscriber dashboard on the offer and include Kartik in its a
 
 ## 7. Appearance and recovery
 
+**VPS settings reset.** `xS-UI setting -reset` restores panel and subscription preferences, including ports, paths, domains and certificate paths. It cancels pending listener changes and preserves the core configuration, DNS servers, DNS rules and routing rules. A reset cannot recover rows already removed by older versions. Restore a backup made before the loss if needed.
+
 Use the palette menu to select Classic or Liquid Glass. Hover over, focus or tap a question mark for help. In Clients → QR, select a code to copy its subscription URL. Scan-only codes cannot be copied.
 
 Normal backups are SQLite databases containing sensitive settings, client credentials, format preferences, notification preferences and rule-set schedules. Preview the restore, verify admin access and certificate paths, then confirm. Keep separate copies of TLS files, Telegram worker data and any required Pulse history. Local rule files can be fetched again. Scheduled snapshots are plain databases. Optional encrypted archives use a separate key. See [backup settings and recovery](../../frontend/operations.md#database-backups).

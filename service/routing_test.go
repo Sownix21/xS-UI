@@ -305,8 +305,8 @@ func TestFailedRoutingInitializationPreservesRows(t *testing.T) {
 	}
 }
 
-// A new installation gets the default rows, and a reset of the settings puts
-// them back together with the default base config that names them.
+// Only a new installation gets the default rows. Resetting panel settings
+// must not replace the operator's DNS servers on the next settings read.
 func TestDefaultRoutingRows(t *testing.T) {
 	db := clientTestDB(t)
 	settings := SettingService{}
@@ -339,8 +339,8 @@ func TestDefaultRoutingRows(t *testing.T) {
 	if _, err := settings.GetAllSetting(); err != nil {
 		t.Fatal(err)
 	}
-	if count(&model.DnsServer{}) != int64(len(defaultDnsServers)) || count(&model.RouteRule{}) != int64(len(defaultRouteRules)) {
-		t.Error("a reset did not bring the default rows back")
+	if count(&model.DnsServer{}) != int64(len(defaultDnsServers))+1 || count(&model.RouteRule{}) != int64(len(defaultRouteRules)) {
+		t.Error("a settings reset changed routing rows")
 	}
 }
 

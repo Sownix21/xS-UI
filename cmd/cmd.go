@@ -40,7 +40,7 @@ func ParseCmd() {
 	var exclude string
 	backupCmd.StringVar(&output, "output", "", "backup output file path (use - for stdout)")
 	backupCmd.StringVar(&exclude, "exclude", "", "comma-separated tables to exclude: changes,stats")
-	settingCmd.BoolVar(&reset, "reset", false, "reset all settings")
+	settingCmd.BoolVar(&reset, "reset", false, "reset panel and subscription settings, preserving sing-box, DNS and routing")
 	settingCmd.BoolVar(&show, "show", false, "show current settings")
 	settingCmd.IntVar(&port, "port", 0, "set panel port")
 	settingCmd.StringVar(&path, "path", "", "set panel path")
