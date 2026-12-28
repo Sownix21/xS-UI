@@ -77,6 +77,10 @@ Start with the [full xS-UI guide](docs/en/README.md). Each translation above cov
 
 ### Configure a new installation
 
+**DNS → Add DNS Server.** Search for a preset, select a transport under **Type**, review the tag and save. HTTPS is the default from a new form. Choosing another provider or transport reloads its fields. Clear the preset for manual editing. HaGeZi filters run through Control D. Choose the saved tag in a DNS rule or as the final resolver to use it. HTTPS presets dial the listed IP to avoid a bootstrap lookup. The TLS server name identifies the provider for certificate checks and the HTTPS request.
+
+**First-Use activation** starts the configured client period on first traffic.
+
 1. Install for your platform below. Change the default password, enable an authenticator in **Admins**, store recovery codes offline and verify a backup before inviting users. In **Settings**, configure separate panel and subscription listeners. Use a hostname in Domain and a local interface in the listen field. Confirm changed panel addresses before the rollback deadline.
 2. Create a TLS template and inbound, then assign it to a test client. Configure IP, connection, device and speed limits separately. Test the application's device ID before enabling strict mode. Follow the [operating guide](frontend/operations.md) to set up Pulse history, ISP comparisons, geographic lookups and backup schedules.
 3. In **Settings → Application Center**, choose allowed formats, official download URLs, protocol filters and import actions. Save. In **Clients → QR** preview a local export, try it on the actual app version and only then enable direct opening. Client-level and bulk restrictions can further narrow the global choices.

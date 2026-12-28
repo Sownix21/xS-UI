@@ -347,7 +347,7 @@ export default {
     links: "Liên kết",
     external: "Liên kết bên ngoài",
     sub: "Đăng ký bên ngoài",
-    delayStart: "Trì hoãn bắt đầu",
+    delayStart: "Kích hoạt khi dùng lần đầu",
     autoReset: "Tự động đặt lại",
     resetDays: "Số ngày đặt lại",
     nextReset: "Đặt lại lần sau",
@@ -796,6 +796,8 @@ export default {
     disableOptimistic: "Tắt bộ nhớ đệm lạc quan",
     optimisticConflict: "Bộ nhớ đệm lạc quan không dùng được cùng tùy chọn tắt bộ nhớ đệm hoặc tắt hết hạn: sing-box sẽ không khởi động. Hãy tắt một trong hai.",
     options: "Tùy chọn DNS",
+    preset: "Mẫu DNS (tùy chọn)",
+    presetHelp: "Chọn nhà cung cấp rồi chọn kiểu kết nối. Nếu kiểu hiện tại không được hỗ trợ, mặc định dùng HTTPS. Thay đổi một trong hai sẽ nạp lại cấu hình và giữ thẻ tùy chỉnh. Xóa lựa chọn để chỉnh thủ công. Các cấu hình HaGeZi dùng Control D. Lưu sẽ thêm máy chủ mà không đổi quy tắc DNS.",
     serverOptions: "Tùy chọn máy chủ DNS",
     local: { preferGo: "Ưu tiên Go" },
     rule: {

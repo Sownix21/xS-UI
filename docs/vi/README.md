@@ -51,6 +51,8 @@ Happ, sing-box và GhostLane mặc định chỉ có QR. Thử trên phiên bả
 
 ## Giới hạn và Pulse
 
+**Kích hoạt khi dùng lần đầu** bắt đầu tính thời hạn khi phát sinh lưu lượng đầu tiên.
+
 Giới hạn IP đếm địa chỉ đồng thời, nhiều thiết bị có thể dùng chung một IP. Chấm đỏ báo lần từ chối gần đây. Giới hạn kết nối đếm phiên. Giới hạn tốc độ Mbps tính tổng theo khách, tách chiều tải lên và xuống. Số 0 là không giới hạn. Trong thống kê chuyển giữa lưu lượng và tốc độ trực tiếp. Chọn bắt đầu khi dùng lần đầu hoặc đặt lại định kỳ theo gói. Mỗi IPv4 chiếm một chỗ. Các địa chỉ IPv6 cùng mạng `/64` dùng chung một chỗ. Đóng kết nối cuối cùng sẽ giải phóng chỗ ngay. Khi hết chỗ, mạng mới có thể thay nhóm không có lưu lượng trong mười phút. IPv4 và IPv6 được tính riêng.
 
 Khi có giới hạn thiết bị, mỗi lần tải đăng ký sẽ ghi giá trị băm của `X-HWID`. Chế độ tương thích chấp nhận thiếu ID. Chế độ nghiêm ngặt từ chối. Xem lần tải gần nhất và xóa thiết bị cũ để giải phóng chỗ. Giảm giới hạn vẫn giữ thiết bị cũ. Xóa chỗ không thu hồi cấu hình đã lưu.
@@ -66,6 +68,8 @@ Pulse so sánh phiên và chỗ giữ mỗi 30 giây. Phiên yên lặng vẫn c
 5. Trong **Pulse → Mạng và bản đồ → Chẩn đoán**, chọn thời gian, lọc ISP và nhóm theo đầu vào hoặc giao thức. Điểm cần 20 phiên đóng, gồm phản hồi 60% và tránh ngắt trước 10 giây khi chưa tải xuống 40%. Linux hiển thị RTT và truyền lại trên socket TCP đo được. TLS trực tiếp đo VLESS, VMess, Trojan, AnyTLS và HTTP. Từ chối đăng nhập rõ ràng được đếm trên các giao thức này trừ VMess. Gạch ngang là chưa ghi nhận. Dấu hiệu chỉ để tham khảo. Lịch sử lưu riêng ngoài bản sao lưu.
 
 ## Quy tắc địa lý
+
+**DNS → Thêm máy chủ DNS.** Tìm mẫu, chọn kiểu kết nối, kiểm tra thẻ rồi lưu. Mặc định là HTTPS. Đổi nhà cung cấp hoặc kiểu kết nối sẽ điền lại các trường. Xóa lựa chọn để chỉnh thủ công. Các bộ lọc HaGeZi chạy qua Control D. Chọn thẻ đã lưu trong quy tắc DNS hoặc làm máy chủ mặc định. Mẫu HTTPS kết nối thẳng tới IP để tránh phải tra cứu DNS trước. Tên máy chủ TLS được dùng để kiểm tra chứng chỉ và gửi yêu cầu HTTPS.
 
 Trong **Quy tắc** hoặc **DNS**, tắt một quy tắc để bỏ qua mà vẫn giữ vị trí của nó. Bạn vẫn không thể xóa kết nối đầu ra hay máy chủ DNS mà quy tắc tham chiếu. Kéo tay nắm hoặc dùng mũi tên để đổi thứ tự ưu tiên. Mỗi thay đổi được lưu ngay. Hệ thống kiểm tra quy tắc trước khi bật lại. Các quy tắc cũ vẫn bật sau khi nâng cấp. API nhận `enable: false` hoặc `enable: true`. Nếu bỏ qua `enable`, trạng thái cũ được giữ khi sửa và quy tắc mới mặc định bật.
 

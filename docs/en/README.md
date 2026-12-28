@@ -53,6 +53,8 @@ Happ, sing-box and GhostLane start with QR only. Hiddify, v2rayNG, Streisand and
 
 ## 4. Limits, traffic and Pulse
 
+**First-Use activation** starts the configured client period on first traffic.
+
 - A concurrent IP limit counts source addresses. Several devices behind a router can share one IP. The red indicator records a recent refusal. Connection limits count routed sessions. Upload and download limits in Mbps apply across each client's routed traffic. Zero means unlimited. **Stats** switches between historical volume and measured live speed. Each IPv4 counts once. IPv6 addresses on the same `/64` share one slot. A final close frees it immediately. When full, a new network can replace a group with no routed traffic for ten minutes. IPv4 and IPv6 still count separately.
 - A positive device cap registers a per-client digest of `X-HWID` on refresh. Compatibility mode allows missing IDs. Strict mode rejects them. Use Devices to inspect the last fetch and remove an old slot. Lowering the cap preserves existing registrations. Forgetting a device cannot invalidate an offline configuration. Select quota, first-use activation or recurring reset as appropriate.
 - **Pulse → Live** compares reservations with sessions every 30 seconds. Idle sessions can be legitimate. **Networks & map → Install DB-IP Lite** installs local ASN and City data. Choose retention from 1–90 days and optionally enable monthly downloads. Compare providers by inbound and protocol. Read session counts and early exits alongside the history and approximate map. Sparse data, relays and shared IPs can distort the result. See [thresholds and recovery](../../frontend/operations.md).
@@ -66,6 +68,8 @@ Happ, sing-box and GhostLane start with QR only. Hiddify, v2rayNG, Streisand and
 5. **Pulse → Networks & map → Diagnostics**. Select a time range, filter on an ISP and group by inbound or protocol. A score needs 20 closed sessions and weights replies at 60% and avoiding early exits at 40%. A disconnect in under ten seconds with no download is an early exit. The selected window may differ from the ranking window. Linux reports TCP round-trip time and retransmissions on measurable sockets. Direct TLS timings cover VLESS, VMess, Trojan, AnyTLS and HTTP. Explicit login rejections are counted for those protocols except VMess. A dash means no recorded measurement or rejection. Treat signals as leads. Pulse history stays separate from panel backups.
 
 ## 5. Routing maintenance
+
+**DNS → Add DNS Server.** Search for a preset, select a transport under **Type**, review the tag and save. HTTPS is the default from a new form. Choosing another provider or transport reloads its fields. Clear the preset for manual editing. HaGeZi filters run through Control D. Choose the saved tag in a DNS rule or as the final resolver to use it. HTTPS presets dial the listed IP to avoid a bootstrap lookup. The TLS server name identifies the provider for certificate checks and the HTTPS request.
 
 In **Rules** or **DNS**, turn off a rule to skip it without deleting it. It keeps its position and still protects referenced outbounds and DNS servers from deletion. Drag the handle or use the arrows to change priority. Each change saves immediately. Re-enabling validates the rule first. Existing rules stay enabled on upgrade. API edits can send `enable: false` or `enable: true`. Omitting `enable` preserves the current state on edit and enables a new rule.
 

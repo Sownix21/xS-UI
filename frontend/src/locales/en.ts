@@ -347,7 +347,7 @@ export default {
     links: "Links",
     external: "External Link",
     sub: "External Subscription",
-    delayStart: "Delay Start",
+    delayStart: "First-Use activation",
     autoReset: "Auto Reset",
     resetDays: "Reset Days",
     nextReset: "Next Reset",
@@ -796,6 +796,8 @@ export default {
     disableOptimistic: "Disable Optimistic Cache",
     optimisticConflict: "Optimistic Cache cannot be used with Disable Cache or Disable Expire: sing-box will not start. Turn one of them off.",
     options: "DNS Options",
+    preset: "DNS preset (optional)",
+    presetHelp: "Choose a provider, then choose a type. HTTPS is the default unless your selected transport is supported. Changing either reloads the provider’s settings and keeps your custom tag. Clear the preset to edit manually. HaGeZi profiles use Control D. Save adds the server without changing your DNS rules.",
     serverOptions: "DNS Server Options",
     local: {
       preferGo: "Prefer Go",

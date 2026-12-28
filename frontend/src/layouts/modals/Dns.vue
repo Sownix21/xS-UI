@@ -11,15 +11,33 @@
       </v-card-title>
       <v-divider />
       <v-card-text :key="formKey">
+        <v-row v-if="index === -1">
+          <v-col
+            cols="12"
+            class="d-flex align-center ga-2"
+          >
+            <v-autocomplete
+              :model-value="presetId"
+              :items="presets"
+              item-value="id"
+              variant="outlined"
+              :label="$t('dns.preset')"
+              hide-details
+              clearable
+              @update:model-value="selectPreset"
+            />
+            <HelpTip :text="$t('dns.presetHelp')" />
+          </v-col>
+        </v-row>
         <v-row>
           <v-col
             cols="12"
             sm="6"
-            md="4"
+            :md="index === -1 ? 6 : 4"
           >
             <v-select
-              v-model="dnsServer.type"
-              :items="dnsTypes"
+              :model-value="dnsServer.type"
+              :items="availableTypes"
               :label="$t('type')"
               hide-details
               @update:model-value="changeType"
@@ -28,7 +46,7 @@
           <v-col
             cols="12"
             sm="6"
-            md="4"
+            :md="index === -1 ? 6 : 4"
           >
             <v-text-field
               v-model="dnsServer.tag"
@@ -41,7 +59,7 @@
           <v-col
             cols="12"
             sm="6"
-            md="4"
+            :md="index === -1 ? 6 : 4"
           >
             <v-text-field
               v-model="dnsServer.server"
@@ -52,7 +70,7 @@
           <v-col
             cols="12"
             sm="6"
-            md="4"
+            :md="index === -1 ? 6 : 4"
           >
             <v-text-field
               v-model.number="dnsServer.server_port"
@@ -66,7 +84,7 @@
         <v-row v-if="HasHeaders.includes(dnsServer.type)">
           <v-col
             cols="12"
-            sm="8"
+            :sm="index === -1 ? 12 : 8"
           >
             <v-text-field
               v-model="dnsServer.path"
@@ -292,6 +310,8 @@
 </template>
 
 <script lang="ts">
+import HelpTip from '@/components/HelpTip.vue'
+import { dnsPresets, presetServer, presetTag, presetTypes } from '@/plugins/dnsPresets'
 import DialVue from '@/components/Dial.vue'
 import JsonEdit from '@/components/JsonEdit.vue'
 import OptionsMenu from '@/components/OptionsMenu.vue'
@@ -311,7 +331,7 @@ interface PredefinedHost {
   value: string
 }
 export default {
-  components: { DocLink, JsonEdit, OptionsMenu, DialVue, oTlsVue, Headers },
+  components: { HelpTip, DocLink, JsonEdit, OptionsMenu, DialVue, oTlsVue, Headers },
   props: {
     visible: { type: Boolean, required: true },
     // The page is sending what this form gave it.
@@ -319,6 +339,7 @@ export default {
     // A JSON string of the DNS server being edited, empty when adding one.
     data: { type: String, default: '' },
     index: { type: Number, required: true },
+    serverTags: { type: Array as PropType<string[]>, default: () => [] },
     tsTags: { type: Array as PropType<string[]>, default: () => [] },
     ocTags: { type: Array as PropType<string[]>, default: () => [] },
     ovpnTags: { type: Array as PropType<string[]>, default: () => [] },
@@ -328,6 +349,9 @@ export default {
   data() {
     return {
       title: "add",
+      presets: dnsPresets,
+      presetId: null as string | null,
+      generatedTag: '',
       // Goes up when the JSON editor replaces the object, see Inbound.vue
       formKey: 0,
       dnsServer: createDnsServer("local",{tag: "dns-" + RandomUtil.randomSeq(3)}),
@@ -341,6 +365,10 @@ export default {
     }
   },
   computed:{
+    availableTypes() {
+      const preset = this.presets.find(p => p.id === this.presetId)
+      return preset ? presetTypes(preset).map(value => ({ title: value.toUpperCase(), value })) : this.dnsTypes
+    },
     serverOptions(): FormOption[] {
       const options = [fieldOption(this.dnsServer, this.$t('dns.rule.acceptDefault'), 'accept_default_resolvers', true)]
       if (this.HasEndpoint.includes(this.dnsServer.type)) {
@@ -398,23 +426,45 @@ export default {
   },
   methods: {
     updateData() {
+      this.presetId = null
+      this.generatedTag = ''
+      this.formKey++
       if (this.$props.index != -1) {
         this.dnsServer = JSON.parse(this.$props.data)
         this.title = 'edit'
       }
       else {
         this.dnsServer = createDnsServer("local",{tag: "dns-" + RandomUtil.randomSeq(3)})
+        this.generatedTag = this.dnsServer.tag
         this.title = 'add'
       }
     },
     applyJson(data: Record<string, unknown>) {
+      this.presetId = null
       // The TLS form edits this object in place.
       if (this.HasTls.includes(data.type as string)) data.tls ??= {}
       this.dnsServer = data as typeof this.dnsServer
       this.formKey++
     },
+    selectPreset(id: string | null) {
+      // Clearing detaches the template but keeps the filled fields editable.
+      this.presetId = id
+      if (id) this.changeType(this.dnsServer.type)
+    },
     changeType(dnsType: string) {
-      this.dnsServer = createDnsServer(dnsType,{tag: this.dnsServer.tag})
+      const preset = this.presets.find(p => p.id === this.presetId)
+      const tag = this.dnsServer.tag
+      if (!preset) {
+        this.dnsServer = createDnsServer(dnsType, { tag })
+        return
+      }
+      const server = presetServer(preset, dnsType, tag)
+      if (!tag || tag === this.generatedTag) {
+        this.generatedTag = presetTag(preset.id, server.type, this.serverTags)
+        server.tag = this.generatedTag
+      }
+      this.dnsServer = server
+      this.formKey++
     },
     close() {
       this.$emit('close')

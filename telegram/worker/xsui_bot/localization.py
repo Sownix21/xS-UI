@@ -686,7 +686,7 @@ for _language, _label in {
     TRANSLATIONS[_language]["subscription_url_label"] = _label
 
 for _language, _text in {
-    "en": "Delay start cannot be enabled after the account has traffic, matching the panel. Choose standard expiry or periodic reset instead.",
+    "en": "First-Use activation cannot be enabled after the account has traffic, matching the panel. Choose standard expiry or periodic reset instead.",
     "fa": "مطابق پنل، پس از ثبت مصرف نمی‌توان شروع تأخیری را فعال کرد. انقضای عادی یا بازنشانی دوره‌ای را انتخاب کنید.",
     "ru": "Как и в панели, отложенный старт нельзя включить после появления трафика. Выберите обычный срок или периодический сброс.",
     "zh": "与面板一致，账户产生流量后无法启用延迟启动。请选择标准到期或定期重置。",

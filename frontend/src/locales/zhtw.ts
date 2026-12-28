@@ -347,7 +347,7 @@ export default {
     links: "連結",
     external: "外部連結",
     sub: "外部訂閱",
-    delayStart: "延遲啟用",
+    delayStart: "首次使用時啟用",
     autoReset: "自動重設",
     resetDays: "重設週期（天）",
     nextReset: "下次重設",
@@ -796,6 +796,8 @@ export default {
     disableOptimistic: "停用樂觀快取",
     optimisticConflict: "樂觀快取不能與「停用快取」或「停用過期機制」同時使用：sing-box 將無法啟動。請關閉其中一個。",
     options: "DNS 選項",
+    preset: "DNS 預設（選填）",
+    presetHelp: "先選服務供應商，再選類型。如果不支援目前的類型，預設使用 HTTPS。變更任一選項都會重新載入設定並保留自訂標籤。清除預設可手動編輯。HaGeZi 過濾清單由 Control D 提供。儲存會新增伺服器，不會變更 DNS 規則。",
     serverOptions: "DNS 伺服器選項",
     local: {
       preferGo: "優先使用 Go 解析器",

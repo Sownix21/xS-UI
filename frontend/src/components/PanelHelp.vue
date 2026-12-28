@@ -77,18 +77,24 @@ async function show(el:HTMLElement,content:string) {
 function describe(el:HTMLElement){
   return guide.value(el,String(route.name))
 }
+// A Vuetify select puts aria-expanded on the nested combobox, while
+// controlAt returns the surrounding field. Keep its menu unobstructed.
+function expanded(el: HTMLElement) {
+  return el.matches('[aria-expanded=true]') || !!el.querySelector('[aria-expanded=true]') ||
+    !!el.closest('[role=option],.v-autocomplete__content,.v-select__content,.v-combobox__content')
+}
 function schedule(e:Event) {
   if(inspecting.value || Date.now()-lastTouch<900 || box.value?.contains(e.target as Node)) return
   const el=controlAt(e.target)
   if(el && target===el)return
   hide()
-  if(!el || el.closest('.option-help,.client-ip-trigger,.v-overlay__scrim') || el.matches('[aria-expanded=true]'))return
+  if(!el || el.closest('.option-help,.client-ip-trigger,.v-overlay__scrim') || expanded(el))return
   if(e.type==='focusin' && !(e.target as Element).matches(':focus-visible'))return
   if(e.type==='pointerover' && ((e as PointerEvent).buttons || (e as PointerEvent).pointerType==='touch'))return
   target=el
   timer=window.setTimeout(()=>{
     // Leave existing rich Vuetify tooltips in charge on hover.
-    if(target===el && !document.querySelector('.v-tooltip.v-overlay--active') && !el.matches('[aria-expanded=true]')) void show(el,describe(el))
+    if(target===el && !document.querySelector('.v-tooltip.v-overlay--active') && !expanded(el)) void show(el,describe(el))
   },e.type==='focusin'?450:850)
 }
 function leave(e:Event){
@@ -153,6 +159,7 @@ watch([()=>route.fullPath,locale],()=>{inspecting.value=false;hide()})
 
 const events:Record<string,(event:Event)=>void>={
   pointerover:schedule,pointerout:leave,focusin:focus,focusout:leave,scroll,resize:hide,
+  input:()=>{ if(!inspecting.value && target)hide() },
   keydown:e=>key(e as KeyboardEvent),
 }
 for(const name of ['pointerdown','pointerup','mousedown','mouseup','touchstart','touchend','click','dblclick','auxclick','contextmenu','submit','beforeinput','dragstart'])events[name]=pointer
@@ -187,6 +194,8 @@ body:not(:has(.panel-bar)) .guide-launch,.guide-launch.is-reading {display:flex}
 body:has(.v-theme--light) :is(.guide-message,.guide-launch:not(.is-reading)){
   background:#f7fbff;color:#122034;border-color:#1a3b6126;
 }
+/* Search can open a menu underneath an already visible field hint. */
+html:not(.guide-reading) body:has(.v-menu.v-overlay--active :is(.v-autocomplete__content,.v-select__content,.v-combobox__content)) .guide-message { visibility: hidden; }
 .guide-reading .v-tooltip {visibility:hidden}
 .guide-reading :is(button,a,.v-input,.v-icon--clickable,summary,[role=button]) {cursor:help}
 .guide-reading :is(.v-btn,.v-input) {pointer-events:auto}

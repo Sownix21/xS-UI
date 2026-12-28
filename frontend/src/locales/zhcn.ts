@@ -347,7 +347,7 @@ export default {
     links: "链接",
     external: "外部链接",
     sub: "外部订阅",
-    delayStart: "延迟启动",
+    delayStart: "首次使用时激活",
     autoReset: "自动重置",
     resetDays: "重置天数",
     nextReset: "下次重置",
@@ -796,6 +796,8 @@ export default {
     disableOptimistic: "禁用乐观缓存",
     optimisticConflict: "乐观缓存不能与“禁用缓存”或“禁用过期”同时使用：sing-box 将无法启动。请关闭其中一个。",
     options: "DNS 选项",
+    preset: "DNS 预设（可选）",
+    presetHelp: "先选服务商，再选类型。如果不支持当前类型，将默认使用 HTTPS。更改任一选项都会重新载入配置并保留自定义标签。清除预设可手动编辑。HaGeZi 过滤列表由 Control D 提供。保存会添加服务器，不会更改 DNS 规则。",
     serverOptions: "DNS 服务器选项",
     local: { preferGo: "优先使用 Go" },
     rule: {

@@ -4,6 +4,7 @@
     :visible="dnsModal.visible"
     :saving="saving"
     :index="dnsModal.index"
+    :server-tags="dnsServerTags"
     :data="dnsModal.data"
     :ts-tags="tsTags"
     :oc-tags="ocTags"
