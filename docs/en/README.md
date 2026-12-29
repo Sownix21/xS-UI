@@ -1,4 +1,6 @@
-# xS-UI 1.3.6 · Operator and subscriber guide
+# xS-UI 1.3.7 · Operator and subscriber guide
+
+[Changes and upgrade notes](../1.3.7.md) · Use **Options** to show optional fields. Save general DNS and routing settings below each form. Restoring a backup removes Hysteria2 file masquerades. Review the directory before enabling file sharing again.
 
 **Routing in 1.3.4.** Back up the database before upgrading. Route rules, DNS rules and DNS servers now save individually. Reordering takes effect immediately. Use the page Save button for general settings and rule sets. Compatible edits reload without restarting the core. API clients should use `rules`, `dnsrules` and `dnsservers` separately from `config`.
 

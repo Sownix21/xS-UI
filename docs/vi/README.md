@@ -1,4 +1,6 @@
-# xS-UI 1.3.6 · Hướng dẫn quản trị và sử dụng
+# xS-UI 1.3.7 · Hướng dẫn quản trị và sử dụng
+
+[Thay đổi và hướng dẫn nâng cấp](../1.3.7.md) · Mở menu tùy chọn để hiện các trường bổ sung. Nút lưu cài đặt chung của DNS và định tuyến nằm dưới mỗi biểu mẫu. Khi khôi phục bản sao lưu, hệ thống sẽ xóa cấu hình ngụy trang Hysteria2 dùng để chia sẻ tệp cục bộ. Hãy kiểm tra thư mục trước khi bật lại.
 
 **Định tuyến trong phiên bản 1.3.4.** Sao lưu cơ sở dữ liệu trước khi nâng cấp. Quy tắc định tuyến, quy tắc DNS và máy chủ DNS được lưu riêng từng mục. Thứ tự mới có hiệu lực ngay. Dùng nút Lưu của trang cho cài đặt chung và bộ quy tắc. Các thay đổi tương thích được áp dụng mà không cần khởi động lại lõi. Khi dùng API, hãy truy cập `rules`, `dnsrules` và `dnsservers` riêng với `config`.
 
