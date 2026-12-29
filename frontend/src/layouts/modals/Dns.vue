@@ -83,6 +83,7 @@
         </v-row>
         <v-row v-if="HasHeaders.includes(dnsServer.type)">
           <v-col
+            v-if="shown(dnsServer, 'path')"
             cols="12"
             :sm="index === -1 ? 12 : 8"
           >
@@ -274,7 +275,7 @@
             />
           </v-col>
         </v-row>
-        <v-card-actions v-if="HasEndpoint.includes(dnsServer.type) || dnsServer.type == 'resolved'">
+        <v-card-actions v-if="serverOptions.length > 0">
           <v-spacer />
           <OptionsMenu
             :label="$t('dns.serverOptions')"
@@ -315,7 +316,7 @@ import { dnsPresets, presetServer, presetTag, presetTypes } from '@/plugins/dnsP
 import DialVue from '@/components/Dial.vue'
 import JsonEdit from '@/components/JsonEdit.vue'
 import OptionsMenu from '@/components/OptionsMenu.vue'
-import { FormOption, fieldOption } from '@/plugins/formOptions'
+import { FormOption, fieldOption, shown } from '@/plugins/formOptions'
 import DocLink from '@/components/DocLink.vue'
 import oTlsVue from '@/components/tls/OutTLS.vue'
 import Headers from '@/components/Headers.vue'
@@ -370,7 +371,13 @@ export default {
       return preset ? presetTypes(preset).map(value => ({ title: value.toUpperCase(), value })) : this.dnsTypes
     },
     serverOptions(): FormOption[] {
-      const options = [fieldOption(this.dnsServer, this.$t('dns.rule.acceptDefault'), 'accept_default_resolvers', true)]
+      const options: FormOption[] = []
+      if (this.HasHeaders.includes(this.dnsServer.type)) {
+        options.push(fieldOption(this.dnsServer, this.$t('transport.path'), 'path', '/dns-query'))
+      }
+      if (this.HasEndpoint.includes(this.dnsServer.type) || this.dnsServer.type == DnsTypes.Resolved) {
+        options.push(fieldOption(this.dnsServer, this.$t('dns.rule.acceptDefault'), 'accept_default_resolvers', true))
+      }
       if (this.HasEndpoint.includes(this.dnsServer.type)) {
         options.push(fieldOption(this.dnsServer, this.$t('dns.rule.acceptSearch'), 'accept_search_domain', true))
       }
@@ -425,6 +432,7 @@ export default {
     },
   },
   methods: {
+    shown,
     updateData() {
       this.presetId = null
       this.generatedTag = ''

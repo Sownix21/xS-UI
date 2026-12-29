@@ -140,6 +140,7 @@
               />
             </v-col>
             <v-col
+              v-if="shown(ruleData, 'strategy')"
               cols="12"
               sm="6"
               md="4"
@@ -150,12 +151,13 @@
                 :label="$t('rule.strategy')"
                 clearable
                 hide-details
-                @click:clear="delete ruleData.strategy"
+                @click:clear="ruleData.strategy = undefined"
               />
             </v-col>
           </v-row>
           <v-row>
             <v-col
+              v-if="ruleData.action != 'route' || shown(ruleData, 'disable_cache')"
               cols="12"
               sm="6"
               md="4"
@@ -167,6 +169,7 @@
               />
             </v-col>
             <v-col
+              v-if="ruleData.action != 'route' || shown(ruleData, 'rewrite_ttl')"
               cols="12"
               sm="6"
               md="4"
@@ -180,6 +183,7 @@
               />
             </v-col>
             <v-col
+              v-if="ruleData.action != 'route' || shown(ruleData, 'client_subnet')"
               cols="12"
               sm="6"
               md="4"
@@ -191,6 +195,13 @@
               />
             </v-col>
           </v-row>
+          <v-card-actions v-if="ruleData.action == 'route'">
+            <v-spacer />
+            <OptionsMenu
+              :label="$t('dns.rule.action.routeOptions')"
+              :options="routeMenu"
+            />
+          </v-card-actions>
         </v-card>
         <v-card
           v-if="ruleData.action == 'reject'"
@@ -311,6 +322,8 @@ import { dnsRule, actionDnsRuleKeys } from '@/types/dns'
 
 import RuleOptions from '@/components/DnsRule.vue'
 import JsonEdit from '@/components/JsonEdit.vue'
+import OptionsMenu from '@/components/OptionsMenu.vue'
+import { FormOption, fieldOption, shown } from '@/plugins/formOptions'
 import DocLink from '@/components/DocLink.vue'
 import { hiddenOptions } from '@/plugins/ruleOptions'
 import { i18n } from '@/locales'
@@ -350,7 +363,7 @@ const inputs: Record<string, string[]> = {
 }
 
 export default {
-  components: { DocLink, JsonEdit, RuleOptions },
+  components: { DocLink, JsonEdit, OptionsMenu, RuleOptions },
   props: {
     visible: { type: Boolean, required: true },
     // The page is sending what this form gave it.
@@ -407,6 +420,16 @@ export default {
     }
   },
   computed: {
+    // The route action needs only its server. The route-options action consists
+    // of these, so there they always show.
+    routeMenu(): FormOption[] {
+      return [
+        fieldOption(this.ruleData, this.$t('rule.strategy'), 'strategy'),
+        fieldOption(this.ruleData, this.$t('dns.disableCache'), 'disable_cache', true),
+        fieldOption(this.ruleData, this.$t('dns.rule.action.rewriteTtl'), 'rewrite_ttl'),
+        fieldOption(this.ruleData, this.$t('dns.rule.action.clientSubnet'), 'client_subnet'),
+      ]
+    },
     logical: {
       get() { return this.ruleData.type == 'logical' },
       set(v:boolean) {
@@ -434,6 +457,7 @@ export default {
     },
   },
   methods: {
+    shown,
     load(json: string) {
       const newData = JSON.parse(json)
       this.stored = JSON.parse(json)

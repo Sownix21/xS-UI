@@ -5,17 +5,29 @@ export interface FormOption {
   set: (on: boolean) => void
 }
 
-// An optional field shows while its key is there. Switching it on puts `initial`
-// in; switching it off takes the key out, and with it those of the fields that
-// only have a meaning next to it.
-export function fieldOption(target: object, label: string, key: string, initial: unknown, dependents: string[] = []): FormOption {
+// Whether an optional field shows: its key is there, whatever the value. A field
+// that was switched on and is still empty holds undefined, which keeps it on
+// the screen and out of the saved config.
+export function shown(target: object, ...keys: string[]): boolean {
+  return keys.some(key => key in target)
+}
+
+// Switching an optional field on puts `initial` in; switching it off takes the
+// key out, and with it those of the fields that only have a meaning next to it.
+export function fieldOption(target: object, label: string, key: string, initial?: unknown, dependents: string[] = []): FormOption {
   const fields = target as Record<string, unknown>
   return {
     label,
-    on: [key, ...dependents].some(k => fields[k] != undefined),
+    on: shown(target, key, ...dependents),
     set: (on) => {
       if (on) fields[key] = initial
       else [key, ...dependents].forEach(k => { delete fields[k] })
     },
   }
+}
+
+// sing-box rejects both together. Keep imported values intact until the operator chooses.
+export function tuicUdpConflict(fields?: object | null): boolean {
+  return !!fields && 'udp_over_stream' in fields && fields.udp_over_stream === true
+    && 'udp_relay_mode' in fields && !!fields.udp_relay_mode
 }

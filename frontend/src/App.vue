@@ -40,4 +40,9 @@ document.title = "xS-UI " + document.location.hostname
 .v-field__input:is(input[type=url],input[type=email],input[type=number],input[type=tel]) {
   direction: ltr;
 }
+
+/* All fields of the row are switched off in the options menu. */
+.v-row:empty {
+  display: none;
+}
 </style>

@@ -245,6 +245,7 @@
 </template>
 
 <script lang="ts">
+import { tuicUdpConflict } from '@/plugins/formOptions'
 import { PropType } from 'vue'
 import { InTypes, createInbound, Addr, ShadowTLS } from '@/types/inbounds'
 import { tls } from '@/types/tls'
@@ -343,6 +344,7 @@ export default {
   computed: {
     validate() {
       if (this.inbound == undefined) return false
+      if (this.inbound.type === InTypes.TUIC && tuicUdpConflict(this.inbound.out_json)) return false
       if (this.inbound.tag == "") return false
       if (this.inbound.listen_port > 65535 || this.inbound.listen_port < 1) return false
       if (this.OnlyTLS.includes(this.inbound.type) && this.inbound.tls_id == 0) return false

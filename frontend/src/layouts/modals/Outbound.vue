@@ -226,6 +226,7 @@
           color="primary"
           variant="tonal"
           :loading="loading"
+          :disabled="udpConflict"
           @click="saveChanges"
         >
           {{ $t('actions.save') }}
@@ -236,6 +237,7 @@
 </template>
 
 <script lang="ts">
+import { tuicUdpConflict } from '@/plugins/formOptions'
 import { PropType } from 'vue'
 import { OutTypes, createOutbound, Outbound } from '@/types/outbounds'
 import JsonEdit from '@/components/JsonEdit.vue'
@@ -293,6 +295,9 @@ export default {
     }
   },
   computed: {
+    udpConflict(): boolean {
+      return this.outbound.type === OutTypes.TUIC && tuicUdpConflict(this.outbound)
+    },
     // A hysteria2 outbound on a realm finds the server there and names none.
     viaRealm(): boolean {
       return (this.outbound as { realm?: object }).realm != undefined
@@ -334,7 +339,7 @@ export default {
       this.$emit('close')
     },
     async saveChanges() {
-      if (!this.$props.visible) return
+      if (!this.$props.visible || this.udpConflict) return
       // check duplicate tag
       const isDuplicatedTag = Data().checkTag("outbound",this.$props.id, this.outbound.tag)
       if (isDuplicatedTag) return
