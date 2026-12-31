@@ -236,6 +236,14 @@ func (a *ApiService) loadPartial(c *gin.Context, objs []string, data map[string]
 						return e
 					}
 					client.AppCenter = client.SubscriptionURL + "?format=page"
+					webDomain, e := a.SettingService.GetWebDomain()
+					if e != nil {
+						return e
+					}
+					if webDomain == "" {
+						webDomain = getHostname(c)
+					}
+					policy.SetTelegramLinks(client, rows, webDomain)
 					client.Imports, e = json.Marshal(policy.Imports(client, client.SubscriptionURL, rows))
 					if e != nil {
 						return e

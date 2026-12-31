@@ -3,6 +3,7 @@ package core
 import (
 	"errors"
 	panelAnytls "github.com/Sownix21/xS-UI/core/protocol/anytls"
+	"github.com/Sownix21/xS-UI/core/protocol/forward"
 	panelHysteria "github.com/Sownix21/xS-UI/core/protocol/hysteria"
 	panelHysteria2 "github.com/Sownix21/xS-UI/core/protocol/hysteria2"
 	panelShadowsocks "github.com/Sownix21/xS-UI/core/protocol/shadowsocks"
@@ -58,6 +59,14 @@ func updateInboundUsers(box *Box, inb adapter.Inbound, inboundConfig *option.Inb
 		return true, err
 	}
 	switch options := baseInboundOptions(inboundConfig.Options).(type) {
+	case *forward.SSHOptions:
+		if in, ok := inb.(*forward.Inbound); ok {
+			return updated(in.UpdateUsers(options.Users))
+		}
+	case *forward.MTOptions:
+		if in, ok := inb.(*forward.Inbound); ok {
+			return updated(in.UpdateUsers(options.Users))
+		}
 	case *option.VLESSInboundOptions:
 		if wrapped, ok := inboundConfig.Options.(*panelVless.InboundOptions); ok && wrapped.Transport != nil && wrapped.Transport.XHTTP != nil {
 			for _, u := range options.Users {

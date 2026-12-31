@@ -13,6 +13,8 @@ export const InTypes = {
   HTTP: 'http',
   Shadowsocks: 'shadowsocks',
   Snell: 'snell',
+  SSH: 'ssh',
+  MTProxy: 'mtproxy',
   VMess: 'vmess',
   Trojan: 'trojan',
   Naive: 'naive',
@@ -187,6 +189,18 @@ export interface Tun extends InboundBasics {
   // include_package?: string[]
   // exclude_package?: string[]
 }
+export interface SSHServer extends InboundBasics {
+  max_auth_tries: number
+  host_key?: string
+  fingerprint?: string
+}
+
+export interface MTProxy extends InboundBasics {
+  server_name: string
+  auto_update: boolean
+  idle_timeout_seconds: number
+}
+
 export interface SnellUser {
   name?: string
   userkey: string
@@ -222,6 +236,8 @@ type InterfaceMap = {
   http: SOCKS
   shadowsocks: Shadowsocks
   snell: Snell
+  ssh: SSHServer
+  mtproxy: MTProxy
   vmess: VMess
   trojan: Trojan
   naive: Naive
@@ -247,6 +263,8 @@ const defaultValues: Record<InType, Inbound> = {
   socks: <SOCKS>{ type: InTypes.SOCKS },
   http: <HTTP>{ type: InTypes.HTTP, tls_id: 0 },
   shadowsocks: <Shadowsocks>{ type: InTypes.Shadowsocks, method: 'none' },
+  ssh: <SSHServer>{ type: InTypes.SSH, max_auth_tries: 3 },
+  mtproxy: <MTProxy>{ type: InTypes.MTProxy, server_name: '', idle_timeout_seconds: 300, auto_update: false },
   snell: <Snell>{ type: InTypes.Snell, version: 6 },
   vmess: <VMess>{ type: InTypes.VMess, tls_id: 0, transport: {} },
   trojan: <Trojan>{ type: InTypes.Trojan, tls_id: 0, transport: {} },
@@ -307,6 +325,10 @@ export function cloneInbound(source: Inbound, tag: string, listenPort: number): 
     // switched off until the operator has assigned clients and turns it on.
     enable: false,
   })
+  if (copy.type === InTypes.SSH) {
+    delete (copy as SSHServer).host_key
+    delete (copy as SSHServer).fingerprint
+  }
   if (copy.addrs) {
     copy.addrs = copy.addrs.map(addr =>
       addr.server_port === source.listen_port ? { ...addr, server_port: listenPort } : addr)

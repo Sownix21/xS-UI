@@ -3,6 +3,7 @@ package core
 import (
 	"crypto/sha256"
 	"encoding/json"
+	"github.com/Sownix21/xS-UI/core/protocol/forward"
 	"github.com/Sownix21/xS-UI/core/usersession"
 	"github.com/sagernet/sing-box/option"
 	"github.com/sagernet/sing/common/auth"
@@ -46,6 +47,14 @@ func loginHashes(options any) map[string]loginHash {
 		}
 	}
 	switch options := baseInboundOptions(options).(type) {
+	case *forward.SSHOptions:
+		for _, u := range options.Users {
+			add(u.Name, u)
+		}
+	case *forward.MTOptions:
+		for _, u := range options.Users {
+			add(u.Name, u)
+		}
 	case *option.VLESSInboundOptions:
 		for _, user := range options.Users {
 			add(user.Name, user)

@@ -40,7 +40,7 @@ func saleInbounds(tx *gorm.DB, raw string) ([]uint, error) {
 	}
 	for _, i := range in {
 		switch i.Type {
-		case "mixed", "socks", "http", "naive", "shadowsocks", "shadowtls", "vmess", "vless", "anytls", "trojan", "hysteria", "hysteria2", "snell", "tuic":
+		case "mixed", "socks", "http", "naive", "shadowsocks", "shadowtls", "vmess", "vless", "anytls", "trojan", "hysteria", "hysteria2", "snell", "tuic", "ssh", "mtproxy":
 		default:
 			return nil, errors.New("inbound does not support this sales preset")
 		}

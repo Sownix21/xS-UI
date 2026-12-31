@@ -18,7 +18,7 @@ func Preview(c *model.Client, app service.App, rows []model.Inbound) map[string]
 		switch {
 		case !r.Enable:
 			reason = "inactive"
-		case !service.Matches(app, r):
+		case !service.ClientMatches(c, app, r):
 			reason = "unsupported"
 		case app.Format == "json" || app.Format == "clash":
 			var outbound map[string]any

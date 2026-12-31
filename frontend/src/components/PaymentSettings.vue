@@ -758,7 +758,7 @@ async function copyValue(value: string) {
 }
 
 const inboundItems = computed(() => Data().inbounds
-  .filter(i => i.enable && ['mixed','socks','http','naive','shadowsocks','shadowtls','vmess','vless','anytls','trojan','hysteria','hysteria2','snell','tuic'].includes(i.type))
+  .filter(i => i.enable && ['mixed','socks','http','naive','shadowsocks','shadowtls','vmess','vless','anytls','trojan','hysteria','hysteria2','snell','tuic','ssh','mtproxy'].includes(i.type))
   .map(i => ({ title: i.tag, value: i.id })))
 const methods: Record<string,string> = {
   kartik:'Kartik · کارتیک',

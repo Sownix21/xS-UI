@@ -79,6 +79,12 @@ func (s *InboundService) getById(ids string) (*[]map[string]interface{}, error) 
 		if err != nil {
 			return nil, err
 		}
+		if inb.Type == "ssh" {
+			key, _ := (*inbData)["host_key"].(string)
+			_, fingerprint, _ := util.SSHIdentity(key)
+			delete(*inbData, "host_key")
+			(*inbData)["fingerprint"] = fingerprint
+		}
 		result = append(result, *inbData)
 	}
 	return &result, nil
@@ -180,6 +186,11 @@ func (s *InboundService) Save(tx *gorm.DB, act string, data json.RawMessage, ini
 			}
 		}
 
+		if inbound.Type == "ssh" {
+			if err = util.SSHHost(&inbound, &old); err != nil {
+				return err
+			}
+		}
 		err = util.FillOutJson(&inbound, hostname)
 		if err != nil {
 			return err
@@ -236,7 +247,7 @@ func (s *InboundService) Save(tx *gorm.DB, act string, data json.RawMessage, ini
 					return err
 				}
 
-				if act == "edit" {
+				if act == "edit" || inbound.Type == "mtproxy" || inbound.Type == "ssh" {
 					inboundConfig, err = s.addUsers(tx, inboundConfig, inbound.Id, inbound.Type)
 				} else {
 					inboundConfig, err = s.initUsers(tx, inboundConfig, initUserIds, inbound.Type)
@@ -365,7 +376,7 @@ func (s *InboundService) missingUsers(inboundType string, inboundJson []byte) bo
 
 func (s *InboundService) hasUser(inboundType string) bool {
 	switch inboundType {
-	case "mixed", "socks", "http", "shadowsocks", "vmess", "trojan", "naive", "hysteria", "shadowtls", "tuic", "hysteria2", "vless", "anytls", "snell":
+	case "mixed", "socks", "http", "shadowsocks", "vmess", "trojan", "naive", "hysteria", "shadowtls", "tuic", "hysteria2", "vless", "anytls", "snell", "ssh", "mtproxy":
 		return true
 	}
 	return false
@@ -413,7 +424,7 @@ func (s *InboundService) lockedUser(inboundType string) json.RawMessage {
 // shadowsocks relay, and the version that selects which of these apply.
 // Clients are kept up to date by UpdateInboundsUsers; these options change
 // in no other way than by saving the inbound.
-var ownCredentials = []string{"method", "password", "psk", "destinations", "managed", "version"}
+var ownCredentials = []string{"method", "password", "psk", "destinations", "managed", "version", "host_key", "server_name"}
 
 func ownCredentialsChanged(old *model.Inbound, edited *model.Inbound) bool {
 	// Reality keys and client certificates belong to the TLS profile
@@ -533,6 +544,19 @@ func (s *InboundService) addSomeUsers(db *gorm.DB, inboundJson []byte, inboundId
 		return nil, err
 	}
 
+	if inboundType == "mtproxy" {
+		var scoped []map[string]string
+		for _, user := range inbound["users"].([]json.RawMessage) {
+			var cfg struct{ Name, Secret string }
+			if json.Unmarshal(user, &cfg) != nil {
+				continue
+			}
+			if key := util.TelegramKey(cfg.Secret, inboundId); key != "" {
+				scoped = append(scoped, map[string]string{"name": cfg.Name, "secret": key})
+			}
+		}
+		inbound["users"] = scoped
+	}
 	return json.Marshal(inbound)
 }
 

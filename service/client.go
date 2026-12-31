@@ -169,13 +169,6 @@ func (s *ClientService) Save(tx *gorm.DB, act string, data json.RawMessage, host
 		if err = s.validateClientName(tx, &client); err != nil {
 			return nil, err
 		}
-		if err = setConfigIdentity(&client); err != nil {
-			return nil, err
-		}
-		err = s.updateLinksWithFixedInbounds(tx, []*model.Client{&client}, hostname)
-		if err != nil {
-			return nil, err
-		}
 		if act == "edit" {
 			// Find changed inbounds
 			var fields limitFields
@@ -189,6 +182,9 @@ func (s *ClientService) Save(tx *gorm.DB, act string, data json.RawMessage, host
 			// Preserve managed timestamps (immutable createdAt, stats-managed onlineAt)
 			s.preserveServerOwnedFields(tx, &client)
 		} else {
+			if err = setConfigIdentity(&client, nil); err != nil {
+				return nil, err
+			}
 			if client.Id != 0 {
 				return nil, common.NewError("new client cannot specify an id")
 			}
@@ -201,6 +197,10 @@ func (s *ClientService) Save(tx *gorm.DB, act string, data json.RawMessage, host
 			if err != nil {
 				return nil, err
 			}
+		}
+		err = s.updateLinksWithFixedInbounds(tx, []*model.Client{&client}, hostname)
+		if err != nil {
+			return nil, err
 		}
 		if err = prepareMonthlyReset(tx, &client); err != nil {
 			return nil, err
@@ -227,7 +227,7 @@ func (s *ClientService) Save(tx *gorm.DB, act string, data json.RawMessage, host
 				return nil, common.NewErrorf("duplicate client name %q in request", client.Name)
 			}
 			seen[client.Name] = true
-			if err = setConfigIdentity(client); err != nil {
+			if err = setConfigIdentity(client, nil); err != nil {
 				return nil, err
 			}
 			if client.Id != 0 {
@@ -280,7 +280,7 @@ func (s *ClientService) Save(tx *gorm.DB, act string, data json.RawMessage, host
 			if err != nil {
 				return nil, err
 			}
-			if err = setConfigIdentity(client); err != nil {
+			if err = setConfigIdentity(client, nil); err != nil {
 				return nil, err
 			}
 			s.preserveServerOwnedFields(tx, client)
@@ -452,6 +452,9 @@ func (s *ClientService) updateLinksWithFixedInbounds(tx *gorm.DB, clients []*mod
 			if !ok {
 				continue
 			}
+			if err := ensureForward(client, inbound.Type); err != nil {
+				return err
+			}
 			newLinks := util.LinkGenerator(client.Config, inbound, hostname, linkRemark(remarkPrefix, client.Remark))
 			for _, newLink := range newLinks {
 				newClientLinks = append(newClientLinks, map[string]string{
@@ -503,6 +506,9 @@ func (s *ClientService) UpdateClientsOnInboundAdd(tx *gorm.DB, initIds string, i
 		// Add links
 		var clientLinks, newClientLinks []map[string]string
 		json.Unmarshal(client.Links, &clientLinks)
+		if err := ensureForward(&client, inbound.Type); err != nil {
+			return err
+		}
 		newLinks := util.LinkGenerator(client.Config, &inbound, hostname, linkRemark(remarkPrefix, client.Remark))
 		for _, newLink := range newLinks {
 			newClientLinks = append(newClientLinks, map[string]string{
@@ -596,6 +602,9 @@ func (s *ClientService) UpdateLinksByInboundChange(tx *gorm.DB, inbounds *[]mode
 		for _, client := range clients {
 			var clientLinks, newClientLinks []map[string]string
 			json.Unmarshal(client.Links, &clientLinks)
+			if err := ensureForward(&client, inbound.Type); err != nil {
+				return err
+			}
 			newLinks := util.LinkGenerator(client.Config, &inbound, hostname, linkRemark(remarkPrefix, client.Remark))
 			for _, newLink := range newLinks {
 				newClientLinks = append(newClientLinks, map[string]string{
@@ -886,13 +895,32 @@ func (s *ClientService) ResetAllClientsTraffic() ([]uint, error) {
 	return inboundIds, nil
 }
 
-func setConfigIdentity(client *model.Client) error {
+func setConfigIdentity(client *model.Client, previous json.RawMessage) error {
+	if len(client.Config) == 0 {
+		client.Config = previous
+	}
 	if client.Name == "" || len(client.Config) < 2 {
 		return nil
 	}
 	var configs map[string]map[string]interface{}
 	if err := json.Unmarshal(client.Config, &configs); err != nil {
 		return err
+	}
+	// Legacy API clients omit the new sections. Preserve key-only access
+	// and existing Telegram links unless a replacement is supplied.
+	if len(previous) > 0 && (configs["ssh"] == nil || configs["mtproxy"] == nil) {
+		var old map[string]map[string]any
+		if err := json.Unmarshal(previous, &old); err != nil {
+			return err
+		}
+		if configs == nil {
+			configs = old
+		}
+		for _, kind := range []string{"ssh", "mtproxy"} {
+			if _, supplied := configs[kind]; !supplied && old[kind] != nil {
+				configs[kind] = old[kind]
+			}
+		}
 	}
 	for _, cfg := range configs {
 		if _, ok := cfg["name"]; ok {
@@ -971,6 +999,8 @@ func (s *ClientService) findInboundsChanges(tx *gorm.DB, client *model.Client, f
 		if client.Expiry == 0 {
 			client.Expiry = oldClient.Expiry
 		}
+	} else if err := setConfigIdentity(client, oldClient.Config); err != nil {
+		return nil, err
 	}
 	err = json.Unmarshal(oldClient.Inbounds, &oldInboundIds)
 	if err != nil {

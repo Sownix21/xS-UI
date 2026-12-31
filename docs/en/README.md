@@ -53,6 +53,16 @@ Happ, sing-box and GhostLane start with QR only. Hiddify, v2rayNG, Streisand and
 
 **Subscribers** can open the restricted page, the private dashboard, the subscription links menu in Telegram or a linked account in the Mini App. Select the operating system, install the recommended app, then use Open, paste the URL into Add subscription or scan the QR from a second screen. Refresh once, select a node and connect. If the list is empty, ask the administrator to check the format, active inbounds, compatibility and expiry. A strict device rejection requires a supported app or a free device slot.
 
+### SSH and MTProxy
+
+In **Inbounds → Add**, pick a free TCP port, set the public address clients will reach and assign clients. Manage credentials under **Clients → Edit → Config**. Each forwarded connection goes through the panel’s routing, accounting and client limits.
+
+**SSH** supports TCP forwarding only. Shells, commands, file transfer and remote port forwarding are disabled. Leave the host key blank to generate Ed25519 on creation or keep the existing key on edit. You can import a dedicated unencrypted host key. Reopen the inbound to verify its fingerprint and refresh profiles after replacing it. Set 1–10 authentication attempts per connection (default 3). Use a password, a single OpenSSH public key or both. For key-only access clear the password and configure the corresponding private key locally. Automatic sing-box JSON and Mihomo YAML profiles require a password and include the public host key.
+
+**MTProxy** is for Telegram. Enter a bare DNS hostname in the TLS field, without a scheme or path. The public address tells Telegram where to connect. Keep clocks within two minutes. Idle timeout defaults to 300 seconds (range 30–86400). The outbound route needs IPv4 access to Telegram. Optional hourly updates fetch the CDN endpoint from `core.telegram.org`. Standard data centers use built-in addresses.
+
+Each client has a different Telegram link per inbound. Rotating their MTProxy secret invalidates all their previous Telegram links. Share links through the private dashboard, the bot or the client's QR dialog. They stay separate from VPN subscriptions. Enable Plain links and allow Copy for direct links or QR for scanning. Strict device limits with a positive cap hide these links because Telegram does not supply a device ID.
+
 ### XHTTP transport
 
 1. In **Inbounds** or **Outbounds**, choose VLESS, VMess or Trojan. Enable **Transport → XHTTP**, set the same Host and Path on both sides, and use a valid TLS certificate for the server name. Leave VLESS Flow empty. Start with `auto`. Choose `packet-up` for separate upload requests, `stream-up` for two simultaneous streams or `stream-one` for one full-duplex request. A reverse proxy must pass the complete path and query and allow streaming without buffering. Use only `h3` in ALPN for HTTP/3 and open the UDP port.

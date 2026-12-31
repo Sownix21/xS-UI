@@ -62,6 +62,8 @@ type Client struct {
 
 	IPLimit         uint32          `json:"ipLimit" gorm:"default:0;not null"`
 	DisabledFormats uint32          `json:"disabledFormats" gorm:"default:0;not null"`
+	TelegramQR      []string        `json:"telegramQR,omitempty" gorm:"-"`
+	TelegramProxies []string        `json:"telegramProxies,omitempty" gorm:"-"`
 	Imports         json.RawMessage `json:"imports,omitempty" gorm:"-"`
 	AppCenter       string          `json:"appCenter,omitempty" gorm:"-"`
 	DeviceLimit     uint32          `json:"deviceLimit" gorm:"default:0;not null"`

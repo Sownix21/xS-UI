@@ -234,6 +234,13 @@ func (s *ClashService) ConvertToClashMeta(outbounds *[]map[string]interface{}, b
 			}
 		case "trojan":
 			proxy["password"] = scalar(obMap["password"])
+		case "ssh":
+			if obMap["host_key"] == nil || obMap["password"] == nil {
+				continue
+			}
+			proxy["username"] = scalar(obMap["user"])
+			proxy["password"] = scalar(obMap["password"])
+			proxy["host-key"] = obMap["host_key"]
 		case "socks", "http":
 			if t == "socks" {
 				proxy["type"] = "socks5"

@@ -141,6 +141,12 @@ func (d Distribution) Allows(c *model.Client, format string) bool {
 }
 
 func Supports(format, proto string) bool {
+	if proto == "mtproxy" {
+		return false
+	}
+	if proto == "ssh" {
+		return format == "json" || format == "clash"
+	}
 	switch format {
 	case "clash":
 		return proto == "mixed" || slices.Contains([]string{"vless", "vmess", "tuic", "trojan", "socks", "http", "hysteria", "hysteria2", "anytls", "shadowsocks"}, proto)
@@ -161,7 +167,7 @@ func Assigned(c *model.Client) ([]model.Inbound, error) {
 		return nil, nil
 	}
 	var rows []model.Inbound
-	e := database.GetDB().Select("id,tag,type,enable,out_json").Where("id IN ?", ids).Find(&rows).Error
+	e := database.GetDB().Select("id,tag,type,enable,out_json,addrs,CASE WHEN type = 'mtproxy' THEN options END AS options").Where("id IN ?", ids).Find(&rows).Error
 	return rows, e
 }
 func Matches(a App, row model.Inbound) bool {
@@ -180,11 +186,13 @@ func Matches(a App, row model.Inbound) bool {
 func (d Distribution) Imports(c *model.Client, address string, rows []model.Inbound) []Import {
 	list := []Import{}
 	external := hasExternalLinks(c)
+	special := slices.ContainsFunc(rows, func(r model.Inbound) bool { return r.Type == "ssh" || r.Type == "mtproxy" })
 	for i, a := range d.Apps {
 		if !a.Enabled || !d.Allows(c, a.Format) || !(a.Copy || a.QR || a.Open) {
 			continue
 		}
-		if (len(a.Protocols) > 0 || (a.Format == "json" || a.Format == "clash") && len(rows) > 0 && !external) && !slices.ContainsFunc(rows, func(r model.Inbound) bool { return Matches(a, r) }) {
+		requireMatch := len(a.Protocols) > 0 || (a.Format == "json" || a.Format == "clash" || special) && len(rows) > 0 && !external
+		if requireMatch && !slices.ContainsFunc(rows, func(r model.Inbound) bool { return ClientMatches(c, a, r) }) {
 			continue
 		}
 		group := a.Format
@@ -240,4 +248,14 @@ func hasExternalLinks(c *model.Client) bool {
 		}
 	}
 	return false
+}
+
+func ClientMatches(c *model.Client, a App, r model.Inbound) bool {
+	if r.Type == "ssh" {
+		var conf struct{ SSH struct{ Password string } }
+		if json.Unmarshal(c.Config, &conf) != nil || conf.SSH.Password == "" {
+			return false
+		}
+	}
+	return Matches(a, r)
 }

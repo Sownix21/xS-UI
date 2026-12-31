@@ -138,6 +138,9 @@ func (n naming) links(links []Link, types map[string]string) {
 			used[linkLabel(l.Uri)] = true
 			continue
 		}
+		if types[l.Remark] == "mtproxy" {
+			continue
+		}
 		tag := l.Remark
 		indices[tag]++
 		proto := types[tag]

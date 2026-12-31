@@ -189,8 +189,8 @@
                   :value="l.uri"
                   :size="size"
                   :margin="1"
-                  :style="{ cursor: canCopyLinks ? 'copy' : 'default' }"
-                  @click="canCopyLinks && copyToClipboard(l.uri)"
+                  :style="{ cursor: canCopy(l.uri) ? 'copy' : 'default' }"
+                  @click="canCopy(l.uri) && copyToClipboard(l.uri)"
                 />
               </v-col>
             </v-row>
@@ -238,11 +238,13 @@ export default {
         group, choices, app: choices.find(item => item.ID === this.targets[group]) ?? choices[0],
       }))
     },
-    canCopyLinks() {
-      return !!this.client.imports?.find(app => app.ID === 'links')?.URL
-    },
     clientLinks() {
-      return this.client.imports?.find(a=>a.ID==="links" && a.Code) ? this.client.links?? [] : []
+      const plain = this.client.imports?.some(a => a.ID === 'links' && a.Code)
+        ? (this.client.links ?? []).filter(l => !l.uri.startsWith('tg://proxy?')) : []
+      const telegram = (this.client.telegramQR ?? []).map((uri, index) => ({
+        type: 'local' as const, uri, remark: 'Telegram · MTProxy ' + (index + 1),
+      }))
+      return [...plain, ...telegram]
     },
     size() {
       if (window.innerWidth > 380) return 300
@@ -259,6 +261,10 @@ export default {
     },
   },
   methods: {
+    canCopy(uri: string) {
+      return uri.startsWith('tg://proxy?') ? this.client.telegramProxies?.includes(uri)
+        : !!this.client.imports?.find(app => app.ID === 'links')?.URL
+    },
     async preview(ID:string){
       this.selected=ID
       this.report=undefined
@@ -278,7 +284,10 @@ export default {
       this.client = <Client>{}
       try {
         const client = await Data().loadClients(this.id, true)
-        if (sequence === this.loadSequence) this.client = client
+        if (sequence === this.loadSequence) {
+          this.client = client
+          if (!client.imports?.length && client.telegramQR?.length) this.tab = 'link'
+        }
       } finally {
         if (sequence === this.loadSequence) this.loading = false
       }

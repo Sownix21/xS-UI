@@ -207,8 +207,20 @@ func (j *JsonService) getOutbounds(clientConfig json.RawMessage, inbounds []*mod
 			util.StripNaiveTls(outbound)
 		}
 
-		// Shadowsocks
-		if protocol == "shadowsocks" {
+		if protocol == "mtproxy" {
+			continue
+		}
+		if protocol == "ssh" {
+			cfg, _ := configs["ssh"].(map[string]any)
+			name, _ := cfg["name"].(string)
+			password, _ := cfg["password"].(string)
+			// A public key alone cannot configure a client. Never distribute a private key.
+			if name == "" || password == "" || outbound["host_key"] == nil {
+				continue
+			}
+			outbound["user"] = name
+			outbound["password"] = password
+		} else if protocol == "shadowsocks" {
 			var userPass []string
 			var inbOptions map[string]interface{}
 			err = json.Unmarshal(inData.Options, &inbOptions)

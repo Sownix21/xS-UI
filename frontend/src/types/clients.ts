@@ -24,6 +24,8 @@ export interface Client {
   connectionLimit?: number
   disabledFormats?: number
   appCenter?: string
+  telegramQR?: string[]
+  telegramProxies?: string[]
   imports?: {ID:string,Name:string,Format:string,Group:string,Rank:number,Code?:string,URL?:string,Launch?:string}[]
   deviceLimit?: number
   deviceStrict?: boolean
@@ -93,10 +95,21 @@ export function updateConfigs(configs: Config, newUserName: string): Config {
   return configs
 }
 
+function mtSeed() {
+  return Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, '0')).join('')
+}
+
 export function shuffleConfigs(configs: Config, key?: string) {
   const keys = key ? [key] : Object.keys(configs)
   keys.forEach(k => {
     switch (k) {
+      case "ssh":
+        configs[k].password = RandomUtil.randomSeq(24)
+        configs[k].public_key = ''
+        break
+      case "mtproxy":
+        configs[k].secret = mtSeed()
+        break
       case "mixed":
       case "socks":
       case "http":
@@ -139,6 +152,8 @@ export function randomConfigs(user: string): Config {
   const ssPassword32 = RandomUtil.randomShadowsocksPassword(32)
   const uuid = RandomUtil.randomUUID()
   return {
+    ssh: { name: user, password: RandomUtil.randomSeq(24), public_key: '' },
+    mtproxy: { name: user, secret: mtSeed() },
     mixed: {
       username: user,
       password: mixedPassword,

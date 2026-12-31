@@ -92,6 +92,10 @@
                 direction="in"
                 :data="inbound"
               />
+              <ForwardInbound
+                v-if="inbound.type === inTypes.SSH || inbound.type === inTypes.MTProxy"
+                :data="inbound"
+              />
               <Snell
                 v-if="inbound.type == inTypes.Snell"
                 direction="in"
@@ -163,6 +167,7 @@
             </v-window-item>
             <v-window-item value="c">
               <OutJsonVue
+                v-if="![inTypes.SSH, inTypes.MTProxy].includes(inbound.type)"
                 :in-data="inbound"
                 :type="inbound.type"
               />
@@ -175,7 +180,7 @@
                 :data="inbound.out_json"
               />
               <Dial
-                v-if="inbound.out_json"
+                v-if="inbound.out_json && ![inTypes.SSH, inTypes.MTProxy].includes(inbound.type)"
                 :dial="inbound.out_json"
                 mode="client"
               />
@@ -258,6 +263,7 @@ import Listen from '@/components/Listen.vue'
 import Direct from '@/components/protocols/Direct.vue'
 import Users from '@/components/Users.vue'
 import Shadowsocks from '@/components/protocols/Shadowsocks.vue'
+import ForwardInbound from '@/components/protocols/ForwardInbound.vue'
 import Snell from '@/components/protocols/Snell.vue'
 import Cloudflared from '@/components/protocols/Cloudflared.vue'
 import Hysteria from '@/components/protocols/Hysteria.vue'
@@ -279,7 +285,7 @@ export default {
     DocLink, JsonEdit,
     Listen, InTls, Hysteria2, Naive, Direct, Shadowsocks,
     Users, Hysteria, ShadowTls, TProxy, Multiplex, Tuic, Tun,
-    AnyTls, Transport, AddrVue, OutJsonVue, Dial, Snell, Cloudflared
+    AnyTls, Transport, AddrVue, OutJsonVue, Dial, Snell, Cloudflared, ForwardInbound
   },
   props: {
     visible: { type: Boolean, required: true },
@@ -298,7 +304,7 @@ export default {
       loading: false,
       side: "s",
       inTypes: InTypes,
-      inboundWithUsers: ['mixed', 'socks', 'http', 'shadowsocks', 'vmess', 'trojan', 'naive', 'hysteria', 'shadowtls', 'tuic', 'hysteria2', 'vless', 'anytls', 'snell'],
+      inboundWithUsers: ['mixed', 'socks', 'http', 'shadowsocks', 'vmess', 'trojan', 'naive', 'hysteria', 'shadowtls', 'tuic', 'hysteria2', 'vless', 'anytls', 'snell', 'ssh', 'mtproxy'],
       initUsers: {
         model: 'none',
         values: <(number | string)[]>[],
@@ -318,6 +324,8 @@ export default {
         InTypes.Hysteria2,
         InTypes.Naive,
         InTypes.Snell,
+        InTypes.SSH,
+        InTypes.MTProxy,
       ],
       HasTls: [
         InTypes.HTTP,
@@ -346,6 +354,7 @@ export default {
     validate() {
       if (this.inbound == undefined) return false
       if (this.inbound.type === InTypes.TUIC && tuicUdpConflict(this.inbound.out_json)) return false
+      if (this.inbound.type === InTypes.MTProxy && !(this.inbound as { server_name?: string }).server_name?.trim()) return false
       if (this.inbound.tag == "") return false
       if (this.inbound.listen_port > 65535 || this.inbound.listen_port < 1) return false
       if (this.OnlyTLS.includes(this.inbound.type) && this.inbound.tls_id == 0) return false

@@ -91,3 +91,21 @@ describe('shuffleConfigs', () => {
     expect(configs.mixed.username).toBe('alice')
   })
 })
+
+describe('forwarding credentials', () => {
+  it('rotates a single protocol without touching the others', () => {
+    const c = randomConfigs('alice')
+    const seed = c.mtproxy.secret
+    const password = c.ssh.password
+    expect(seed).toMatch(/^[0-9a-f]{32}$/)
+    expect(password).toHaveLength(24)
+    expect(randomConfigs('bob').mtproxy.secret).not.toEqual(seed)
+    shuffleConfigs(c, 'mtproxy')
+    expect(c.mtproxy.secret).not.toEqual(seed)
+    expect(c.ssh.password).toBe(password)
+    c.ssh.public_key = 'previous'
+    shuffleConfigs(c, 'ssh')
+    expect(c.ssh.public_key).toBe('')
+    expect(c.ssh.password).not.toBe(password)
+  })
+})

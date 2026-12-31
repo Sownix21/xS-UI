@@ -12,7 +12,7 @@ import (
 	"github.com/Sownix21/xS-UI/util/common"
 )
 
-var InboundTypeWithLink = []string{"socks", "http", "mixed", "shadowsocks", "naive", "hysteria", "hysteria2", "anytls", "tuic", "vless", "trojan", "vmess"}
+var InboundTypeWithLink = []string{"ssh", "mtproxy", "socks", "http", "mixed", "shadowsocks", "naive", "hysteria", "hysteria2", "anytls", "tuic", "vless", "trojan", "vmess"}
 
 type LinkParam struct {
 	Key   string
@@ -91,6 +91,8 @@ func LinkGenerator(clientConfig json.RawMessage, i *model.Inbound, hostname stri
 	}
 
 	switch i.Type {
+	case "mtproxy":
+		return telegramLinks(i.Id, userConfig["mtproxy"], *inbound, Addrs)
 	case "socks":
 		return socksLink(userConfig["socks"], Addrs)
 	case "http":

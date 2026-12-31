@@ -41,6 +41,13 @@ func FillOutJson(i *model.Inbound, hostname string) error {
 	outJson["server_port"] = (*inbound)["listen_port"]
 
 	switch i.Type {
+	case "ssh":
+		key, _ := (*inbound)["host_key"].(string)
+		pub, _, e := SSHIdentity(key)
+		if e != nil {
+			return e
+		}
+		outJson = map[string]any{"type": "ssh", "server": outJson["server"], "server_port": outJson["server_port"], "tag": i.Tag, "host_key": []string{pub}}
 	case "http", "socks", "mixed", "anytls":
 	case "naive":
 		naiveOut(&outJson, *inbound)

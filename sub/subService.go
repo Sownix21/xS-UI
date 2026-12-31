@@ -42,6 +42,7 @@ func (s *SubService) getSubs(subId string, transform func([]string) []string, sc
 		return nil, nil, err
 	}
 	linksArray := s.LinkService.GetLinks(&links, "all", clientInfo)
+	linksArray = slices.DeleteFunc(linksArray, func(link string) bool { return strings.HasPrefix(strings.ToLower(link), "tg://") })
 	if len(scope) > 0 {
 		linksArray = slices.DeleteFunc(linksArray, func(link string) bool {
 			scheme, _, _ := strings.Cut(link, ":")

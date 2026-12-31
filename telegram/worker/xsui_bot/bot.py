@@ -751,6 +751,11 @@ def shuffle_configs(configs: dict, key: Optional[str] = None):
             continue
         if k in ("mixed", "socks", "http", "anytls", "trojan", "naive", "hysteria2"):
             configs[k]["password"] = random_seq(10)
+        elif k == "ssh":
+            configs[k]["password"] = secrets.token_urlsafe(20)
+            configs[k]["public_key"] = ""
+        elif k == "mtproxy":
+            configs[k]["secret"] = secrets.token_hex(16)
         elif k == "shadowsocks":
             configs[k]["password"] = random_shadowsocks_password(32)
         elif k == "shadowsocks16":
@@ -773,6 +778,8 @@ def random_configs(user: str) -> dict:
     ss_password_32 = random_shadowsocks_password(32)
     uid = random_uuid()
     return {
+        "ssh": {"name": user, "password": secrets.token_urlsafe(20)},
+        "mtproxy": {"name": user, "secret": secrets.token_hex(16)},
         "mixed": {"username": user, "password": mixed_password},
         "socks": {"username": user, "password": mixed_password},
         "http": {"username": user, "password": mixed_password},
@@ -4381,6 +4388,9 @@ async def button_callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
             client = clients[0]
             keyboard = []
             lines = [tr(user_id, 'subscription_links')]
+            for index, proxy in enumerate(client.get("telegramProxies") or [], 1):
+                if isinstance(proxy, str) and proxy.startswith("tg://proxy?"):
+                    keyboard.append([InlineKeyboardButton(f"Telegram · MTProxy {index}", url=proxy.replace("tg://proxy?", "https://t.me/proxy?", 1))])
             if "imports" in client:
                 center = client.get("appCenter")
                 if center:

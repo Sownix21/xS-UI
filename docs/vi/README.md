@@ -51,6 +51,16 @@ Mở từng hàng và chọn riêng Sao chép, QR hoặc Mở ứng dụng. Ứn
 
 Happ, sing-box và GhostLane mặc định chỉ có QR. Thử trên phiên bản đích trước khi bật mở trực tiếp cho Hiddify, v2rayNG, Streisand hoặc Clash. Người dùng mở trung tâm từ trình duyệt, bảng riêng, menu liên kết của bot hoặc tài khoản đã liên kết trong Mini App. Chọn hệ điều hành, cài ứng dụng và mở hồ sơ, dán URL vào Thêm đăng ký hoặc quét QR từ màn hình khác. Làm mới, chọn máy chủ rồi kết nối. Nếu trống hãy kiểm tra hạn, định dạng, đầu vào và thiết bị.
 
+### SSH và MTProxy
+
+Trong **Đầu vào → Thêm**, chọn cổng TCP còn trống, đặt địa chỉ công khai mà người dùng truy cập được và gán khách hàng. Quản lý thông tin đăng nhập tại **Khách hàng → Sửa → Cấu hình**. Mỗi kết nối tuân theo định tuyến, thống kê lưu lượng và giới hạn của khách hàng.
+
+**SSH** chỉ hỗ trợ chuyển tiếp TCP. Shell, chạy lệnh, truyền tệp và chuyển tiếp cổng ngược đều bị tắt. Để trống khóa máy chủ để tạo khóa Ed25519 khi thêm mới hoặc giữ khóa hiện có khi sửa. Bạn có thể nhập khóa riêng dành cho máy chủ, không mã hóa. Mở lại đầu vào để kiểm tra dấu vân tay và cập nhật cấu hình khách sau khi đổi khóa. Cho phép 1–10 lần xác thực mỗi kết nối, mặc định 3. Dùng mật khẩu, một khóa công khai OpenSSH hoặc cả hai. Để chỉ dùng khóa, xóa mật khẩu và cấu hình khóa riêng trên thiết bị. Xuất tự động JSON sing-box và YAML Mihomo cần mật khẩu và kèm khóa công khai của máy chủ.
+
+**MTProxy** dành cho Telegram. Nhập tên miền vào trường TLS, bỏ giao thức và đường dẫn. Telegram kết nối tới địa chỉ công khai. Đồng hồ hai bên không được lệch quá hai phút. Thời gian chờ khi nhàn rỗi là 30–86400 giây, mặc định 300. Đường ra cần truy cập Telegram qua IPv4. Tùy chọn cập nhật hàng giờ lấy địa chỉ CDN từ `core.telegram.org`. Các trung tâm dữ liệu chính dùng địa chỉ tích hợp.
+
+Mỗi khách hàng có liên kết Telegram riêng cho từng đầu vào. Đổi mã bí mật MTProxy sẽ vô hiệu hóa mọi liên kết Telegram trước đó của khách hàng này. Liên kết nằm riêng ngoài gói VPN, trong trang cá nhân, bot và hộp thoại QR của khách hàng. Bật liên kết thường và cho phép sao chép để mở trực tiếp hoặc QR để quét. Giới hạn thiết bị nghiêm ngặt lớn hơn 0 sẽ ẩn liên kết vì Telegram không gửi mã thiết bị.
+
 ### Giao thức truyền tải XHTTP
 
 1. Trong kết nối vào hoặc ra, chọn VLESS, VMess hoặc Trojan rồi bật XHTTP. Đặt cùng Host và Path ở hai đầu, dùng chứng chỉ TLS hợp lệ và để trống Flow VLESS. Thử `auto` trước. `packet-up` gửi từng yêu cầu, `stream-up` dùng hai luồng, `stream-one` dùng một yêu cầu hai chiều. Proxy ngược phải chuyển đủ đường dẫn và tham số, không giữ bộ đệm. Với HTTP/3 chỉ đặt `h3` trong ALPN và mở cổng UDP.

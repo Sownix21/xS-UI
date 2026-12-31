@@ -402,6 +402,11 @@
           const copyButton = el('button', TEXT[language].copy);
           copyButton.onclick = () => copy(uri);
           actions.append(copyButton);
+          if (uri.startsWith('tg://proxy?')) {
+            const open = el('button', TEXT[language].launch);
+            open.onclick = () => location.assign(uri);
+            actions.append(open);
+          }
         }
         const qrButton = el('button', uri ? 'QR' : TEXT[language].qr);
         qrButton.onclick = () => qr(start + i);
@@ -564,7 +569,7 @@
       const configs = data.links || [];
       if(data.active)center(t);
       group(t.configs, configs.map(u => {
-        let name = u.split('://')[0] || t.configs;
+        let name = u.startsWith('tg://proxy?') ? 'Telegram · MTProxy' : u.split('://')[0] || t.configs;
         try {
           name = decodeURIComponent(new URL(u).hash.slice(1)) || name
         } catch {}

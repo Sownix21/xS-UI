@@ -2,6 +2,7 @@ package core
 
 import (
 	suiAnytls "github.com/Sownix21/xS-UI/core/protocol/anytls"
+	"github.com/Sownix21/xS-UI/core/protocol/forward"
 	suiHttp "github.com/Sownix21/xS-UI/core/protocol/http"
 	suiHysteria "github.com/Sownix21/xS-UI/core/protocol/hysteria"
 	suiHysteria2 "github.com/Sownix21/xS-UI/core/protocol/hysteria2"
@@ -61,6 +62,7 @@ func InboundRegistry() *inbound.Registry {
 	redirect.RegisterTProxy(registry)
 	direct.RegisterInbound(registry)
 
+	forward.RegisterInbound(registry)
 	suiSocks.RegisterInbound(registry)
 	suiHttp.RegisterInbound(registry)
 	suiMixed.RegisterInbound(registry)

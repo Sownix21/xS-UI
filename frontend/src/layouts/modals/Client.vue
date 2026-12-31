@@ -353,6 +353,10 @@
                   align-self="center"
                 >
                   {{ key }}
+                  <HelpTip
+                    v-if="key === 'ssh' || key === 'mtproxy'"
+                    :text="$t(key === 'ssh' ? 'transport.sshClient' : 'transport.mtClient')"
+                  />
                   <v-icon
                     v-tooltip:top="$t('reset')"
                     :aria-label="$t('reset')"
@@ -362,7 +366,7 @@
                 </v-col>
                 <v-col class="credential-fields">
                   <v-text-field
-                    v-if="clientConfig[key].password != undefined"
+                    v-if="key == 'ssh' || clientConfig[key].password != undefined"
                     v-model="clientConfig[key].password"
                     :label="$t('ops.clientPass')"
                     hide-details
@@ -383,6 +387,21 @@
                     v-if="key == 'hysteria'"
                     v-model="clientConfig[key].auth_str"
                     :label="$t('ops.clientAuth')"
+                    hide-details
+                  />
+                  <v-text-field
+                    v-if="key == 'ssh'"
+                    v-model="clientConfig[key].public_key"
+                    :label="$t('transport.authorizedKey')"
+                    dir="ltr"
+                    hide-details
+                  />
+                  <v-text-field
+                    v-if="key == 'mtproxy'"
+                    v-model="clientConfig[key].secret"
+                    :label="$t('transport.mtSeed')"
+                    dir="ltr"
+                    maxlength="32"
                     hide-details
                   />
                   <v-text-field
