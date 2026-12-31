@@ -2,6 +2,7 @@ package model
 
 // The bot owns its assignment files. Only the authenticated worker executes commands.
 type WorkerJob struct {
+	Hours                        int64  `gorm:"-"`
 	Days                         int64  `gorm:"-"`
 	ID                           string `gorm:"primaryKey"`
 	Actor, Action, Target, State string

@@ -90,12 +90,23 @@ func TestBackupCarriesEveryTable(t *testing.T) {
 	}
 	testutil.CloseDB(t, db)
 	seedEveryTable(t)
+	archived := model.Client{Name: "archived", PortalKey: model.NewAccessToken()}
+	if e := db.Create(&archived).Error; e != nil {
+		t.Fatal(e)
+	}
+	if e := db.Delete(&archived).Error; e != nil {
+		t.Fatal(e)
+	}
 
 	contents, err := GetDb("")
 	if err != nil {
 		t.Fatalf("GetDb: %v", err)
 	}
 	restored := openBackup(t, contents)
+	var copy model.Client
+	if e := restored.Unscoped().First(&copy, archived.Id).Error; e != nil || !copy.ArchivedAt.Valid || copy.PortalKey != archived.PortalKey || copy.Enable {
+		t.Fatal("missing or reactivated archived client", e)
+	}
 
 	for _, table := range schema() {
 		var live, backed int64

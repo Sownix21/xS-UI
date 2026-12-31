@@ -2,6 +2,7 @@ package model
 
 import (
 	"encoding/json"
+	"gorm.io/gorm"
 	"net/url"
 	"strings"
 )
@@ -34,9 +35,11 @@ type User struct {
 }
 
 type Client struct {
-	Id       uint `json:"id" form:"id" gorm:"primaryKey;autoIncrement"`
-	Enable   bool `json:"enable" form:"enable"`
-	Depleted bool `json:"-" gorm:"default:false;not null"`
+	ArchivedAt  gorm.DeletedAt `json:"-" gorm:"index"`
+	ArchiveHold int64          `json:"-" gorm:"default:0;not null"`
+	Id          uint           `json:"id" form:"id" gorm:"primaryKey;autoIncrement"`
+	Enable      bool           `json:"enable" form:"enable"`
+	Depleted    bool           `json:"-" gorm:"default:false;not null"`
 	// Name remains the traffic identity and the address of legacy subscriptions.
 	Name               string          `json:"name" form:"name" gorm:"index"`
 	PortalKey          string          `json:"-" gorm:"default:'';not null;uniqueIndex:idx_client_portal_key,where:portal_key <> ''"`

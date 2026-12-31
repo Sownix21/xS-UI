@@ -68,7 +68,7 @@ func schemaModels() []any {
 
 func copyRows[T any](src, dst *gorm.DB) error {
 	var rows []T
-	if err := src.Model(new(T)).Scan(&rows).Error; err != nil {
+	if err := src.Unscoped().Model(new(T)).Scan(&rows).Error; err != nil {
 		return err
 	}
 	if len(rows) == 0 {

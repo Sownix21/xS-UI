@@ -1,6 +1,6 @@
-# xS-UI 1.3.7 · Hướng dẫn quản trị và sử dụng
+# xS-UI 1.3.8 · Hướng dẫn quản trị và sử dụng
 
-[Thay đổi và hướng dẫn nâng cấp](../1.3.7.md) · Mở menu tùy chọn để hiện các trường bổ sung. Nút lưu cài đặt chung của DNS và định tuyến nằm dưới mỗi biểu mẫu. Khi khôi phục bản sao lưu, hệ thống sẽ xóa cấu hình ngụy trang Hysteria2 dùng để chia sẻ tệp cục bộ. Hãy kiểm tra thư mục trước khi bật lại.
+[Thay đổi và hướng dẫn nâng cấp](../1.3.8.md) · Mở menu tùy chọn để hiện các trường bổ sung. Nút lưu cài đặt chung của DNS và định tuyến nằm dưới mỗi biểu mẫu. Khi khôi phục bản sao lưu, hệ thống sẽ xóa cấu hình ngụy trang Hysteria2 dùng để chia sẻ tệp cục bộ. Hãy kiểm tra thư mục trước khi bật lại.
 
 **Định tuyến trong phiên bản 1.3.4.** Sao lưu cơ sở dữ liệu trước khi nâng cấp. Quy tắc định tuyến, quy tắc DNS và máy chủ DNS được lưu riêng từng mục. Thứ tự mới có hiệu lực ngay. Dùng nút Lưu của trang cho cài đặt chung và bộ quy tắc. Các thay đổi tương thích được áp dụng mà không cần khởi động lại lõi. Khi dùng API, hãy truy cập `rules`, `dnsrules` và `dnsservers` riêng với `config`.
 
@@ -50,6 +50,14 @@ Mở từng hàng và chọn riêng Sao chép, QR hoặc Mở ứng dụng. Ứn
 Để trống giao thức để dùng đầu ra mặc định. Khi nhập danh sách, cần có đầu vào tương thích đang bật và liên kết ứng dụng sẽ lọc cấu hình. Trong Khách hàng → QR → Xem trước, kiểm tra lý do bỏ qua đầu vào. Không tải đăng ký bên ngoài khi xem trước. Clash bỏ qua loại không hỗ trợ và Realm. Ẩn ứng dụng vẫn cho phép cấu hình chung. Tắt tài khoản nếu cần ngừng dịch vụ.
 
 Happ, sing-box và GhostLane mặc định chỉ có QR. Thử trên phiên bản đích trước khi bật mở trực tiếp cho Hiddify, v2rayNG, Streisand hoặc Clash. Người dùng mở trung tâm từ trình duyệt, bảng riêng, menu liên kết của bot hoặc tài khoản đã liên kết trong Mini App. Chọn hệ điều hành, cài ứng dụng và mở hồ sơ, dán URL vào Thêm đăng ký hoặc quét QR từ màn hình khác. Làm mới, chọn máy chủ rồi kết nối. Nếu trống hãy kiểm tra hạn, định dạng, đầu vào và thiết bị.
+
+### Tài khoản hết hạn
+
+Mở **Khách hàng → Công cụ → Tài khoản hết hạn**. Tự lưu trữ mặc định tắt. Chọn 1–3650 ngày từ lúc hết hạn (mặc định 30), loại trừ khách hàng hoặc nhóm, xem trước rồi lưu. Tài khoản quá hạn chưa liên kết Telegram có thể được lưu trữ ngay ở lần kiểm tra hàng giờ tiếp theo.
+
+Với 30 ngày, sau 15 ngày mỗi người dùng Telegram liên kết nhận cảnh báo bằng ngôn ngữ đã chọn và nút gia hạn, độc lập với lời nhắc tùy chọn. Nếu gửi trễ, khách vẫn có đủ 15 ngày kể từ khi Telegram chấp nhận tin. Lỗi gửi sẽ chặn lưu trữ. Gia hạn sẽ hủy thời hạn cũ.
+
+Chỉ áp dụng cho tài khoản hết hạn bị hệ thống tắt. Bỏ qua tài khoản chờ dùng lần đầu, không giới hạn thời gian hoặc dung lượng, tắt thủ công, còn thanh toán hay hoàn tiền đang xử lý, tự gia hạn hoặc còn số dư. Kho lưu trữ ẩn tài khoản và chặn truy cập, giữ lịch sử thanh toán và kiểm toán. Khôi phục giữ trạng thái tắt và miễn lần hết hạn này. Để xóa vĩnh viễn, khôi phục rồi xóa riêng.
 
 ### SSH và MTProxy
 

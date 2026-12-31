@@ -1,4 +1,18 @@
 export default {
+  cleanup: {
+    title: "Tài khoản hết hạn",
+    enable: "Tự lưu trữ",
+    grace: "Thời gian ân hạn (ngày)",
+    exclude: "Loại trừ khách hàng",
+    groups: "Loại trừ nhóm",
+    preview: "Xem trước",
+    candidates: "Đủ điều kiện",
+    archived: "Đã lưu trữ",
+    restore: "Khôi phục ở trạng thái tắt",
+    earliest: "Sớm nhất",
+    warning: "Người dùng liên kết Telegram có {days} ngày để gia hạn sau cảnh báo.",
+    help: "Chọn 1–3650 ngày sau khi hết hạn và xem trước khi lưu. Tắt để dừng cảnh báo và lưu trữ. Bỏ qua tài khoản chưa kích hoạt, không giới hạn, bị tắt thủ công hoặc còn giao dịch. Khôi phục giữ tài khoản tắt và bỏ qua lần hết hạn này. Khôi phục rồi xóa để xóa vĩnh viễn.",
+  },
   telegram: {
     title: "Bot và trang thuê bao",
     presets: "Giao diện trang thuê bao",

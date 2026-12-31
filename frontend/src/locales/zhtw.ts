@@ -1,4 +1,18 @@
 export default {
+  cleanup: {
+    title: "過期帳戶",
+    enable: "自動封存",
+    grace: "寬限期（天）",
+    exclude: "排除使用者",
+    groups: "排除群組",
+    preview: "預覽",
+    candidates: "符合條件",
+    archived: "已封存",
+    restore: "還原為停用",
+    earliest: "最早",
+    warning: "已綁定 Telegram 的使用者收到提醒後有 {days} 天可續費。",
+    help: "設定到期後 1–3650 天的寬限期，儲存前先預覽。關閉會停止提醒與封存。略過尚未啟用、無限、手動停用及有財務事項的帳戶。還原後保持停用並豁免本次到期。如需永久刪除，請先還原再刪除。",
+  },
   telegram: {
     title: "機器人與訂閱面板",
     presets: "訂閱面板主題",

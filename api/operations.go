@@ -28,13 +28,18 @@ func operations(c *gin.Context, user string) {
 	}
 	db := database.GetDB()
 	var client model.Client
-	if r.Client > 0 && db.First(&client, r.Client).Error != nil {
+	if r.Action != "cleanupRestore" && r.Client > 0 && db.First(&client, r.Client).Error != nil {
 		c.Status(404)
 		return
 	}
 	var out any
 	var err error
 	switch r.Action {
+	case "cleanupStatus", "cleanupSave", "cleanupPreview", "cleanupRestore":
+		if !stepUp(c, user) {
+			return
+		}
+		out, err = service.ClientCleanup(r.Action, user, r.Payload, r.Client)
 	case "botInfo", "botSave", "botJob", "clientCommerce", "clearDashboardHistory":
 		if !stepUp(c, user) {
 			return

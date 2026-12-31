@@ -1,6 +1,6 @@
-# xS-UI 1.3.7 · Operator and subscriber guide
+# xS-UI 1.3.8 · Operator and subscriber guide
 
-[Changes and upgrade notes](../1.3.7.md) · Use **Options** to show optional fields. Save general DNS and routing settings below each form. Restoring a backup removes Hysteria2 file masquerades. Review the directory before enabling file sharing again.
+[Changes and upgrade notes](../1.3.8.md) · Use **Options** to show optional fields. Save general DNS and routing settings below each form. Restoring a backup removes Hysteria2 file masquerades. Review the directory before enabling file sharing again.
 
 **Routing in 1.3.4.** Back up the database before upgrading. Route rules, DNS rules and DNS servers now save individually. Reordering takes effect immediately. Use the page Save button for general settings and rule sets. Compatible edits reload without restarting the core. API clients should use `rules`, `dnsrules` and `dnsservers` separately from `config`.
 
@@ -52,6 +52,14 @@ Leave protocols empty to accept the normal exporter. With a list, an enabled mat
 Happ, sing-box and GhostLane start with QR only. Hiddify, v2rayNG, Streisand and Clash support dedicated import actions. Open is opt-in. Test each target version with a test account before enabling it. Copy delivers a subscription URL. The Open action and app QR use the app's scheme. Hiding an app controls presentation. Equivalent data may be readable by another application using an allowed format. To revoke service, disable the account.
 
 **Subscribers** can open the restricted page, the private dashboard, the subscription links menu in Telegram or a linked account in the Mini App. Select the operating system, install the recommended app, then use Open, paste the URL into Add subscription or scan the QR from a second screen. Refresh once, select a node and connect. If the list is empty, ask the administrator to check the format, active inbounds, compatibility and expiry. A strict device rejection requires a supported app or a free device slot.
+
+### Expired accounts
+
+Open **Clients → Tools → Expired accounts**. Automatic archiving starts off. Choose 1–3650 days from actual expiration (default 30), exclude clients or groups, select **Preview**, then save. Review older accounts carefully. An unlinked customer already past the deadline can be archived at the next hourly check.
+
+With 30 days selected, each linked Telegram user gets a warning and a renewal button at the first check on or after day 15. This account warning works independently of optional reminders. Late delivery extends the deadline to allow a full 15 days after Telegram accepts the message. A failed delivery holds archiving. A renewal cancels the old deadline.
+
+Only automatically disabled, expired accounts qualify. First-use, unlimited time or data, manual suspension, pending payments, refunds, automatic renewal and wallet balances are protected. Archiving hides the client and blocks access. Payment and audit records stay intact. **Restore disabled** brings the client back without granting access or archiving again for the same expiry. Renew to resume service. To delete permanently, restore and use the separate client deletion action.
 
 ### SSH and MTProxy
 

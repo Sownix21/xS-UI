@@ -74,7 +74,7 @@ func (s *ClientService) validateClientName(tx *gorm.DB, client *model.Client) er
 	if name == "" {
 		return common.NewError("client name must not be empty")
 	}
-	query := tx.Model(model.Client{}).Where("name = ?", name)
+	query := tx.Unscoped().Model(model.Client{}).Where("name = ?", name)
 	if client.Id != 0 {
 		query = query.Where("id != ?", client.Id)
 	}
@@ -343,7 +343,7 @@ func (s *ClientService) Save(tx *gorm.DB, act string, data json.RawMessage, host
 			}
 			inboundIds = common.UnionUintArray(inboundIds, clientInbounds)
 		}
-		err = tx.Where("id in ?", ids).Delete(model.Client{}).Error
+		err = tx.Unscoped().Where("id in ? AND archived_at IS NULL", ids).Delete(model.Client{}).Error
 		if err != nil {
 			return nil, err
 		}
@@ -362,7 +362,7 @@ func (s *ClientService) Save(tx *gorm.DB, act string, data json.RawMessage, host
 		if err != nil {
 			return nil, err
 		}
-		err = tx.Where("id = ?", id).Delete(model.Client{}).Error
+		err = tx.Unscoped().Where("id = ? AND archived_at IS NULL", id).Delete(model.Client{}).Error
 		if err != nil {
 			return nil, err
 		}
@@ -946,6 +946,7 @@ func (s *ClientService) findInboundsChanges(tx *gorm.DB, client *model.Client, f
 		return nil, err
 	}
 	client.Depleted = !oldClient.Enable && !client.Enable && oldClient.Depleted
+	client.ArchiveHold = oldClient.ArchiveHold
 	client.PortalKey = oldClient.PortalKey
 	client.LegacyPortalKey = oldClient.LegacyPortalKey
 	client.SubscriptionToken = oldClient.SubscriptionToken

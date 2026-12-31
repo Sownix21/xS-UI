@@ -319,6 +319,14 @@ func workerRequest(r BotPayment) (any, error) {
 				var c model.Client
 				if db.Where("id=? AND created_at=?", v.ClientID, v.Born).First(&c).Error != nil || !readyNotice(db, v, c, now) {
 					jobs[j].Action = "stale"
+				} else if v.Action == "archiveWarning" {
+					hours, ok := archiveNotice(db, v, c, now)
+					if !ok {
+						jobs[j].Action = "stale"
+					} else {
+						jobs[j].Target = c.Name
+						jobs[j].Hours = hours
+					}
 				} else if v.Action == "reminder" || v.Action == "expired" || v.Action == "quota" {
 					jobs[j].Target = c.Name
 					jobs[j].Days = (c.Expiry - now) / 86400
@@ -337,6 +345,9 @@ func workerRequest(r BotPayment) (any, error) {
 			j.State = "cancelled"
 		} else if r.Approve {
 			j.State = "done"
+			if j.Action == "archiveWarning" {
+				j.Next = now
+			}
 		} else if j.Attempts >= 8 || r.Revision == "stale" {
 			j.State = "failed"
 		}
@@ -436,6 +447,9 @@ func scheduleNotices(db *gorm.DB, now int64) error {
 	return db.Clauses(clause.OnConflict{DoNothing: true}).CreateInBatches(jobs, 100).Error
 }
 func readyNotice(db *gorm.DB, j model.WorkerJob, c model.Client, now int64) bool {
+	if j.Action == "archiveWarning" {
+		return true
+	} // validated separately at dispatch
 	if j.Action == "expired" {
 		return c.Depleted && c.Expiry >= now-86400 && c.Expiry <= now && fmt.Sprint(c.Expiry) == j.Target
 	}

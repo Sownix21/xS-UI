@@ -126,7 +126,7 @@ func (s *InboundService) GetAll() (*[]map[string]interface{}, error) {
 			!(inbound.Type == "shadowtls" && shadowtls_version < 3) &&
 			!(inbound.Type == "shadowsocks" && ss_managed) {
 			users := []string{}
-			err = db.Raw("SELECT clients.name FROM clients, json_each(CAST(clients.inbounds AS TEXT)) as je WHERE je.value = ?", inbound.Id).Scan(&users).Error
+			err = db.Raw("SELECT clients.name FROM clients, json_each(CAST(clients.inbounds AS TEXT)) as je WHERE clients.archived_at IS NULL AND je.value = ?", inbound.Id).Scan(&users).Error
 			if err != nil {
 				return nil, err
 			}
@@ -605,7 +605,7 @@ func (s *InboundService) initUsers(db *gorm.DB, inboundJson []byte, clientIds st
 func (s *InboundService) enabledClientNames(tx *gorm.DB, inboundId uint) (map[string]struct{}, error) {
 	var names []string
 	err := tx.Raw(
-		"SELECT clients.name FROM clients, json_each(CAST(clients.inbounds AS TEXT)) AS je WHERE je.value = ? AND clients.enable = true",
+		"SELECT clients.name FROM clients, json_each(CAST(clients.inbounds AS TEXT)) AS je WHERE clients.archived_at IS NULL AND je.value = ? AND clients.enable = true",
 		inboundId).Scan(&names).Error
 	if err != nil {
 		return nil, err
@@ -633,7 +633,7 @@ func (s *InboundService) lostLastClient(tx *gorm.DB, inbound *model.Inbound) (bo
 	}
 	var assigned int64
 	err := tx.Raw(
-		"SELECT COUNT(*) FROM clients, json_each(CAST(clients.inbounds AS TEXT)) AS je WHERE je.value = ?",
+		"SELECT COUNT(*) FROM clients, json_each(CAST(clients.inbounds AS TEXT)) AS je WHERE clients.archived_at IS NULL AND je.value = ?",
 		inbound.Id).Scan(&assigned).Error
 	return assigned == 0, err
 }

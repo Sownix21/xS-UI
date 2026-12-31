@@ -1,5 +1,11 @@
 
 <template>
+  <ClientCleanup
+    v-if="cleanupOpen"
+    :clients="clients"
+    :groups="groups"
+    @close="cleanupOpen = false"
+  />
   <ClientModal
     :id="modal.id"
     v-model="modal.visible"
@@ -137,6 +143,11 @@
             </template>
             <v-list-item-title>{{ $t('actions.editbulk') }}</v-list-item-title>
           </v-list-item>
+          <v-list-item
+            prepend-icon="mdi-archive-clock-outline"
+            :title="$t('cleanup.title')"
+            @click="cleanupOpen = true"
+          />
           <v-list-item
             link
             @click="confirmResetTraffic"
@@ -477,6 +488,7 @@
 import Data from '@/store/modules/data'
 import { operation } from '@/plugins/operations'
 import ClientDevices from '@/components/ClientDevices.vue'
+import ClientCleanup from '@/components/ClientCleanup.vue'
 import ClientModal from '@/layouts/modals/Client.vue'
 import ClientAddBulk from '@/layouts/modals/ClientAddBulk.vue'
 import ClientEditBulk from '@/layouts/modals/ClientEditBulk.vue'
@@ -493,6 +505,7 @@ import ClientIPs from '@/components/ClientIPs.vue'
 import HttpUtils from '@/plugins/httputil'
 
 const { smAndDown } = useDisplay()
+const cleanupOpen = ref(false)
 
 // A client as it comes back from the panel: saved, so it carries the id and
 // the timestamps that only a client built in the browser is still without.

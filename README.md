@@ -1,6 +1,6 @@
 # xS-UI
 
-**1.3.7 · Administrator and subscriber guides** · [Changes and upgrade notes](docs/1.3.7.md)
+**1.3.8 · Administrator and subscriber guides** · [Changes and upgrade notes](docs/1.3.8.md)
 
 [English](docs/en/README.md) · [فارسی](docs/fa/README.md) · [Русский](docs/ru/README.md) · [Tiếng Việt](docs/vi/README.md) · [简体中文](docs/zh-Hans/README.md) · [繁體中文](docs/zh-Hant/README.md)
 
@@ -46,6 +46,7 @@ Set Tailscale exit-node advertisement separately from subnet routes. For DNS, co
 
 | Feature | Supported |
 | --- | :---: |
+| [Expired account archive](docs/en/README.md#expired-accounts) with a halfway warning, exclusions, preview and recovery | :heavy_check_mark: |
 | [SSH forwarding and Telegram MTProxy](docs/en/README.md#ssh-and-mtproxy) with individual credentials and live revocation | :heavy_check_mark: |
 | [XHTTP transport for VLESS, VMess and Trojan](docs/en/README.md#xhttp-transport), with trusted proxy controls and compatible subscription exports | :heavy_check_mark: |
 | Application Center with per-system downloads, protocol filters, installation guides and import actions | :heavy_check_mark: |

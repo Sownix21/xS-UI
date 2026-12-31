@@ -177,3 +177,18 @@ async def test_gateway_button_and_manual_offer_are_distinct():
     assert "450,123" in call.args[0]
     assert call.kwargs["reply_markup"].inline_keyboard[0][0].url == gateway["PaymentURL"]
     assert (await c.plans(7, 9))[0][0].url == gateway["PaymentURL"]
+
+
+@pytest.mark.parametrize("lang,fragment", [("en", "15 days"), ("fa", "15 روز"), ("ru", "15 дн."), ("zh", "15 天"), ("zh-TW", "15 天"), ("vi", "15 ngày")])
+async def test_archive_notice_checks_assignment_and_uses_customer_language(lang, fragment):
+    c = worker()
+    c.b.user_language = lambda _: lang
+    app = SimpleNamespace(bot=SimpleNamespace(send_message=AsyncMock()))
+    job = {"Action": "archiveWarning", "Target": "customer", "ClientID": 9, "UID": 7, "Hours": 360}
+    await c.execute(app, job)
+    args = app.bot.send_message.await_args
+    assert args.args[0] == 7 and fragment in args.args[1] and "customer" in args.args[1]
+    assert args.kwargs["reply_markup"].inline_keyboard[0][0].callback_data == "renew_start_9"
+    with pytest.raises(ValueError):
+        await c.execute(app, dict(job, UID=99))
+    app.bot.send_message.assert_awaited_once()

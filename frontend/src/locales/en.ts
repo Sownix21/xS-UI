@@ -1,4 +1,18 @@
 export default {
+  cleanup: {
+    title: "Expired accounts",
+    enable: "Auto-archive",
+    grace: "Grace period (days)",
+    exclude: "Keep clients",
+    groups: "Keep groups",
+    preview: "Preview",
+    candidates: "Eligible accounts",
+    archived: "Archived",
+    restore: "Restore disabled",
+    earliest: "Earliest",
+    warning: "Linked customers get a Telegram warning with {days} days to renew.",
+    help: "Set 1–3650 days after expiry and preview before saving. Disabling stops warnings and archiving. First-use, unlimited, manually suspended and financially active accounts are protected. Restoration keeps the account disabled and exempts this expiry. To permanently remove it, restore then delete it.",
+  },
   telegram: {
     title: "Bot & Sub Dashboard",
     presets: "Subscriber dashboard presets",

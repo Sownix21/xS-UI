@@ -34,6 +34,16 @@ WORDS = {
 }
 
 
+ARCHIVE_WARNING = {
+    "en": "Your expired subscription {name} will be removed from active accounts in {days} days unless you renew. An administrator can restore it from the archive.",
+    "fa": "اشتراک منقضی‌شدهٔ {name} در صورت تمدید نکردن، تا {days} روز دیگر از فهرست حساب‌های فعال حذف و بایگانی می‌شود. مدیر می‌تواند آن را بازیابی کند.",
+    "ru": "Если не продлить подписку {name}, через {days} дн. она будет удалена из списка активных и перенесена в архив. Администратор сможет её восстановить.",
+    "vi": "Nếu bạn không gia hạn, gói {name} sẽ được chuyển khỏi danh sách đang hoạt động vào kho lưu trữ sau {days} ngày. Quản trị viên có thể khôi phục gói.",
+    "zh": "您的订阅 {name} 已过期。如未续费，将在 {days} 天后从活跃账户中移除并归档。管理员可恢复。",
+    "zh-TW": "您的訂閱 {name} 已到期。如未續費，將在 {days} 天後從使用中帳戶移除並封存。管理員可還原。",
+}
+
+
 class Commerce:
     def __init__(self, payments):
         self.pay = payments
@@ -120,6 +130,20 @@ class Commerce:
     async def execute(self, app, job):
         b, action = self.b, job["Action"]
         uid, cid = job["UID"], job["ClientID"]
+        if action == "archiveWarning":
+            if not b.user_has_client_access(uid, cid):
+                raise ValueError("assignment changed")
+            language = b.user_language(uid)
+            if language in ("zh-Hant", "zhtw"):
+                language = "zh-TW"
+            template = ARCHIVE_WARNING.get(language, ARCHIVE_WARNING["en"])
+            days = f"{job['Hours'] / 24:g}"
+            text = template.format(name="\u2068" + job["Target"] + "\u2069", days=days)
+            if language == "en" and days == "1":
+                text = text.replace("in 1 days", "in 1 day")
+            keys = Keys([[Button(b.tr(uid, "renew"), callback_data=f"renew_start_{cid}")]])
+            await app.bot.send_message(uid, text, reply_markup=keys)
+            return
         if action in ("reminder", "expired", "quota"):
             if not b.user_has_client_access(uid, cid) or (await self.request("preferences", UID=uid))["MuteReminders"]:
                 return

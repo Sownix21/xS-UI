@@ -1,4 +1,18 @@
 export default {
+  cleanup: {
+    title: "过期账户",
+    enable: "自动归档",
+    grace: "宽限期（天）",
+    exclude: "排除用户",
+    groups: "排除分组",
+    preview: "预览",
+    candidates: "符合条件",
+    archived: "已归档",
+    restore: "恢复为停用",
+    earliest: "最早",
+    warning: "已绑定 Telegram 的用户收到提醒后有 {days} 天续费。",
+    help: "设置到期后 1–3650 天的宽限期，保存前先预览。关闭会停止提醒与归档。跳过未启用、无限、手动停用及有财务事项的账户。恢复后保持停用并豁免本次到期。如需永久删除，请先恢复再删除。",
+  },
   telegram: {
     title: "机器人与订阅面板",
     presets: "订阅面板主题",
