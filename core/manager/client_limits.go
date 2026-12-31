@@ -310,6 +310,22 @@ type limitConn struct {
 	pace    *flowPacer
 }
 
+// Pacing must remain on the data path. Forward a genuine TCP half-close
+// separately, without releasing the IP or cancelling reads in the other direction.
+type duplexLimitConn struct {
+	*limitConn
+	N.WriteCloser
+}
+
+func wrapLimitedConn(conn net.Conn, release N.CloseHandlerFunc, pace *flowPacer) net.Conn {
+	limited := &limitConn{conn, release, pace}
+	writer, _ := N.UnwrapCountWriter(conn, nil)
+	if half, ok := N.UnwrapWriter(writer).(N.WriteCloser); ok {
+		return &duplexLimitConn{limited, half}
+	}
+	return limited
+}
+
 func (c *limitConn) Close() error {
 	c.release(nil)
 	return c.Conn.Close()
@@ -337,20 +353,32 @@ type limitedRouter struct {
 	limits *ClientLimits
 }
 
+func (r *limitedRouter) admit(m adapter.InboundContext) bool {
+	gate, ok := r.Router.(interface{ AdmitUser(string, string) bool })
+	return !ok || gate.AdmitUser(m.Inbound, m.User)
+}
 func (r *limitedRouter) RouteConnectionEx(ctx context.Context, conn net.Conn, m adapter.InboundContext, onClose N.CloseHandlerFunc) {
+	if !r.admit(m) {
+		N.CloseOnHandshakeFailure(conn, onClose, net.ErrClosed)
+		return
+	}
 	done, pace, ok := r.limits.reserve(ctx, m.User, m.Source.Addr, conn)
 	if !ok {
 		N.CloseOnHandshakeFailure(conn, onClose, errClientLimit)
 		return
 	}
 	if done != nil {
-		conn = &limitConn{conn, done, pace}
+		conn = wrapLimitedConn(conn, done, pace)
 		onClose = N.AppendClose(onClose, done)
 	}
 	r.Router.RouteConnectionEx(ctx, conn, m, onClose)
 }
 
 func (r *limitedRouter) RoutePacketConnectionEx(ctx context.Context, conn N.PacketConn, m adapter.InboundContext, onClose N.CloseHandlerFunc) {
+	if !r.admit(m) {
+		N.CloseOnHandshakeFailure(conn, onClose, net.ErrClosed)
+		return
+	}
 	done, pace, ok := r.limits.reserve(ctx, m.User, m.Source.Addr, conn)
 	if !ok {
 		N.CloseOnHandshakeFailure(conn, onClose, errClientLimit)
@@ -365,6 +393,10 @@ func (r *limitedRouter) RoutePacketConnectionEx(ctx context.Context, conn N.Pack
 
 // The legacy routing methods block for the lifetime of the stream.
 func (r *limitedRouter) RouteConnection(ctx context.Context, conn net.Conn, m adapter.InboundContext) error {
+	if !r.admit(m) {
+		conn.Close()
+		return net.ErrClosed
+	}
 	release, pace, ok := r.limits.reserve(ctx, m.User, m.Source.Addr, conn)
 	if !ok {
 		_ = conn.Close()
@@ -372,12 +404,16 @@ func (r *limitedRouter) RouteConnection(ctx context.Context, conn net.Conn, m ad
 	}
 	if release != nil {
 		defer release(nil)
-		conn = &limitConn{conn, release, pace}
+		conn = wrapLimitedConn(conn, release, pace)
 	}
 	return r.Router.RouteConnection(ctx, conn, m)
 }
 
 func (r *limitedRouter) RoutePacketConnection(ctx context.Context, conn N.PacketConn, m adapter.InboundContext) error {
+	if !r.admit(m) {
+		conn.Close()
+		return net.ErrClosed
+	}
 	release, pace, ok := r.limits.reserve(ctx, m.User, m.Source.Addr, conn)
 	if !ok {
 		_ = conn.Close()

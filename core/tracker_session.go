@@ -31,6 +31,7 @@ type Counter struct {
 // wired into the aggregate maps below, so draining stats never has to walk the
 // session list and traffic of a session that closed mid-cycle is not lost.
 type Session struct {
+	generation  uint64
 	ID          uint64
 	Inbound     string
 	User        string
@@ -73,13 +74,15 @@ var _ adapter.ConnectionTracker = (*SessionTracker)(nil)
 // per connection that both counts traffic and keeps the session closable, so a
 // user who was just removed from an inbound can actually be cut off.
 type SessionTracker struct {
-	access    sync.Mutex
-	inbounds  map[string]*Counter
-	outbounds map[string]*Counter
-	users     map[string]*Counter
-	sessions  map[uint64]*Session
-	health    map[string]FlowHealth
-	paths     map[PathKey]PathMetrics
+	listenerID uint64
+	listeners  map[string]listenerState
+	access     sync.Mutex
+	inbounds   map[string]*Counter
+	outbounds  map[string]*Counter
+	users      map[string]*Counter
+	sessions   map[uint64]*Session
+	health     map[string]FlowHealth
+	paths      map[PathKey]PathMetrics
 	// nextID only has to be unique among live sessions, so it is a counter
 	// rather than a UUID: this runs on every connection.
 	nextID uint64
@@ -96,6 +99,7 @@ type SessionTracker struct {
 
 func NewSessionTracker() *SessionTracker {
 	return &SessionTracker{
+		listeners: make(map[string]listenerState),
 		inbounds:  make(map[string]*Counter),
 		outbounds: make(map[string]*Counter),
 		users:     make(map[string]*Counter),
@@ -127,6 +131,9 @@ func (t *SessionTracker) takeRetired(tag string) []*usersession.Accepted {
 	t.access.Lock()
 	defer t.access.Unlock()
 	if tag != "" {
+		if len(t.inboundUsers[tag]) == 0 {
+			delete(t.listeners, tag)
+		}
 		taken := t.retired[tag]
 		delete(t.retired, tag)
 		return taken

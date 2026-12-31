@@ -1,6 +1,7 @@
 package core
 
 import (
+	"errors"
 	panelAnytls "github.com/Sownix21/xS-UI/core/protocol/anytls"
 	panelHysteria "github.com/Sownix21/xS-UI/core/protocol/hysteria"
 	panelHysteria2 "github.com/Sownix21/xS-UI/core/protocol/hysteria2"
@@ -33,11 +34,14 @@ func (c *Core) UpdateInboundUsers(config []byte) (bool, error) {
 	// The new users are recorded ahead of the swap. A removed user's
 	// connection that arrives in between authenticated with a credential that
 	// is still valid, and is turned away all the same.
-	names, listed := inboundUserNames(inboundConfig.Options)
+	hashes := loginHashes(inboundConfig.Options)
+	names, listed := inboundUserNames(inboundConfig.Type, hashes)
 	previous, hadPrevious := box.sessionTracker.setInboundUsers(inboundConfig.Tag, names, listed)
 	handled, err := updateInboundUsers(box, inb, &inboundConfig)
 	if !handled || err != nil {
 		box.sessionTracker.setInboundUsers(inboundConfig.Tag, previous, hadPrevious)
+	} else {
+		box.sessionTracker.applyLogins(inboundConfig.Tag, inboundConfig.Type, hashes, 0)
 	}
 	return handled, err
 }
@@ -53,8 +57,15 @@ func updateInboundUsers(box *Box, inb adapter.Inbound, inboundConfig *option.Inb
 		}
 		return true, err
 	}
-	switch options := inboundConfig.Options.(type) {
+	switch options := baseInboundOptions(inboundConfig.Options).(type) {
 	case *option.VLESSInboundOptions:
+		if wrapped, ok := inboundConfig.Options.(*panelVless.InboundOptions); ok && wrapped.Transport != nil && wrapped.Transport.XHTTP != nil {
+			for _, u := range options.Users {
+				if u.Flow != "" {
+					return true, errors.New("XHTTP requires empty VLESS flow")
+				}
+			}
+		}
 		if in, ok := inb.(*panelVless.Inbound); ok {
 			return updated(in.UpdateUsers(options.Users))
 		}
@@ -111,15 +122,19 @@ func (c *Core) CloseInboundUserSessions(tag string, keep map[string]struct{}) in
 	if err != nil {
 		return 0
 	}
+	var closed int
+	for _, old := range box.sessionTracker.retiredClosers(tag) {
+		closed += old.CloseUserSessions(keep)
+	}
 	inb, found := box.inbound.Get(tag)
 	if !found {
-		return 0
+		return closed
 	}
 	closer, ok := inb.(usersession.Closer)
 	if !ok {
-		return 0
+		return closed
 	}
-	return closer.CloseUserSessions(keep)
+	return closed + closer.CloseUserSessions(keep)
 }
 
 // KickUserSessions cuts the protocol-level sessions of one user across every
@@ -135,6 +150,9 @@ func (c *Core) KickUserSessions(user string) int {
 		if closer, ok := inb.(usersession.Closer); ok {
 			kicked += closer.KickUserSessions(user)
 		}
+	}
+	for _, old := range box.sessionTracker.retiredClosers("") {
+		kicked += old.KickUserSessions(user)
 	}
 	return kicked
 }

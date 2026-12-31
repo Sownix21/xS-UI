@@ -165,15 +165,26 @@ func Assigned(c *model.Client) ([]model.Inbound, error) {
 	return rows, e
 }
 func Matches(a App, row model.Inbound) bool {
+	if a.Format == "json" || a.Format == "clash" && row.Type != "vless" {
+		var out struct {
+			Transport struct {
+				Type string `json:"type"`
+			} `json:"transport"`
+		}
+		if json.Unmarshal(row.OutJson, &out) == nil && (out.Transport.Type == "xhttp" || out.Transport.Type == "splithttp") {
+			return false
+		}
+	}
 	return row.Enable && Supports(a.Format, row.Type) && (len(a.Protocols) == 0 || slices.Contains(a.Protocols, row.Type))
 }
 func (d Distribution) Imports(c *model.Client, address string, rows []model.Inbound) []Import {
 	list := []Import{}
+	external := hasExternalLinks(c)
 	for i, a := range d.Apps {
 		if !a.Enabled || !d.Allows(c, a.Format) || !(a.Copy || a.QR || a.Open) {
 			continue
 		}
-		if len(a.Protocols) > 0 && !slices.ContainsFunc(rows, func(r model.Inbound) bool { return Matches(a, r) }) {
+		if (len(a.Protocols) > 0 || (a.Format == "json" || a.Format == "clash") && len(rows) > 0 && !external) && !slices.ContainsFunc(rows, func(r model.Inbound) bool { return Matches(a, r) }) {
 			continue
 		}
 		group := a.Format
@@ -211,4 +222,22 @@ func (d Distribution) Imports(c *model.Client, address string, rows []model.Inbo
 		list = append(list, entry)
 	}
 	return list
+}
+
+func hasExternalLinks(c *model.Client) bool {
+	if c == nil {
+		return false
+	}
+	var links []struct {
+		Type string `json:"type"`
+	}
+	if json.Unmarshal(c.Links, &links) != nil {
+		return false
+	}
+	for _, link := range links {
+		if link.Type == "external" || link.Type == "sub" {
+			return true
+		}
+	}
+	return false
 }

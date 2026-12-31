@@ -53,6 +53,14 @@ Happ, sing-box and GhostLane start with QR only. Hiddify, v2rayNG, Streisand and
 
 **Subscribers** can open the restricted page, the private dashboard, the subscription links menu in Telegram or a linked account in the Mini App. Select the operating system, install the recommended app, then use Open, paste the URL into Add subscription or scan the QR from a second screen. Refresh once, select a node and connect. If the list is empty, ask the administrator to check the format, active inbounds, compatibility and expiry. A strict device rejection requires a supported app or a free device slot.
 
+### XHTTP transport
+
+1. In **Inbounds** or **Outbounds**, choose VLESS, VMess or Trojan. Enable **Transport → XHTTP**, set the same Host and Path on both sides, and use a valid TLS certificate for the server name. Leave VLESS Flow empty. Start with `auto`. Choose `packet-up` for separate upload requests, `stream-up` for two simultaneous streams or `stream-one` for one full-duplex request. A reverse proxy must pass the complete path and query and allow streaming without buffering. Use only `h3` in ALPN for HTTP/3 and open the UDP port.
+2. Keep the advanced defaults for the first test. If behind a proxy, enter only the CIDRs of proxies you control that sanitize forwarding headers. The panel otherwise uses the socket IP. When trusted, it reads `X-Forwarded-For` from the right, stopping at the first untrusted hop. Check the IP indicator in Clients before enforcing a limit.
+3. Share **Plain links** with an XHTTP-capable app. VLESS also exports to compatible Mihomo versions. Stock sing-box JSON skips XHTTP. A JSON refresh with no compatible nodes fails instead of producing an unusable TCP profile. Keep a supported alternative for those subscribers.
+
+When a listener is replaced, existing sessions that survive the transport restart can continue for unchanged logins. Changing a credential or removing a client revokes the old access, even if the name is reused. One half of a TCP connection may finish while the other is still transferring data. The slot is released on full close.
+
 ## 4. Limits, traffic and Pulse
 
 **First-Use activation** starts the configured client period on first traffic.

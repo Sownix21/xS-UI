@@ -312,14 +312,14 @@ func tuicOut(out *map[string]interface{}, inbound map[string]interface{}) {
 func vlessOut(out *map[string]interface{}, inbound map[string]interface{}) {
 	delete(*out, "transport")
 	if transport, ok := inbound["transport"]; ok {
-		(*out)["transport"] = transport
+		(*out)["transport"] = peerTransport(transport)
 	}
 }
 
 func trojanOut(out *map[string]interface{}, inbound map[string]interface{}) {
 	delete(*out, "transport")
 	if transport, ok := inbound["transport"]; ok {
-		(*out)["transport"] = transport
+		(*out)["transport"] = peerTransport(transport)
 	}
 }
 
@@ -327,6 +327,6 @@ func vmessOut(out *map[string]interface{}, inbound map[string]interface{}) {
 	(*out)["alter_id"] = 0
 	delete(*out, "transport")
 	if transport, ok := inbound["transport"]; ok {
-		(*out)["transport"] = transport
+		(*out)["transport"] = peerTransport(transport)
 	}
 }

@@ -305,3 +305,74 @@ func TestClientIPDetails(t *testing.T) {
 		t.Fatal("old policy")
 	}
 }
+
+func TestLimitHalfClose(t *testing.T) {
+	listener, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer listener.Close()
+	peer, err := net.Dial("tcp", listener.Addr().String())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer peer.Close()
+	conn, err := listener.Accept()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer conn.Close()
+	deadline := time.Now().Add(3 * time.Second)
+	peer.SetDeadline(deadline)
+	conn.SetDeadline(deadline)
+	next := &testRoutes{}
+	r := &limitedRouter{Router: next, limits: &ClientLimits{}}
+	m := adapter.InboundContext{User: "alice", Source: M.Socksaddr{Addr: netip.MustParseAddr("127.0.0.1")}}
+	r.RouteConnectionEx(t.Context(), conn, m, nil)
+	half, ok := next.conn.(N.WriteCloser)
+	if !ok {
+		t.Fatal("lost half-close support")
+	}
+	if err := half.CloseWrite(); err != nil {
+		t.Fatal(err)
+	}
+	buf := make([]byte, 1)
+	if _, err = peer.Read(buf); err != io.EOF {
+		t.Fatalf("expected FIN: %v", err)
+	}
+	if r.limits.IPDetails("alice").Slots != 1 {
+		t.Fatal("half-close released IP early")
+	}
+	if _, err = peer.Write([]byte("X")); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = next.conn.Read(buf); err != nil || buf[0] != 'X' {
+		t.Fatal("reverse flow was cut")
+	}
+	next.conn.Close()
+	next.tcp(nil)
+	if r.limits.IPDetails("alice").Slots != 0 {
+		t.Fatal("final close retained IP")
+	}
+}
+
+type retiredRoute struct{ testRoutes }
+
+func (*retiredRoute) AdmitUser(string, string) bool { return false }
+func TestRetiredStreamCannotTriggerStrike(t *testing.T) {
+	limits := &ClientLimits{}
+	limits.Replace(map[string]ClientLimit{"alice": {IPs: 1}})
+	release, _ := limits.admit("alice", netip.MustParseAddr("192.0.2.1"), nil)
+	defer release(nil)
+	next := &retiredRoute{}
+	r := &limitedRouter{Router: next, limits: limits}
+	m := adapter.InboundContext{User: "alice", Source: M.Socksaddr{Addr: netip.MustParseAddr("192.0.2.2")}}
+	conn, peer := net.Pipe()
+	defer peer.Close()
+	r.RouteConnectionEx(t.Context(), conn, m, nil)
+	pkt := &testPacket{}
+	r.RoutePacketConnectionEx(t.Context(), pkt, m, nil)
+	if !pkt.closed || next.tcp != nil || next.udp != nil || len(limits.RecentIPRejections()) > 0 || limits.ActiveConnections()["alice"] != 1 {
+		t.Fatal("retired flow affected admission")
+	}
+}

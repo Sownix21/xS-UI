@@ -41,14 +41,13 @@ func TestGetOutboundForClashXHTTP(t *testing.T) {
 				if tls["enabled"] != true || tls["server_name"] != "example.com" || !reflect.DeepEqual(tls["alpn"], []string{"h2", "http/1.1"}) {
 					t.Fatalf("lost TLS settings: %v", tls)
 				}
-				// The ordinary parser and JSON callers must still see their original
-				// representation, including the unsupported/empty XHTTP transport.
+				// Panel imports retain the transport. Stock JSON filters it at export.
 				ordinary, _, err := GetOutbound(uri, 2)
 				if err != nil {
 					t.Fatal(err)
 				}
-				if len((*ordinary)["transport"].(map[string]interface{})) != 0 {
-					t.Fatalf("XHTTP leaked into sing-box JSON path: %v", *ordinary)
+				if !IsXHTTP(*ordinary) {
+					t.Fatalf("XHTTP import lost its transport: %v", *ordinary)
 				}
 				if !reflect.DeepEqual((*ordinary)["tls"].(map[string]interface{})["alpn"], []string{"h2", "http/1.1"}) {
 					t.Fatal("ordinary parser TLS was changed")

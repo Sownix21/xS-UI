@@ -141,6 +141,7 @@
               />
               <Transport
                 v-if="Object.hasOwn(inbound,'transport')"
+                inbound
                 :data="inbound"
               />
               <Users

@@ -2,6 +2,7 @@ package sub
 
 import (
 	"fmt"
+	"github.com/Sownix21/xS-UI/util"
 	"regexp"
 	"strconv"
 	"strings"
@@ -23,12 +24,12 @@ func singVersion(agent string) int {
 // Transform only generated nodes. Never strip a required transport, pin or
 // authentication field to force an older client to accept an incompatible node.
 func versionedNodes(v int, nodes *[]map[string]any, tags *[]string) error {
-	if v == 0 || v == 14 {
-		return nil
-	}
 	original := len(*nodes)
 	kept, names := (*nodes)[:0], (*tags)[:0]
 	for i, node := range *nodes {
+		if util.IsXHTTP(node) {
+			continue
+		}
 		tls, _ := node["tls"].(map[string]any)
 		if v >= 15 {
 			if _, legacy := tls["fragment"].(bool); legacy || tls["record_fragment"] != nil {
@@ -45,7 +46,7 @@ func versionedNodes(v int, nodes *[]map[string]any, tags *[]string) error {
 				}
 				delete(tls, "record_fragment")
 			}
-		} else {
+		} else if v > 0 && v < 14 {
 			if node["type"] == "hysteria2" {
 				obfs, _ := node["obfs"].(map[string]any)
 				if node["realm"] != nil || obfs["type"] == "gecko" {
@@ -79,6 +80,9 @@ func versionedNodes(v int, nodes *[]map[string]any, tags *[]string) error {
 		names = append(names, (*tags)[i])
 	}
 	if original > 0 && len(kept) == 0 {
+		if v == 0 {
+			return fmt.Errorf("no compatible subscription nodes for stock sing-box")
+		}
 		return fmt.Errorf("no compatible subscription nodes for sing-box 1.%d", v)
 	}
 	*nodes, *tags = kept, names

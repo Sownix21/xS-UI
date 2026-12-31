@@ -8,6 +8,7 @@ import (
 
 	"github.com/Sownix21/xS-UI/core/usersession"
 
+	"github.com/Sownix21/xS-UI/core/xhttp"
 	"github.com/sagernet/sing-box/adapter"
 	"github.com/sagernet/sing-box/adapter/inbound"
 	"github.com/sagernet/sing-box/common/listener"
@@ -17,7 +18,6 @@ import (
 	"github.com/sagernet/sing-box/log"
 	"github.com/sagernet/sing-box/option"
 	"github.com/sagernet/sing-box/transport/trojan"
-	"github.com/sagernet/sing-box/transport/v2ray"
 	singmux "github.com/sagernet/sing-mux"
 	"github.com/sagernet/sing/common"
 	"github.com/sagernet/sing/common/auth"
@@ -26,8 +26,15 @@ import (
 	N "github.com/sagernet/sing/common/network"
 )
 
+type InboundOptions struct {
+	option.TrojanInboundOptions
+	Transport *xhttp.Transport `json:"transport,omitempty"`
+}
+
+func (o *InboundOptions) BaseInboundOptions() any { return &o.TrojanInboundOptions }
+
 func RegisterInbound(registry *inbound.Registry) {
-	inbound.Register[option.TrojanInboundOptions](registry, C.TypeTrojan, NewInbound)
+	inbound.Register[InboundOptions](registry, C.TypeTrojan, NewInbound)
 }
 
 var (
@@ -52,7 +59,7 @@ type Inbound struct {
 	accepted usersession.Accepted
 }
 
-func NewInbound(ctx context.Context, router adapter.Router, logger log.ContextLogger, tag string, options option.TrojanInboundOptions) (adapter.Inbound, error) {
+func NewInbound(ctx context.Context, router adapter.Router, logger log.ContextLogger, tag string, options InboundOptions) (adapter.Inbound, error) {
 	inbound := &Inbound{
 		probe:   usersession.NewProbe(router, tag, "trojan"),
 		Adapter: inbound.NewAdapter(C.TypeTrojan, tag),
@@ -109,7 +116,7 @@ func NewInbound(ctx context.Context, router adapter.Router, logger log.ContextLo
 		return nil, err
 	}
 	if options.Transport != nil {
-		inbound.transport, err = v2ray.NewServerTransport(ctx, logger, common.PtrValueOrDefault(options.Transport), inbound.tlsConfig, (*inboundTransportHandler)(inbound))
+		inbound.transport, err = options.Transport.NewServer(ctx, logger, inbound.tlsConfig, (*inboundTransportHandler)(inbound))
 		if err != nil {
 			return nil, E.Cause(err, "create server transport: ", options.Transport.Type)
 		}

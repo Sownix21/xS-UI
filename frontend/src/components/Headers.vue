@@ -72,6 +72,7 @@ export default {
   props: {
     // Transports, protocols, DNS servers and HTTP clients all bind here, so the
     // prop asks only for an object and the narrowing happens below.
+    defaultName: { type: String, default: 'Host' },
     data: { type: Object as PropType<object>, required: true }
   },
   data() {
@@ -121,7 +122,7 @@ export default {
   },
   methods: {
     add_header() {
-      this.hdrs = [...this.hdrs, {name: "Host", value: ""}]
+      this.hdrs = [...this.hdrs, {name: this.defaultName, value: ""}]
     },
     del_header(i:number) {
       let h = this.hdrs

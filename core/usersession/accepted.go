@@ -27,6 +27,8 @@ import (
 //
 // The zero value is ready to use.
 type Accepted struct {
+	// Retain the protocol registry only while a retired connection is alive.
+	owner   Closer
 	access  sync.Mutex
 	conns   map[*acceptedConn]struct{}
 	closed  bool
@@ -74,6 +76,9 @@ func (a *Accepted) Listener(listener net.Listener) net.Listener {
 func (a *Accepted) remove(conn *acceptedConn) {
 	a.access.Lock()
 	delete(a.conns, conn)
+	if len(a.conns) == 0 {
+		a.owner = nil
+	}
 	a.access.Unlock()
 }
 
@@ -83,6 +88,19 @@ func (a *Accepted) Retire() {
 	a.access.Lock()
 	a.retired = true
 	a.access.Unlock()
+}
+
+func (a *Accepted) SetRetiredOwner(c Closer) {
+	a.access.Lock()
+	defer a.access.Unlock()
+	if a.retired && len(a.conns) > 0 {
+		a.owner = c
+	}
+}
+func (a *Accepted) RetiredOwner() Closer {
+	a.access.Lock()
+	defer a.access.Unlock()
+	return a.owner
 }
 
 // Empty reports whether no connection is left on the list.
@@ -116,6 +134,7 @@ func (a *Accepted) CloseAll() {
 		closers = append(closers, conn.ExtendedConn)
 	}
 	a.conns = nil
+	a.owner = nil
 	a.access.Unlock()
 	CloseAll(closers, nil)
 }

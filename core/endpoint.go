@@ -24,9 +24,10 @@ func (c *Core) AddInbound(config []byte) error {
 		return err
 	}
 
+	instanceRouter := box.sessionTracker.listenerRouter(box.inboundRouter)
 	err = box.inbound.Create(
 		box.scope.Context(),
-		box.inboundRouter,
+		instanceRouter,
 		box.logFactory.NewLogger("inbound/"+inbound_config.Type+"["+inbound_config.Tag+"]"),
 		inbound_config.Tag,
 		inbound_config.Type,
@@ -36,8 +37,7 @@ func (c *Core) AddInbound(config []byte) error {
 	}
 	// Only once it was created: a refused duplicate leaves the users of the
 	// inbound that holds the tag alone.
-	names, listed := inboundUserNames(inbound_config.Options)
-	box.sessionTracker.setInboundUsers(inbound_config.Tag, names, listed)
+	box.sessionTracker.applyLogins(inbound_config.Tag, inbound_config.Type, loginHashes(inbound_config.Options), instanceRouter.generation)
 	return nil
 }
 
@@ -59,6 +59,8 @@ func (c *Core) RemoveInbound(tag string) error {
 	// turned away until a replacement brings users of its own.
 	box.sessionTracker.setInboundUsers(tag, map[string]struct{}{}, true)
 	if found && holds {
+		owner, _ := inbound.(usersession.Closer)
+		holder.AcceptedConns().SetRetiredOwner(owner)
 		box.sessionTracker.retire(tag, holder.AcceptedConns())
 	}
 	return err

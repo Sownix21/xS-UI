@@ -8,6 +8,7 @@ import (
 
 	"github.com/Sownix21/xS-UI/core/usersession"
 
+	"github.com/Sownix21/xS-UI/core/xhttp"
 	"github.com/sagernet/sing-box/adapter"
 	"github.com/sagernet/sing-box/adapter/inbound"
 	"github.com/sagernet/sing-box/common/listener"
@@ -17,7 +18,6 @@ import (
 	C "github.com/sagernet/sing-box/constant"
 	"github.com/sagernet/sing-box/log"
 	"github.com/sagernet/sing-box/option"
-	"github.com/sagernet/sing-box/transport/v2ray"
 	singmux "github.com/sagernet/sing-mux"
 	"github.com/sagernet/sing-vmess/packetaddr"
 	"github.com/sagernet/sing-vmess/vless"
@@ -30,8 +30,15 @@ import (
 	N "github.com/sagernet/sing/common/network"
 )
 
+type InboundOptions struct {
+	option.VLESSInboundOptions
+	Transport *xhttp.Transport `json:"transport,omitempty"`
+}
+
+func (o *InboundOptions) BaseInboundOptions() any { return &o.VLESSInboundOptions }
+
 func RegisterInbound(registry *inbound.Registry) {
-	inbound.Register[option.VLESSInboundOptions](registry, C.TypeVLESS, NewInbound)
+	inbound.Register[InboundOptions](registry, C.TypeVLESS, NewInbound)
 }
 
 var (
@@ -55,7 +62,14 @@ type Inbound struct {
 	accepted usersession.Accepted
 }
 
-func NewInbound(ctx context.Context, router adapter.Router, logger log.ContextLogger, tag string, options option.VLESSInboundOptions) (adapter.Inbound, error) {
+func NewInbound(ctx context.Context, router adapter.Router, logger log.ContextLogger, tag string, options InboundOptions) (adapter.Inbound, error) {
+	if options.Transport != nil && options.Transport.XHTTP != nil {
+		for _, u := range options.Users {
+			if u.Flow != "" {
+				return nil, E.New("XHTTP requires empty VLESS flow")
+			}
+		}
+	}
 	inbound := &Inbound{
 		probe:   usersession.NewProbe(router, tag, "vless"),
 		Adapter: inbound.NewAdapter(C.TypeVLESS, tag),
@@ -96,7 +110,7 @@ func NewInbound(ctx context.Context, router adapter.Router, logger log.ContextLo
 		}
 	}
 	if options.Transport != nil {
-		inbound.transport, err = v2ray.NewServerTransport(ctx, logger, common.PtrValueOrDefault(options.Transport), inbound.tlsConfig, (*inboundTransportHandler)(inbound))
+		inbound.transport, err = options.Transport.NewServer(ctx, logger, inbound.tlsConfig, (*inboundTransportHandler)(inbound))
 		if err != nil {
 			return nil, E.Cause(err, "create server transport: ", options.Transport.Type)
 		}

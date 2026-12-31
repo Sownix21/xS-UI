@@ -151,8 +151,8 @@ func TestExternalXHTTPClashSubscription(t *testing.T) {
 		t.Fatal("Clash export mutated raw links or ordinary sing-box JSON generation")
 	}
 	for _, outbound := range ordinaryAfter {
-		if len(outbound["transport"].(map[string]interface{})) != 0 {
-			t.Fatal("Clash-only transport escaped into ordinary JSON generation")
+		if outbound["transport"].(map[string]interface{})["type"] != "xhttp" {
+			t.Fatal("XHTTP lost before checking subscription compatibility")
 		}
 	}
 }

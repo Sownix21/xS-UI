@@ -8,6 +8,7 @@ import (
 
 	"github.com/Sownix21/xS-UI/core/usersession"
 
+	"github.com/Sownix21/xS-UI/core/xhttp"
 	"github.com/sagernet/sing-box/adapter"
 	"github.com/sagernet/sing-box/adapter/inbound"
 	"github.com/sagernet/sing-box/common/listener"
@@ -17,7 +18,6 @@ import (
 	C "github.com/sagernet/sing-box/constant"
 	"github.com/sagernet/sing-box/log"
 	"github.com/sagernet/sing-box/option"
-	"github.com/sagernet/sing-box/transport/v2ray"
 	singmux "github.com/sagernet/sing-mux"
 	vmess "github.com/sagernet/sing-vmess"
 	"github.com/sagernet/sing-vmess/packetaddr"
@@ -31,8 +31,15 @@ import (
 	"github.com/sagernet/sing/common/ntp"
 )
 
+type InboundOptions struct {
+	option.VMessInboundOptions
+	Transport *xhttp.Transport `json:"transport,omitempty"`
+}
+
+func (o *InboundOptions) BaseInboundOptions() any { return &o.VMessInboundOptions }
+
 func RegisterInbound(registry *inbound.Registry) {
-	inbound.Register[option.VMessInboundOptions](registry, C.TypeVMess, NewInbound)
+	inbound.Register[InboundOptions](registry, C.TypeVMess, NewInbound)
 }
 
 var _ adapter.TCPInjectableInbound = (*Inbound)(nil)
@@ -52,7 +59,7 @@ type Inbound struct {
 	accepted usersession.Accepted
 }
 
-func NewInbound(ctx context.Context, router adapter.Router, logger log.ContextLogger, tag string, options option.VMessInboundOptions) (adapter.Inbound, error) {
+func NewInbound(ctx context.Context, router adapter.Router, logger log.ContextLogger, tag string, options InboundOptions) (adapter.Inbound, error) {
 	inbound := &Inbound{
 		probe:   usersession.NewProbe(router, tag, "vmess"),
 		Adapter: inbound.NewAdapter(C.TypeVMess, tag),
@@ -91,7 +98,7 @@ func NewInbound(ctx context.Context, router adapter.Router, logger log.ContextLo
 		}
 	}
 	if options.Transport != nil {
-		inbound.transport, err = v2ray.NewServerTransport(ctx, logger, common.PtrValueOrDefault(options.Transport), inbound.tlsConfig, (*inboundTransportHandler)(inbound))
+		inbound.transport, err = options.Transport.NewServer(ctx, logger, inbound.tlsConfig, (*inboundTransportHandler)(inbound))
 		if err != nil {
 			return nil, E.Cause(err, "create server transport: ", options.Transport.Type)
 		}

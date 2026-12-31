@@ -46,6 +46,7 @@ Set Tailscale exit-node advertisement separately from subnet routes. For DNS, co
 
 | Feature | Supported |
 | --- | :---: |
+| [XHTTP transport for VLESS, VMess and Trojan](docs/en/README.md#xhttp-transport), with trusted proxy controls and compatible subscription exports | :heavy_check_mark: |
 | Application Center with per-system downloads, protocol filters, installation guides and import actions | :heavy_check_mark: |
 | Global and per-client subscription formats, app detection and a restricted browser page | :heavy_check_mark: |
 | Route and DNS rule switches, condition summaries and drag or arrow reordering | :heavy_check_mark: |

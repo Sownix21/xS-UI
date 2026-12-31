@@ -2,6 +2,7 @@ package sub
 
 import (
 	"encoding/json"
+	"github.com/Sownix21/xS-UI/util"
 	"strconv"
 	"strings"
 )
@@ -17,6 +18,7 @@ func xhttpOptsFromTransport(transport map[string]interface{}) map[string]interfa
 	}
 	extra, ok := transport["extra"].(map[string]interface{})
 	if !ok {
+		xhttpMapExtra(opts, util.XHTTPExtra(transport))
 		return opts
 	}
 	// An explicitly supplied URI parameter wins even when it is empty.

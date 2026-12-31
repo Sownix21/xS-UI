@@ -55,7 +55,7 @@ type Box struct {
 	routing           *routingHolder
 	parts             map[string]*routingPart
 	router            adapter.Router
-	inboundRouter     adapter.Router
+	inboundRouter     *sessionRouter
 	httpClientService adapter.LifecycleService
 	internalService   []adapter.LifecycleService
 	sessionTracker    *SessionTracker
@@ -332,9 +332,10 @@ func NewBox(options Options) (_ *Box, err error) {
 		} else {
 			tag = F.ToString(i)
 		}
+		instanceRouter := sessionTracker.listenerRouter(inboundRouter)
 		err = inboundManager.Create(
 			ctx,
-			inboundRouter,
+			instanceRouter,
 			logFactory.NewLogger(F.ToString("inbound/", inboundOptions.Type, "[", tag, "]")),
 			tag,
 			inboundOptions.Type,
@@ -343,9 +344,7 @@ func NewBox(options Options) (_ *Box, err error) {
 		if err != nil {
 			return nil, E.Cause(err, "initialize inbound[", i, "]")
 		}
-		if names, listed := inboundUserNames(inboundOptions.Options); listed {
-			sessionTracker.setInboundUsers(tag, names, true)
-		}
+		sessionTracker.applyLogins(tag, inboundOptions.Type, loginHashes(inboundOptions.Options), instanceRouter.generation)
 	}
 	for i, serviceOptions := range options.Services {
 		var tag string

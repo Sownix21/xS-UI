@@ -467,7 +467,10 @@ func (s *ClashService) ConvertToClashMeta(outbounds *[]map[string]interface{}, b
 					wsOpts["v2ray-http-upgrade"] = true
 				}
 				proxy["ws-opts"] = wsOpts
-			case "xhttp":
+			case "xhttp", "splithttp":
+				if t != "vless" {
+					continue
+				}
 				proxy["network"] = "xhttp"
 				proxy["xhttp-opts"] = xhttpOptsFromTransport(transport)
 			case "grpc":

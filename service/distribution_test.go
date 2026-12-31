@@ -187,3 +187,18 @@ func TestSharedFormatAndAppScope(t *testing.T) {
 		t.Fatal("unexpected mask")
 	}
 }
+
+func TestXHTTPImportCompatibility(t *testing.T) {
+	for _, transport := range []string{"xhttp", "splithttp"} {
+		row := model.Inbound{Enable: true, Type: "vless", OutJson: json.RawMessage(`{"transport":{"type":"` + transport + `"}}`)}
+		if Matches(App{Format: "json"}, row) || !Matches(App{Format: "clash"}, row) || !Matches(App{Format: "links"}, row) {
+			t.Fatal("incorrect VLESS import options", transport)
+		}
+		for _, proto := range []string{"vmess", "trojan"} {
+			row.Type = proto
+			if Matches(App{Format: "clash"}, row) || Matches(App{Format: "json"}, row) || !Matches(App{Format: "links"}, row) {
+				t.Fatal("incorrect import options", proto, transport)
+			}
+		}
+	}
+}

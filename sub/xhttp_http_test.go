@@ -85,7 +85,6 @@ func TestXHTTPSubscriptionHTTPPipeline(t *testing.T) {
 	}
 
 	var directProxies []map[string]interface{}
-	var directJSON map[string]interface{}
 	for _, client := range clients {
 		t.Run(client.Name, func(t *testing.T) {
 			var clash struct {
@@ -132,29 +131,25 @@ func TestXHTTPSubscriptionHTTPPipeline(t *testing.T) {
 					t.Fatalf("%s raw/Happ response changed source URIs", userAgent)
 				}
 			}
-			var jsonConfig map[string]interface{}
-			if err := json.Unmarshal(request(t, client.Name, "?format=json", "sing-box"), &jsonConfig); err != nil {
-				t.Fatal(err)
-			}
-			if directJSON == nil {
-				directJSON = jsonConfig
-			} else if !reflect.DeepEqual(jsonConfig, directJSON) {
-				t.Fatal("External Subs JSON HTTP response differs from direct External Links")
-			}
-			var nodeCount int
-			for _, value := range jsonConfig["outbounds"].([]interface{}) {
-				outbound := value.(map[string]interface{})
-				if outbound["type"] != "vless" {
-					continue
-				}
-				nodeCount++
-				if transport, _ := outbound["transport"].(map[string]interface{}); len(transport) != 0 {
-					t.Fatalf("Clash-only XHTTP fields leaked into ordinary JSON: %v", transport)
-				}
-			}
-			if nodeCount != 4 {
-				t.Fatalf("ordinary JSON lost external nodes: %d", nodeCount)
+			// Every node requires XHTTP. Never deliver a working-looking TCP
+			// profile to a stock sing-box client when no compatible node remains.
+			req := httptest.NewRequest(http.MethodGet, "/sub/"+client.Name+"?format=json", nil)
+			req.Header.Set("User-Agent", "sing-box")
+			response := httptest.NewRecorder()
+			engine.ServeHTTP(response, req)
+			if response.Code != http.StatusBadRequest {
+				t.Fatalf("XHTTP-only stock profile: HTTP %d", response.Code)
 			}
 		})
+	}
+}
+
+func TestStockXHTTPFilter(t *testing.T) {
+	for _, v := range []int{0, 13, 14, 15} {
+		nodes := []map[string]any{{"tag": "x", "transport": map[string]any{"type": "xhttp"}}, {"tag": "keep", "type": "trojan"}}
+		tags := []string{"x", "keep"}
+		if err := versionedNodes(v, &nodes, &tags); err != nil || len(nodes) != 1 || nodes[0]["tag"] != "keep" || !reflect.DeepEqual(tags, []string{"keep"}) {
+			t.Fatalf("v%d: %v %v %v", v, nodes, tags, err)
+		}
 	}
 }

@@ -39,6 +39,11 @@
       v-if="Transport.type == trspTypes.gRPC"
       :transport="Transport"
     />
+    <XHttp
+      v-if="Transport.type == trspTypes.XHTTP"
+      :transport="Transport"
+      :inbound="inbound"
+    />
     <HttpUpgrade
       v-if="Transport.type == trspTypes.HTTPUpgrade"
       :transport="Transport"
@@ -52,6 +57,7 @@ import { TrspTypes, Transport } from '@/types/transport'
 import Http from './transports/Http.vue'
 import WebSocket from './transports/WebSocket.vue'
 import GRPC from './transports/gRPC.vue'
+import XHttp from './transports/XHttp.vue'
 import HttpUpgrade from './transports/HttpUpgrade.vue'
 
 // The inbound or outbound that owns the transport block. The panel writes an
@@ -61,8 +67,9 @@ interface TransportHolder {
 }
 
 export default {
-  components: { Http, WebSocket, GRPC, HttpUpgrade },
+  components: { Http, WebSocket, GRPC, HttpUpgrade, XHttp },
   props: {
+    inbound: Boolean,
     // Inbounds and outbounds both bind here, so the prop asks only for an
     // object and the narrowing happens below.
     data: { type: Object as PropType<object>, required: true }
@@ -85,7 +92,7 @@ export default {
     },
     transportType: {
       get() { return this.Transport.type },
-      set(newValue: string) { this.holder.transport = { type: newValue } }
+      set(newValue: string) { this.holder.transport = newValue === TrspTypes.XHTTP ? { type: newValue, mode: 'auto', path: '/' } : { type: newValue } }
     }
   }
 }

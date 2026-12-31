@@ -590,6 +590,8 @@ func vmessLink(
 			host = p.Value
 		case "path":
 			path = p.Value
+		case "mode", "extra":
+			baseParams[p.Key] = p.Value
 		case "serviceName":
 			// The vmess JSON has no serviceName field; grpc carries the
 			// service name in "path". Dropping it meant every grpc vmess link
@@ -761,6 +763,8 @@ func getTransportParams(t interface{}) []LinkParam {
 	}
 
 	switch transportType {
+	case "xhttp", "splithttp":
+		return xhttpParams(trasport)
 	case "http":
 		if host, ok := trasport["host"].([]interface{}); ok {
 			var hosts []string

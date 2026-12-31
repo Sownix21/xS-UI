@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/sagernet/sing-box/adapter"
+	"github.com/sagernet/sing-box/option"
 )
 
 // A connection authenticated before its user was removed can reach the tracker
@@ -93,5 +94,45 @@ func TestCoreRecordsInboundUsers(t *testing.T) {
 	}
 	if _, added := users()["alice"]; !added || len(users()) != 1 {
 		t.Fatalf("expected the users of the inbound added again, got %v", users())
+	}
+}
+
+func TestRetiredListenerLogins(t *testing.T) {
+	tracker := NewSessionTracker()
+	router := &sessionRouter{tracker: tracker}
+	users := &option.VLESSInboundOptions{Users: []option.VLESSUser{{Name: "alice", UUID: "old"}, {Name: "bob", UUID: "keep"}}}
+	save := func() *sessionRouter {
+		r := tracker.listenerRouter(router)
+		tracker.applyLogins("in", "vless", loginHashes(users), r.generation)
+
+		return r
+	}
+	one := save()
+	for _, u := range users.Users {
+		c, p := net.Pipe()
+		defer p.Close()
+		defer c.Close()
+		if _, _, ok := tracker.enterConnection(t.Context(), c, adapter.InboundContext{Inbound: "in", User: u.Name}, one.generation); !ok {
+			t.Fatal(u.Name)
+		}
+	}
+	two := save()
+	if len(tracker.Sessions()) != 2 || !one.AdmitUser("in", "alice") {
+		t.Fatal("harmless reload cut connections")
+	}
+	users.Users[0].UUID = "new"
+	three := save()
+	if one.AdmitUser("in", "alice") || two.AdmitUser("in", "alice") || !three.AdmitUser("in", "alice") || !one.AdmitUser("in", "bob") {
+		t.Fatal("wrong listener admitted")
+	}
+	if len(tracker.Sessions()) != 1 {
+		t.Fatal("credential rotation must close only alice")
+	}
+	users.Users = users.Users[:1]
+	tracker.applyLogins("in", "vless", loginHashes(users), 0)
+	users.Users = append(users.Users, option.VLESSUser{Name: "bob", UUID: "keep"})
+	tracker.applyLogins("in", "vless", loginHashes(users), 0)
+	if len(tracker.Sessions()) != 0 || one.AdmitUser("in", "bob") || !three.AdmitUser("in", "bob") {
+		t.Fatal("restoring a name revived a previous carrier")
 	}
 }

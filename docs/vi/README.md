@@ -51,6 +51,14 @@ Mở từng hàng và chọn riêng Sao chép, QR hoặc Mở ứng dụng. Ứn
 
 Happ, sing-box và GhostLane mặc định chỉ có QR. Thử trên phiên bản đích trước khi bật mở trực tiếp cho Hiddify, v2rayNG, Streisand hoặc Clash. Người dùng mở trung tâm từ trình duyệt, bảng riêng, menu liên kết của bot hoặc tài khoản đã liên kết trong Mini App. Chọn hệ điều hành, cài ứng dụng và mở hồ sơ, dán URL vào Thêm đăng ký hoặc quét QR từ màn hình khác. Làm mới, chọn máy chủ rồi kết nối. Nếu trống hãy kiểm tra hạn, định dạng, đầu vào và thiết bị.
 
+### Giao thức truyền tải XHTTP
+
+1. Trong kết nối vào hoặc ra, chọn VLESS, VMess hoặc Trojan rồi bật XHTTP. Đặt cùng Host và Path ở hai đầu, dùng chứng chỉ TLS hợp lệ và để trống Flow VLESS. Thử `auto` trước. `packet-up` gửi từng yêu cầu, `stream-up` dùng hai luồng, `stream-one` dùng một yêu cầu hai chiều. Proxy ngược phải chuyển đủ đường dẫn và tham số, không giữ bộ đệm. Với HTTP/3 chỉ đặt `h3` trong ALPN và mở cổng UDP.
+2. Giữ mặc định khi thử. Chỉ tin cậy CIDR của proxy do bạn quản lý và có lọc tiêu đề. Mặc định dùng IP kết nối. Với proxy tin cậy, hệ thống đọc `X-Forwarded-For` từ phải đến địa chỉ đầu tiên không tin cậy. Kiểm tra chỉ báo IP trước khi bật giới hạn.
+3. Dùng liên kết thường cho ứng dụng hỗ trợ XHTTP. VLESS cũng xuất được cho phiên bản Mihomo tương thích. JSON sing-box chuẩn bỏ qua XHTTP. Nếu không còn nút phù hợp, cập nhật sẽ báo lỗi. Hãy cấp thêm kết nối tương thích.
+
+Khi thay thế đầu vào, kết nối còn hoạt động có thể tiếp tục nếu thông tin đăng nhập không đổi. Đổi thông tin hoặc xóa người dùng sẽ thu hồi quyền cũ ngay cả khi dùng lại tên. IP vẫn được tính khi một chiều TCP còn mở.
+
 ## Giới hạn và Pulse
 
 **Kích hoạt khi dùng lần đầu** bắt đầu tính thời hạn khi phát sinh lưu lượng đầu tiên.

@@ -98,6 +98,14 @@ func vmess(data string, i int) (*map[string]interface{}, string, error) {
 	tp_host, _ := dataJson["host"].(string)
 	tp_path, _ := dataJson["path"].(string)
 	switch strings.ToLower(tp_net) {
+	case "xhttp", "splithttp":
+		q := url.Values{"host": {tp_host}, "path": {tp_path}}
+		for _, k := range []string{"mode", "extra"} {
+			if v, ok := dataJson[k].(string); ok {
+				q.Set(k, v)
+			}
+		}
+		transport = xhttpTransport(q)
 	case "tcp", "":
 		if tp_type == "http" {
 			transport["type"] = tp_type
@@ -630,6 +638,8 @@ func getTransport(tp_type string, q *url.Values) map[string]interface{} {
 	tp_host := q.Get("host")
 	tp_path := q.Get("path")
 	switch strings.ToLower(tp_type) {
+	case "xhttp", "splithttp":
+		return xhttpTransport(*q)
 	case "tcp", "":
 		if q.Get("headerType") == "http" {
 			transport["type"] = "http"

@@ -18,6 +18,7 @@ import (
 // user nor closed together with them. Here the connection enters the tracker
 // before routing starts, whatever the router decides afterwards.
 type sessionRouter struct {
+	generation uint64
 	adapter.Router
 	tracker *SessionTracker
 }
@@ -28,7 +29,7 @@ type sessionRouter struct {
 type enteredSessionKey struct{}
 
 func (r *sessionRouter) RouteConnection(ctx context.Context, conn net.Conn, metadata adapter.InboundContext) error {
-	ctx, conn, letIn := r.tracker.enterConnection(ctx, conn, metadata)
+	ctx, conn, letIn := r.tracker.enterConnection(ctx, conn, metadata, r.generation)
 	if !letIn {
 		conn.Close()
 		return usersession.ErrRemoved
@@ -37,7 +38,7 @@ func (r *sessionRouter) RouteConnection(ctx context.Context, conn net.Conn, meta
 }
 
 func (r *sessionRouter) RoutePacketConnection(ctx context.Context, conn N.PacketConn, metadata adapter.InboundContext) error {
-	ctx, conn, letIn := r.tracker.enterPacketConnection(ctx, conn, metadata)
+	ctx, conn, letIn := r.tracker.enterPacketConnection(ctx, conn, metadata, r.generation)
 	if !letIn {
 		conn.Close()
 		return usersession.ErrRemoved
@@ -46,7 +47,7 @@ func (r *sessionRouter) RoutePacketConnection(ctx context.Context, conn N.Packet
 }
 
 func (r *sessionRouter) RouteConnectionEx(ctx context.Context, conn net.Conn, metadata adapter.InboundContext, onClose N.CloseHandlerFunc) {
-	ctx, conn, letIn := r.tracker.enterConnection(ctx, conn, metadata)
+	ctx, conn, letIn := r.tracker.enterConnection(ctx, conn, metadata, r.generation)
 	if !letIn {
 		usersession.Reject(conn, onClose)
 		return
@@ -55,7 +56,7 @@ func (r *sessionRouter) RouteConnectionEx(ctx context.Context, conn net.Conn, me
 }
 
 func (r *sessionRouter) RoutePacketConnectionEx(ctx context.Context, conn N.PacketConn, metadata adapter.InboundContext, onClose N.CloseHandlerFunc) {
-	ctx, conn, letIn := r.tracker.enterPacketConnection(ctx, conn, metadata)
+	ctx, conn, letIn := r.tracker.enterPacketConnection(ctx, conn, metadata, r.generation)
 	if !letIn {
 		usersession.Reject(conn, onClose)
 		return
@@ -96,11 +97,14 @@ func withoutUserCounter(ctx context.Context, user string, readCounter, writeCoun
 
 // enterConnection returns letIn false, having entered nothing, for a user the
 // inbound no longer lets in. The connection is then the caller's to refuse.
-func (t *SessionTracker) enterConnection(ctx context.Context, conn net.Conn, metadata adapter.InboundContext) (context.Context, net.Conn, bool) {
+func (t *SessionTracker) enterConnection(ctx context.Context, conn net.Conn, metadata adapter.InboundContext, generation ...uint64) (context.Context, net.Conn, bool) {
 	if !entersBeforeRouting(metadata) {
 		return ctx, conn, true
 	}
 	session, readCounter, writeCounter := t.newSession(metadata, nil, nil, N.NetworkTCP)
+	if len(generation) > 0 {
+		session.generation = generation[0]
+	}
 	readCounter, writeCounter = withoutUserCounter(ctx, metadata.User, readCounter, writeCounter)
 	tracked := &sessionConn{
 		ExtendedConn: bufio.NewInt64CounterConn(conn, readCounter, writeCounter),
@@ -113,11 +117,14 @@ func (t *SessionTracker) enterConnection(ctx context.Context, conn net.Conn, met
 	return context.WithValue(ctx, enteredSessionKey{}, tracked), tracked, true
 }
 
-func (t *SessionTracker) enterPacketConnection(ctx context.Context, conn N.PacketConn, metadata adapter.InboundContext) (context.Context, N.PacketConn, bool) {
+func (t *SessionTracker) enterPacketConnection(ctx context.Context, conn N.PacketConn, metadata adapter.InboundContext, generation ...uint64) (context.Context, N.PacketConn, bool) {
 	if !entersBeforeRouting(metadata) {
 		return ctx, conn, true
 	}
 	session, readCounter, writeCounter := t.newSession(metadata, nil, nil, N.NetworkUDP)
+	if len(generation) > 0 {
+		session.generation = generation[0]
+	}
 	readCounter, writeCounter = withoutUserCounter(ctx, metadata.User, readCounter, writeCounter)
 	tracked := &sessionPacketConn{
 		PacketConn: bufio.NewInt64CounterPacketConn(conn, readCounter, nil, writeCounter, nil),
@@ -129,4 +136,14 @@ func (t *SessionTracker) enterPacketConnection(ctx context.Context, conn N.Packe
 		return ctx, conn, false
 	}
 	return context.WithValue(ctx, enteredSessionKey{}, tracked), tracked, true
+}
+
+// Check before reserving an IP as well as under the tracker lock at entry.
+func (r *sessionRouter) AdmitUser(tag, user string) bool {
+	if user == "" || r.generation == 0 {
+		return true
+	}
+	r.tracker.access.Lock()
+	defer r.tracker.access.Unlock()
+	return r.tracker.letInLocked(&Session{Inbound: tag, User: user, generation: r.generation})
 }
