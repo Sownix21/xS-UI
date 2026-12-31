@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"math"
 	"net"
 	"net/url"
 	"slices"
@@ -21,7 +22,8 @@ func GetOutbound(uri string, i int) (*map[string]interface{}, string, error) {
 	if err == nil {
 		switch u.Scheme {
 		case "vmess":
-			return vmess(u.Host, i)
+			// Standard base64 has "/" in its alphabet, which ends the host of a URL
+			return vmess(u.Host+strings.TrimSuffix(u.Path, "/"), i)
 		case "vless":
 			return vless(u, i)
 		case "trojan":
@@ -141,6 +143,10 @@ func vmess(data string, i int) (*map[string]interface{}, string, error) {
 	default:
 		return nil, "", common.NewError("Invalid vmess")
 	}
+	port, err := vmessPort(dataJson["port"])
+	if err != nil {
+		return nil, "", err
+	}
 	tls := map[string]interface{}{}
 	vmess_tls, _ := dataJson["tls"].(string)
 	if vmess_tls == "tls" {
@@ -188,7 +194,7 @@ func vmess(data string, i int) (*map[string]interface{}, string, error) {
 		"type":        "vmess",
 		"tag":         tag,
 		"server":      dataJson["add"],
-		"server_port": dataJson["port"],
+		"server_port": port,
 		"uuid":        dataJson["id"],
 		"security":    "auto",
 		"alter_id":    alter_id,
@@ -198,10 +204,31 @@ func vmess(data string, i int) (*map[string]interface{}, string, error) {
 	return &vmess, tag, err
 }
 
+// vmessPort returns the port of a vmess link the way sing-box takes it. Many
+// links, those of vmessLink included, write it as a string. Anything but a
+// whole number from 1 to 65535 makes the link invalid, since a single bad
+// server_port makes sing-box refuse the whole config.
+func vmessPort(value interface{}) (int, error) {
+	var port int
+	switch v := value.(type) {
+	case float64:
+		// Checked before converting: out of int's range the result is undefined.
+		if v >= 1 && v <= 65535 && v == math.Trunc(v) {
+			port = int(v)
+		}
+	case string:
+		port, _ = strconv.Atoi(strings.TrimSpace(v))
+	}
+	if port < 1 || port > 65535 {
+		return 0, common.NewError("Invalid vmess port")
+	}
+	return port, nil
+}
+
 func vless(u *url.URL, i int) (*map[string]interface{}, string, error) {
 	query, _ := url.ParseQuery(u.RawQuery)
 	security := query.Get("security")
-	host, portStr, _ := net.SplitHostPort(u.Host)
+	host, portStr := u.Hostname(), u.Port()
 	port := 80
 	if len(portStr) > 0 {
 		port, _ = strconv.Atoi(portStr)
@@ -235,7 +262,7 @@ func trojan(u *url.URL, i int) (*map[string]interface{}, string, error) {
 	if len(security) == 0 {
 		security = "tls"
 	}
-	host, portStr, _ := net.SplitHostPort(u.Host)
+	host, portStr := u.Hostname(), u.Port()
 	port := 80
 	if len(portStr) > 0 {
 		port, _ = strconv.Atoi(portStr)
@@ -263,7 +290,7 @@ func trojan(u *url.URL, i int) (*map[string]interface{}, string, error) {
 
 func hy(u *url.URL, i int) (*map[string]interface{}, string, error) {
 	query, _ := url.ParseQuery(u.RawQuery)
-	host, portStr, _ := net.SplitHostPort(u.Host)
+	host, portStr := u.Hostname(), u.Port()
 	port := 443
 	if len(portStr) > 0 {
 		port, _ = strconv.Atoi(portStr)
@@ -308,7 +335,7 @@ func hy(u *url.URL, i int) (*map[string]interface{}, string, error) {
 
 func hy2(u *url.URL, i int) (*map[string]interface{}, string, error) {
 	query, _ := url.ParseQuery(u.RawQuery)
-	host, portStr, _ := net.SplitHostPort(u.Host)
+	host, portStr := u.Hostname(), u.Port()
 	port := 443
 	if len(portStr) > 0 {
 		port, _ = strconv.Atoi(portStr)
@@ -323,12 +350,16 @@ func hy2(u *url.URL, i int) (*map[string]interface{}, string, error) {
 	if i > 0 {
 		tag = fmt.Sprintf("%d.%s", i, u.Fragment)
 	}
+	auth := u.User.Username()
+	if password, ok := u.User.Password(); ok {
+		auth += ":" + password
+	}
 	hy2 := map[string]interface{}{
 		"type":        "hysteria2",
 		"tag":         tag,
 		"server":      host,
 		"server_port": port,
-		"password":    u.User.Username(),
+		"password":    auth,
 		"tls":         getTls(security, &query),
 	}
 	down, _ := strconv.Atoi(query.Get("downmbps"))
@@ -390,7 +421,7 @@ func hy2(u *url.URL, i int) (*map[string]interface{}, string, error) {
 
 func anytls(u *url.URL, i int) (*map[string]interface{}, string, error) {
 	query, _ := url.ParseQuery(u.RawQuery)
-	host, portStr, _ := net.SplitHostPort(u.Host)
+	host, portStr := u.Hostname(), u.Port()
 	port := 443
 	if len(portStr) > 0 {
 		port, _ = strconv.Atoi(portStr)
@@ -418,7 +449,7 @@ func anytls(u *url.URL, i int) (*map[string]interface{}, string, error) {
 
 func tuic(u *url.URL, i int) (*map[string]interface{}, string, error) {
 	query, _ := url.ParseQuery(u.RawQuery)
-	host, portStr, _ := net.SplitHostPort(u.Host)
+	host, portStr := u.Hostname(), u.Port()
 	port := 443
 	if len(portStr) > 0 {
 		port, _ = strconv.Atoi(portStr)
@@ -465,7 +496,7 @@ func ss(u *url.URL, i int) (*map[string]interface{}, string, error) {
 		u = &legacy
 	}
 	query, _ := url.ParseQuery(u.RawQuery)
-	host, portStr, _ := net.SplitHostPort(u.Host)
+	host, portStr := u.Hostname(), u.Port()
 	port := 443
 	if len(portStr) > 0 {
 		port, _ = strconv.Atoi(portStr)
@@ -565,7 +596,8 @@ func parseNaiveLink(u *url.URL, i int) (*map[string]interface{}, string, error) 
 			} else {
 				username = userInfo
 			}
-			host, portStr, _ = net.SplitHostPort(hostPort)
+			endpoint := url.URL{Host: hostPort}
+			host, portStr = endpoint.Hostname(), endpoint.Port()
 			if portStr != "" {
 				port, _ = strconv.Atoi(portStr)
 			} else {
@@ -575,7 +607,7 @@ func parseNaiveLink(u *url.URL, i int) (*map[string]interface{}, string, error) 
 			return nil, "", common.NewError("Invalid naive link (http2)")
 		}
 	case "naive+https", "naive+quic":
-		host, portStr, _ = net.SplitHostPort(u.Host)
+		host, portStr = u.Hostname(), u.Port()
 		if portStr != "" {
 			port, _ = strconv.Atoi(portStr)
 		} else {
@@ -744,6 +776,11 @@ func getTls(security string, q *url.Values) map[string]interface{} {
 			"enabled":    true,
 			"public_key": q.Get("pbk"),
 			"short_id":   q.Get("sid"),
+		}
+		// Reality needs uTLS: without it sing-box refuses the whole config.
+		// Xray takes a link without fp as chrome.
+		if tls_fp == "" {
+			tls_fp = "chrome"
 		}
 	}
 	if len(tls_sni) > 0 {

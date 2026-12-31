@@ -149,7 +149,7 @@ func Supports(format, proto string) bool {
 	}
 	switch format {
 	case "clash":
-		return proto == "mixed" || slices.Contains([]string{"vless", "vmess", "tuic", "trojan", "socks", "http", "hysteria", "hysteria2", "anytls", "shadowsocks"}, proto)
+		return proto == "mixed" || slices.Contains([]string{"naive", "vless", "vmess", "tuic", "trojan", "socks", "http", "hysteria", "hysteria2", "anytls", "shadowsocks"}, proto)
 	case "json":
 		return proto != "" && proto != "direct" && proto != "tun" && proto != "redirect" && proto != "tproxy"
 	}
